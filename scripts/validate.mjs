@@ -6,6 +6,7 @@ import { phCurve, INDICATORS } from '../src/engine/chem.js';
 import { COLOR_KEYS, STATE0 } from '../src/engine/vessels.js';
 import { KINDS } from '../src/engine/kinds.js';
 import { TOOL_NAMES } from '../src/engine/runner.js';
+import { sourcesOf } from '../src/lang.js';
 
 const dir = fileURLToPath(new URL('../experiments/', import.meta.url));
 const only = process.argv.slice(2);
@@ -21,6 +22,15 @@ const RESERVED = /^(home|catalog|settings|sidebar|customize|upgrade|downloads|co
 const STATE_KEYS = new Set(Object.keys(STATE0));
 const COLOR = /^(#[0-9a-f]{3,4}|#[0-9a-f]{6}|#[0-9a-f]{8}|rgba?\(\s*\d+(\.\d+)?\s*,\s*\d+(\.\d+)?\s*,\s*\d+(\.\d+)?\s*(,\s*(0|1|0?\.\d+)\s*)?\))$/i;
 const ACTIONS = ['add', 'use', 'tap', 'measure', 'pour', 'place', 'wait', 'choose', 'input', 'set', 'titrate', 'timing'];
+
+/**
+ * File a recorded value the way the runner does: under its label, and under the English label it was
+ * translated from, which is the one answer functions look up.
+ */
+function put(data, label, value) {
+  data[label] = value;
+  for (const en of sourcesOf(label)) data[en] = value;
+}
 
 let failures = 0;
 let warnings = 0;
@@ -238,7 +248,7 @@ function check(exp, file) {
         }
         if (a.graph && a.model.kind === 'custom' && !a.model.y) err(`${w}: graph needs model.y`);
         if (mode !== 'volume') { data['Initial burette reading'] = a.start || 0; data['Final burette reading'] = (a.start || 0) + target; }
-        if (mode === 'endpoint' || a.recordAs) data[a.recordAs || 'Titre'] = Number(target.toFixed(2));
+        if (mode === 'endpoint' || a.recordAs) put(data, a.recordAs || 'Titre', Number(target.toFixed(2)));
         break;
       }
       case 'timing':
@@ -250,7 +260,7 @@ function check(exp, file) {
           const y = a.trace.fn(a.seconds / 2);
           if (typeof y !== 'number' || !Number.isFinite(y)) err(`${w}: trace.fn does not return a number`);
         }
-        data[a.recordAs] = a.seconds;
+        put(data, a.recordAs, a.seconds);
         break;
       default:
     }
@@ -259,7 +269,7 @@ function check(exp, file) {
     if (st.toolColor) color(st.toolColor, `${w} toolColor`);
     for (const r of st.record || []) {
       if (!str(r.label)) err(`${w}: record without label`);
-      if (typeof r.value === 'number') data[r.label] = r.value;
+      if (typeof r.value === 'number') put(data, r.label, r.value);
     }
     for (const s of st.graph?.series || []) {
       if (!Array.isArray(s.points) || s.points.some((p) => !Array.isArray(p) || p.length !== 2 || !p.every(Number.isFinite))) err(`${w}: graph series has bad points`);
