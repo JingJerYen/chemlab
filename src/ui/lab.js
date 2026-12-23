@@ -254,7 +254,7 @@ export function openLab(root, exp, opts) {
               ? h('div.exam-box', null,
                   h('div.step-title', null, 'What comes next?'),
                   h('p.step-detail', null, 'Exam mode: carry out the next step from memory.'),
-                  h('button.btn.ghost.small', { type: 'button', html: icon('eye', 14) + '<span>Show instruction</span><em>−2</em>', onclick: () => { ui.revealed = true; runner.penalise(2); renderProcedure(); } }))
+                  h('button.btn.ghost.small', { type: 'button', html: icon('eye', 14) + '<span>Show instruction</span><em>−2</em>', onclick: () => { ui.revealed = true; runner.penalise(2); renderProcedure(); renderDock(); } }))
               : [
                   h('div.step-title', { html: rich(st.title) }),
                   chipFor(a) ? h('span.amount', null, chipFor(a)) : null,
@@ -558,7 +558,8 @@ export function openLab(root, exp, opts) {
         break;
       }
       default:
-        parts.push(h('p.tip', null, TIPS[a.type] || ''));
+        // in exam mode the tip must not give away what kind of step comes next
+        parts.push(h('p.tip', null, ui.mode === 'exam' && !ui.revealed ? 'Exam mode: carry out the next step on the bench from memory.' : TIPS[a.type] || ''));
     }
     mount(el.dock, parts);
     if (a.type === 'titrate') updateTitration();
