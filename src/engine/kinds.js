@@ -390,15 +390,17 @@ KINDS.stand = {
 
 KINDS.rack = {
   name: 'test-tube rack', w: 190, h: 74, role: 'support', wrap: true,
+  // The lower rail and the base are behind the tubes and the upper rail is in front, so the bottom
+  // of every tube (where a precipitate settles) stays in view.
   back(g, it) {
     const n = it.props.slots || 4;
     const w = n * 42 + 26;
-    g.fillStyle = '#6b4a2e';
-    rr(g, -w / 2, -62, w, 9, 2);
-    g.fill();
     g.fillStyle = '#5a3d25';
     g.fillRect(-w / 2, -70, 8, 70);
     g.fillRect(w / 2 - 8, -70, 8, 70);
+    g.fillStyle = '#6b4a2e';
+    rr(g, -w / 2, -27, w, 9, 2);
+    g.fill();
     g.fillStyle = '#4c3320';
     rr(g, -w / 2 - 4, -6, w + 8, 6, 2);
     g.fill();
@@ -406,11 +408,11 @@ KINDS.rack = {
   draw(g, it) {
     const n = it.props.slots || 4;
     const w = n * 42 + 26;
-    g.fillStyle = 'rgba(128,90,56,0.93)';
-    rr(g, -w / 2, -26, w, 10, 2);
+    g.fillStyle = 'rgba(128,90,56,0.95)';
+    rr(g, -w / 2, -64, w, 9, 2);
     g.fill();
-    g.fillStyle = 'rgba(255,255,255,0.08)';
-    g.fillRect(-w / 2, -26, w, 2);
+    g.fillStyle = 'rgba(255,255,255,0.1)';
+    g.fillRect(-w / 2, -64, w, 2);
   },
   slot(it, child) {
     const n = it.props.slots || 4;
@@ -1587,6 +1589,8 @@ KINDS.topView = {
 
 KINDS.gasSyringe = {
   name: 'gas syringe', w: 330, h: 260, box: [-130, -250, 200, -180], role: 'assembly',
+  // most gases collected in a syringe are colourless; set gasColor for a coloured one
+  defaults: { gasColor: 'rgba(196,226,244,0.3)' },
   draw(g, it) {
     const s = it.s;
     const cap = it.props.capacity || 100;

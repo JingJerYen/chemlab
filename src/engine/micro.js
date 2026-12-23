@@ -334,11 +334,19 @@ export class Micro {
         g.stroke();
       }
       const lum = (c[0] * 0.299 + c[1] * 0.587 + c[2] * 0.114) / 255;
-      const label = (/** @type {any} */ (sp)._t ||= fmtText(sp.label));
-      g.fillStyle = lum > 0.62 ? '#10202c' : '#ffffff';
-      const size = Math.max(6.5, Math.min(11, (r * 2.5) / Math.max(2, label.length * 0.62)));
-      g.font = `600 ${size}px ${FONT}`;
-      g.fillText(label, p.x, p.y + 0.5);
+      // Fit the label inside the particle; one that would be too small to read is left to the legend.
+      const any = /** @type {any} */ (sp);
+      if (!any._m) {
+        const text = fmtText(sp.label);
+        g.font = `600 10px ${FONT}`;
+        any._m = { text, w: Math.max(1, g.measureText(text).width) };
+      }
+      const size = Math.min(11, ((r * 1.8) / any._m.w) * 10);
+      if (size >= 5.6) {
+        g.fillStyle = lum > 0.62 ? '#10202c' : '#ffffff';
+        g.font = `600 ${size}px ${FONT}`;
+        g.fillText(any._m.text, p.x, p.y + 0.5);
+      }
     }
     g.globalAlpha = 1;
     for (const r of this.rings) {

@@ -565,7 +565,9 @@ export class Scene {
       if (!text || it.s.visible < 0.5 || it.lifted || it.drag) continue;
       const box = it.kind.box;
       const cx = it.wx + (box && it.kind.role === 'assembly' && it.def.kind !== 'burette' ? ((box[0] + box[2]) / 2) * it.sc : 0);
-      const low = it.wy > BENCH - 44;
+      // Things on the bench, and things held up by a support (a tube clamped over a burner, a beaker
+      // on a hotplate), are captioned on the bench front so the caption never covers a flame.
+      const low = it.wy > BENCH - 44 || !!it.parent;
       const str = fmtText(text);
       const w = g.measureText(str).width + fs;
       let y = it.wy + lh * 0.8;
