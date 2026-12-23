@@ -271,7 +271,7 @@ export default defineExperiment({
     },
     {
       title: tr('Add 2 cm³ of silver nitrate in ethanol', '加入 2 cm³ 硝酸銀乙醇溶液'),
-      hints: [tr('A halide ion released from the molecule can be detected with a silver salt.', '從分子中釋出的鹵離子可以用銀鹽檢驗出來。')],
+      hints: [tr('A halide ion released from the molecule can be detected with a silver salt.', '從分子中釋出的鹵素離子可以用銀鹽檢驗出來。')],
       action: { type: 'add', reagent: 'agno3', to: 'tube', amount: '2 cm³' },
       effects: [
         { on: 'tube', set: { level: 0.42, color: C.water, turbidity: 0.95, turbidityColor: C.agCl }, over: 0.7 },

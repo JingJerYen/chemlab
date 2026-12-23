@@ -41,7 +41,7 @@ export default defineExperiment({
   theory: [
     tr('A **buffer solution** resists changes in pH when small amounts of acid or alkali are added. An acidic buffer contains a weak acid and its conjugate base in similar, fairly large concentrations: here `CH3COOH` and `CH3COO^-` (from sodium ethanoate).', '**緩衝溶液**在加入少量酸或鹼時，能抵抗 pH 的變化。酸性緩衝溶液含有濃度相近、而且都相當大的弱酸及其共軛鹼：本實驗是 `CH3COOH` 和 `CH3COO^-`（來自乙酸鈉）。'),
     tr('Added `H^+` is removed by the base, `CH3COO^- + H^+ -> CH3COOH`. Added `OH^-` is removed by the acid, `CH3COOH + OH^- -> CH3COO^- + H2O`. Either way the ratio of base to acid changes only slightly.', '加入的 `H^+` 被共軛鹼除去：`CH3COO^- + H^+ -> CH3COOH`。加入的 `OH^-` 被弱酸除去：`CH3COOH + OH^- -> CH3COO^- + H2O`。不論哪一種情況，鹼與酸的比例都只有些微改變。'),
-    tr('The pH follows the **Henderson–Hasselbalch equation**, pH = pKa + log([`CH3COO^-`] / [`CH3COOH`]), with pKa = 4.76 for ethanoic acid. Because both species share one solution, the ratio of concentrations equals the ratio of moles.', 'pH 遵循**亨德森–哈塞巴赫方程式**（Henderson–Hasselbalch equation）：pH = pKa + log([`CH3COO^-`] / [`CH3COOH`])，乙酸的 pKa = 4.76。因為兩種粒子在同一份溶液中，濃度的比等於莫耳數的比。'),
+    tr('The pH follows the **Henderson–Hasselbalch equation**, pH = pKa + log([`CH3COO^-`] / [`CH3COOH`]), with pKa = 4.76 for ethanoic acid. Because both species share one solution, the ratio of concentrations equals the ratio of moles.', 'pH 遵循**韓德森–哈塞巴赫方程式**（Henderson–Hasselbalch equation）：pH = pKa + log([`CH3COO^-`] / [`CH3COOH`])，乙酸的 pKa = 4.76。因為兩種粒子在同一份溶液中，濃度的比等於莫耳數的比。'),
   ],
   equations: [
     'CH3COOH(aq) <=> CH3COO^-(aq) + H^+(aq)',

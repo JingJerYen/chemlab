@@ -86,7 +86,7 @@ export default defineExperiment({
     },
     {
       title: tr('Add a few anti-bumping granules', '加入幾粒沸石'),
-      detail: tr('The rough granules give bubbles somewhere to form, so the liquid boils smoothly instead of superheating and then erupting.', '粗糙的沸石提供氣泡生成的位置，讓液體平穩沸騰，而不會過熱後突然暴沸。'),
+      detail: tr('The rough granules give bubbles somewhere to form, so the liquid boils smoothly instead of superheating and then erupting.', '粗糙的沸石提供氣泡生成的位置，讓液體平穩沸騰，而不會過熱後突然突沸。'),
       action: { type: 'add', reagent: 'granules', to: 'still', amount: tr('3 or 4', '3 或 4 粒') },
       effects: [{ on: 'still', set: { solid: 0.14, solidKind: 'granules', solidColor: '#e6e1d6' }, over: 0.6 }],
       observe: tr('The granules sink to the bottom of the flask.', '沸石沉到燒瓶底部。'),
@@ -122,7 +122,7 @@ export default defineExperiment({
     },
     {
       title: tr('Turn on the condenser water and heat the flask gently', '打開冷凝水，緩緩加熱燒瓶'),
-      detail: tr('Click the distillation apparatus to switch on the mantle. Water enters the condenser jacket at the **bottom** so that the jacket stays full. In the lab the receiver stands in ice, because ethanal is so volatile.', '點一下蒸餾裝置，打開加熱包。水從冷凝管外套的**下方**進入，這樣外套才會保持充滿。在實驗室裡，接收瓶要放在冰中，因為乙醛非常容易揮發。'),
+      detail: tr('Click the distillation apparatus to switch on the mantle. Water enters the condenser jacket at the **bottom** so that the jacket stays full. In the lab the receiver stands in ice, because ethanal is so volatile.', '點一下蒸餾裝置，打開加熱包。水從冷凝管外管的**下方**進入，這樣外管才會保持充滿。在實驗室裡，接收瓶要放在冰中，因為乙醛非常容易揮發。'),
       hints: [tr('The reaction needs warming, but only gently: you want the aldehyde to leave, not the alcohol.', '反應需要加熱，但只能緩緩加熱：你要讓醛離開，而不是醇。')],
       action: { type: 'tap', item: 'still' },
       effects: [

@@ -5,7 +5,7 @@ const ETHANOL = 'rgba(226,236,240,0.24)';
 
 const RUNS = [
   { tube: 'tA', letter: 'A', reagent: 'rcl', name: '1-chlorobutane', zh: '1-氯丁烷', x: 'Cl', salt: tr('silver chloride', '氯化銀'), look: tr('white', '白色'), color: C.agCl, seconds: 960, cloud: 0.5, ppt: 0.12, rate: 0.03, bond: 346 },
-  { tube: 'tB', letter: 'B', reagent: 'rbr', name: '1-bromobutane', zh: '1-溴丁烷', x: 'Br', salt: tr('silver bromide', '溴化銀'), look: tr('cream', '乳黃色'), color: C.agBr, seconds: 170, cloud: 0.75, ppt: 0.2, rate: 0.15, bond: 290 },
+  { tube: 'tB', letter: 'B', reagent: 'rbr', name: '1-bromobutane', zh: '1-溴丁烷', x: 'Br', salt: tr('silver bromide', '溴化銀'), look: tr('cream', '淡黃色'), color: C.agBr, seconds: 170, cloud: 0.75, ppt: 0.2, rate: 0.15, bond: 290 },
   { tube: 'tC', letter: 'C', reagent: 'ri', name: '1-iodobutane', zh: '1-碘丁烷', x: 'I', salt: tr('silver iodide', '碘化銀'), look: tr('pale yellow', '淡黃色'), color: C.agI, seconds: 30, cloud: 0.9, ppt: 0.26, rate: 0.9, bond: 228 },
 ];
 
@@ -107,8 +107,8 @@ export default defineExperiment({
   symbol: 'RX',
   objective: tr('Compare the rates of hydrolysis of 1-chlorobutane, 1-bromobutane and 1-iodobutane by timing the appearance of the silver halide precipitate, and decide whether bond polarity or bond enthalpy controls the rate.', '測量鹵化銀沉澱出現的時間，比較 1-氯丁烷、1-溴丁烷和 1-碘丁烷的水解速率，並判斷決定速率的是鍵的極性還是鍵能。'),
   theory: [
-    tr('In a halogenoalkane the carbon atom bonded to the halogen is slightly positive, so it is attacked by **nucleophiles**. With water the halogen is replaced by an O–H group: this nucleophilic substitution is called **hydrolysis**, and it releases a halide ion.', '鹵烷中與鹵素鍵結的碳原子帶部分正電，所以會受到**親核劑**的攻擊。與水反應時，鹵素被 O–H 基取代：這種親核取代反應稱為**水解**，並會釋出鹵離子。'),
-    tr('Halogenoalkanes are covalent and give no precipitate with silver nitrate. As hydrolysis proceeds, the halide ions set free react at once with `Ag^+` to give an insoluble silver halide: white `AgCl`, cream `AgBr` or yellow `AgI`. The time taken for the precipitate to appear shows how fast the C–X bond is being broken.', '鹵烷是共價化合物，與硝酸銀不會產生沉澱。隨著水解進行，釋出的鹵離子立刻與 `Ag^+` 反應，生成難溶的鹵化銀：白色的 `AgCl`、乳黃色的 `AgBr` 或黃色的 `AgI`。沉澱出現所需的時間，反映了 C–X 鍵斷裂的快慢。'),
+    tr('In a halogenoalkane the carbon atom bonded to the halogen is slightly positive, so it is attacked by **nucleophiles**. With water the halogen is replaced by an O–H group: this nucleophilic substitution is called **hydrolysis**, and it releases a halide ion.', '鹵烷中與鹵素鍵結的碳原子帶部分正電，所以會受到**親核劑**的攻擊。與水反應時，鹵素被 O–H 基取代：這種親核取代反應稱為**水解**，並會釋出鹵素離子。'),
+    tr('Halogenoalkanes are covalent and give no precipitate with silver nitrate. As hydrolysis proceeds, the halide ions set free react at once with `Ag^+` to give an insoluble silver halide: white `AgCl`, cream `AgBr` or yellow `AgI`. The time taken for the precipitate to appear shows how fast the C–X bond is being broken.', '鹵烷是共價化合物，與硝酸銀不會產生沉澱。隨著水解進行，釋出的鹵素離子立刻與 `Ag^+` 反應，生成難溶的鹵化銀：白色的 `AgCl`、淡黃色的 `AgBr` 或黃色的 `AgI`。沉澱出現所需的時間，反映了 C–X 鍵斷裂的快慢。'),
     tr('Two arguments predict opposite orders. **Polarity**: chlorine is the most electronegative, so the carbon in C–Cl is the most positive and should attract nucleophiles best. **Bond enthalpy**: C–Cl (346 kJ mol⁻¹) is stronger than C–Br (290) and C–I (228), so it should be the hardest to break. The experiment decides between them.', '有兩種論點，預測的順序正好相反。**極性**：氯的電負度最大，所以 C–Cl 中的碳帶最多正電，應該最容易吸引親核劑。**鍵能**：C–Cl（346 kJ mol⁻¹）比 C–Br（290）和 C–I（228）強，所以應該最難斷裂。實驗可以判定哪一種論點正確。'),
   ],
   equations: [
@@ -136,7 +136,7 @@ export default defineExperiment({
     { id: 'tC', kind: 'testTube', in: 'bath', label: tr('Tube C', '試管 C'), props: { slot: 2, of: 3 }, state: { level: 0.15, color: ETHANOL } },
   ],
   micro: {
-    caption: tr('The three halogenoalkanes, RCl, RBr and RI (R = butyl). They are covalent molecules: there are no halide ions yet.', '三種鹵烷：RCl、RBr 和 RI（R = 丁基）。它們是共價分子：目前還沒有鹵離子。'),
+    caption: tr('The three halogenoalkanes, RCl, RBr and RI (R = butyl). They are covalent molecules: there are no halide ions yet.', '三種鹵烷：RCl、RBr 和 RI（R = 丁基）。它們是共價分子：目前還沒有鹵素離子。'),
     speed: 1,
     species: {
       rcl: { label: 'RCl', color: '#7ed957', r: 14 },
@@ -163,7 +163,7 @@ export default defineExperiment({
           tr('That is the polarity argument. It is reasonable, but check it against the results.', '這是極性的論點。聽起來合理，但要用實驗結果來檢驗。'),
           tr('The carbon skeleton is the same in all three, but the bond that has to break is not.', '三者的碳骨架相同，但要斷裂的鍵並不相同。'),
           null,
-          tr('They are covalent to begin with, but hydrolysis releases halide ions.', '它們一開始是共價化合物，但水解會釋出鹵離子。'),
+          tr('They are covalent to begin with, but hydrolysis releases halide ions.', '它們一開始是共價化合物，但水解會釋出鹵素離子。'),
         ],
       },
       explain: tr('A good prediction states its reasoning, so that the experiment can test it. Now find out.', '好的預測會說明理由，這樣實驗才能加以檢驗。現在就來找出答案。'),
@@ -203,7 +203,7 @@ export default defineExperiment({
         answer: 3,
         feedback: [
           tr('C–Cl is the most polar bond, yet 1-chlorobutane was by far the slowest.', 'C–Cl 是極性最大的鍵，但 1-氯丁烷卻遠比其他兩者慢。'),
-          tr('The colour only identifies which halide ion was released.', '顏色只能用來辨認釋出的是哪一種鹵離子。'),
+          tr('The colour only identifies which halide ion was released.', '顏色只能用來辨認釋出的是哪一種鹵素離子。'),
           tr('Size is not the cause. Compare the energies needed to break the three C–X bonds.', '分子大小不是原因。比較一下斷開三種 C–X 鍵所需的能量。'),
           null,
         ],
@@ -218,7 +218,7 @@ export default defineExperiment({
         options: [tr('The silver ion, `Ag^+`', '銀離子 `Ag^+`'), tr('A water molecule', '水分子'), tr('The nitrate ion, `NO3^-`', '硝酸根離子 `NO3^-`'), tr('An ethanol molecule acting as a catalyst', '作為催化劑的乙醇分子')],
         answer: 1,
         feedback: [
-          tr('A positive ion cannot be a nucleophile. Silver ions only detect the halide ions once they are free.', '陽離子不可能是親核劑。銀離子只是在鹵離子釋出後把它偵測出來。'),
+          tr('A positive ion cannot be a nucleophile. Silver ions only detect the halide ions once they are free.', '陽離子不可能是親核劑。銀離子只是在鹵素離子釋出後把它偵測出來。'),
           null,
           tr('Nitrate is a very poor nucleophile and is a spectator here.', '硝酸根是很弱的親核劑，在這裡是旁觀離子。'),
           tr('Ethanol is the co-solvent that lets the halogenoalkane and the aqueous solution mix.', '乙醇是共溶劑，讓鹵烷和水溶液能夠互溶。'),
@@ -235,8 +235,8 @@ export default defineExperiment({
     { if: 'add:ri>*', say: tr('Each halogenoalkane has its own tube: 1-chlorobutane in A, 1-bromobutane in B, 1-iodobutane in C.', '每種鹵烷各有自己的試管：1-氯丁烷加在 A，1-溴丁烷加在 B，1-碘丁烷加在 C。') },
   ],
   summary: [
-    tr('Hydrolysis of a halogenoalkane is nucleophilic substitution by water: the C–X bond breaks and a halide ion is released.', '鹵烷的水解是水進行的親核取代：C–X 鍵斷裂，釋出鹵離子。'),
-    tr('Silver nitrate shows when halide ions have formed: `AgCl` white, `AgBr` cream, `AgI` yellow.', '硝酸銀能顯示鹵離子是否已經生成：`AgCl` 白色、`AgBr` 乳黃色、`AgI` 黃色。'),
+    tr('Hydrolysis of a halogenoalkane is nucleophilic substitution by water: the C–X bond breaks and a halide ion is released.', '鹵烷的水解是水進行的親核取代：C–X 鍵斷裂，釋出鹵素離子。'),
+    tr('Silver nitrate shows when halide ions have formed: `AgCl` white, `AgBr` cream, `AgI` yellow.', '硝酸銀能顯示鹵素離子是否已經生成：`AgCl` 白色、`AgBr` 淡黃色、`AgI` 黃色。'),
     tr('Rate of hydrolysis: iodo > bromo > chloro, the reverse of the order of bond polarity.', '水解速率：碘烷 > 溴烷 > 氯烷，與鍵極性的順序相反。'),
     tr('The rate follows C–X bond enthalpy: the weaker the bond, the faster it breaks.', '速率隨 C–X 鍵能而定：鍵越弱，斷裂越快。'),
     tr('Fair test: same carbon chain, same amounts, same temperature, and ethanol as a common solvent.', '公平的測試：相同的碳鏈、相同的用量、相同的溫度，並都以乙醇作為溶劑。'),

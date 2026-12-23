@@ -22,7 +22,7 @@ export default defineExperiment({
   minutes: 40,
   difficulty: 2,
   symbol: 'Pb',
-  objective: tr('Prepare a pure, dry sample of the insoluble salt lead(II) iodide by mixing two soluble salts, and write the ionic equation for the precipitation.', '混合兩種可溶性鹽的溶液，製得純淨、乾燥的難溶性鹽碘化鉛，並寫出沉澱反應的淨離子方程式。'),
+  objective: tr('Prepare a pure, dry sample of the insoluble salt lead(II) iodide by mixing two soluble salts, and write the ionic equation for the precipitation.', '混合兩種可溶性鹽的溶液，製得純淨、乾燥的難溶性鹽碘化鉛，並寫出沉澱反應的離子反應式。'),
   theory: [
     tr('An **insoluble salt** cannot be made by crystallising a solution. Instead it is made by **precipitation**: two soluble salts are chosen so that one supplies the positive ion and the other the negative ion of the salt you want.', '**難溶性鹽**無法用溶液結晶的方法製備，而是利用**沉澱反應**：選兩種可溶性鹽，一種提供目標鹽的陽離子，另一種提供陰離子。'),
     tr('Lead(II) nitrate supplies `Pb^2+` and potassium iodide supplies `I^-`. When the solutions mix, these ions meet and join into solid lead(II) iodide, which appears at once as a bright yellow **precipitate**.', '硝酸鉛提供 `Pb^2+`，碘化鉀提供 `I^-`。兩種溶液混合時，這些離子相遇並結合成固態的碘化鉛，立刻形成鮮黃色的**沉澱**。'),
@@ -232,10 +232,10 @@ export default defineExperiment({
       explain: tr('Heavy metals poison water life and are not removed by sewage treatment, so they are collected and treated as hazardous waste.', '重金屬會毒害水生生物，而且污水處理無法將它除去，所以必須收集起來，當作有害廢棄物處理。'),
     },
     {
-      title: tr('Write the ionic equation', '寫出淨離子方程式'),
+      title: tr('Write the ionic equation', '寫出離子反應式'),
       action: {
         type: 'choose',
-        prompt: tr('Which ionic equation shows what happened when the precipitate formed?', '下列哪一個淨離子方程式表示沉澱生成時發生的變化？'),
+        prompt: tr('Which ionic equation shows what happened when the precipitate formed?', '下列哪一個離子反應式表示沉澱生成時發生的變化？'),
         options: [
           '`K^+(aq) + NO3^-(aq) -> KNO3(s)`',
           '`Pb^2+(aq) + 2I^-(aq) -> PbI2(s)`',
@@ -250,7 +250,7 @@ export default defineExperiment({
           tr('The state symbols are the wrong way round: lead(II) iodide is the solid.', '狀態符號寫反了：碘化鉛才是固體。'),
         ],
       },
-      explain: tr('An ionic equation shows only the ions that change. `K^+` and `NO3^-` are the same before and after, so they are left out.', '淨離子方程式只寫出發生變化的離子。`K^+` 和 `NO3^-` 在反應前後都一樣，所以省略不寫。'),
+      explain: tr('An ionic equation shows only the ions that change. `K^+` and `NO3^-` are the same before and after, so they are left out.', '離子反應式只寫出發生變化的離子。`K^+` 和 `NO3^-` 在反應前後都一樣，所以省略不寫。'),
     },
     {
       title: tr('Calculate the mass of lead(II) iodide expected', '計算預期生成的碘化鉛質量'),
@@ -276,7 +276,7 @@ export default defineExperiment({
   ],
   summary: [
     tr('Insoluble salts are made by **precipitation**: mix two soluble salts that between them supply the two ions you need.', '難溶性鹽用**沉澱反應**製備：把兩種可溶性鹽的溶液混合，由它們分別提供所需的兩種離子。'),
-    tr('Ionic equation: `Pb^2+(aq) + 2I^-(aq) -> PbI2(s)`. `K^+` and `NO3^-` are spectator ions.', '淨離子方程式：`Pb^2+(aq) + 2I^-(aq) -> PbI2(s)`。`K^+` 和 `NO3^-` 是旁觀離子。'),
+    tr('Ionic equation: `Pb^2+(aq) + 2I^-(aq) -> PbI2(s)`. `K^+` and `NO3^-` are spectator ions.', '離子反應式：`Pb^2+(aq) + 2I^-(aq) -> PbI2(s)`。`K^+` 和 `NO3^-` 是旁觀離子。'),
     tr('Filter, **wash** with deionised water to remove the soluble salts, then dry in a warm oven.', '過濾後用去離子水**洗滌**，除去可溶性鹽，再放進溫熱的烘箱中乾燥。'),
     tr('Lead compounds are toxic: gloves on, hands washed, and all lead waste collected, never poured away.', '鉛的化合物有毒：要戴手套、洗手，所有含鉛廢棄物都要收集起來，絕對不可倒掉。'),
   ],

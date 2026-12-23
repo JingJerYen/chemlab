@@ -41,7 +41,7 @@ export default defineExperiment({
     { id: 'naoh', name: tr('Sodium hydroxide', '氫氧化鈉'), formula: 'NaOH', conc: '0.100 M', color: C.base, form: 'solution', hazards: ['irritant'] },
     { id: 'h3po4', name: tr('Phosphoric acid', '磷酸'), formula: 'H3PO4', conc: tr('unknown', '濃度未知'), color: C.acid, form: 'solution', hazards: ['irritant'] },
     { id: 'water', name: tr('Deionised water', '去離子水'), formula: 'H2O', color: C.water, form: 'liquid' },
-    { id: 'tph', name: tr('Thymolphthalein', '瑞香酚酞'), color: 'rgba(240,240,240,0.5)', form: 'drops', hazards: ['flammable'] },
+    { id: 'tph', name: tr('Thymolphthalein', '百里酚酞'), color: 'rgba(240,240,240,0.5)', form: 'drops', hazards: ['flammable'] },
     { id: 'mo', name: tr('Methyl orange', '甲基橙'), color: 'rgba(240,138,36,0.78)', form: 'drops', hazards: ['harmful'] },
   ],
   tools: ['wash-bottle'],
@@ -152,7 +152,7 @@ export default defineExperiment({
       explain: tr('Dilution changes the pH a little but not the moles of acid, so the equivalence volumes are unaffected.', '稀釋會使 pH 稍微改變，但不會改變酸的莫耳數，所以當量點體積不受影響。'),
     },
     {
-      title: tr('Add 3 drops of thymolphthalein', '加入 3 滴瑞香酚酞'),
+      title: tr('Add 3 drops of thymolphthalein', '加入 3 滴百里酚酞'),
       detail: tr('The meter does the real work. The indicator (colourless below pH 9.3, blue above 10.5) is only a visual check on the second equivalence point.', '真正負責測量的是 pH 計。指示劑（pH 9.3 以下無色，10.5 以上呈藍色）只是用來目視確認第二當量點。'),
       action: { type: 'add', reagent: 'tph', to: 'cell', amount: tr('3 drops', '3 滴') },
       effects: [{ on: 'cell', set: { stir: 0.6 }, over: 0.3 }, { on: 'cell', set: { stir: 0 }, over: 0.8, delay: 0.6 }],

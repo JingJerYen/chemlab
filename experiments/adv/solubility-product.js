@@ -24,7 +24,7 @@ export default defineExperiment({
   theory: [
     tr('Calcium hydroxide is only sparingly soluble. In a **saturated** solution the undissolved solid is in dynamic equilibrium with its ions: `Ca(OH)2(s) <=> Ca^2+(aq) + 2OH^-(aq)`.', '氫氧化鈣只微溶於水。在**飽和**溶液中，未溶解的固體與它的離子達成動態平衡：`Ca(OH)2(s) <=> Ca^2+(aq) + 2OH^-(aq)`。'),
     tr('The solid does not appear in the equilibrium expression, so `Ksp = [Ca^2+][OH^-]^2`, with units of mol³ dm⁻⁹. Ksp is constant at a given temperature, which is why the temperature is recorded.', '固體不列入平衡式，所以 `Ksp = [Ca^2+][OH^-]^2`，單位是 mol³ dm⁻⁹。在固定的溫度下 Ksp 是定值，所以要記錄溫度。'),
-    tr('The hydroxide ions can be titrated with standard hydrochloric acid, `OH^- + H^+ -> H2O`. Every formula unit that dissolves gives one `Ca^2+` and two `OH^-`, so `[Ca^2+]` is half of `[OH^-]`.', '氫氧根離子可以用鹽酸標準溶液滴定：`OH^- + H^+ -> H2O`。每溶解一個式單位，就產生一個 `Ca^2+` 和兩個 `OH^-`，所以 `[Ca^2+]` 是 `[OH^-]` 的一半。'),
+    tr('The hydroxide ions can be titrated with standard hydrochloric acid, `OH^- + H^+ -> H2O`. Every formula unit that dissolves gives one `Ca^2+` and two `OH^-`, so `[Ca^2+]` is half of `[OH^-]`.', '氫氧根離子可以用鹽酸標準溶液滴定：`OH^- + H^+ -> H2O`。每溶解一個化學式單位，就產生一個 `Ca^2+` 和兩個 `OH^-`，所以 `[Ca^2+]` 是 `[OH^-]` 的一半。'),
   ],
   equations: [
     'Ca(OH)2(s) <=> Ca^2+(aq) + 2OH^-(aq)',
@@ -65,7 +65,7 @@ export default defineExperiment({
       effects: [{ on: 'beaker', set: { turbidity: 0.7, turbidityColor: C.white, ppt: 0.2, pptColor: C.white }, over: 1.2 }],
       observe: tr('The white powder clouds the water and much of it sinks.', '白色粉末使水變混濁，而且大部分沉到杯底。'),
       micro: {
-        caption: tr('In water a few formula units dissolve, each giving one `Ca^2+` and two `OH^-`. Ions also rejoin the solid: when the two rates are equal the solution is saturated.', '在水中，少數式單位溶解，每個產生一個 `Ca^2+` 和兩個 `OH^-`。離子也會重新回到固體上：兩個速率相等時，溶液就達到飽和。'),
+        caption: tr('In water a few formula units dissolve, each giving one `Ca^2+` and two `OH^-`. Ions also rejoin the solid: when the two rates are equal the solution is saturated.', '在水中，少數化學式單位溶解，每個產生一個 `Ca^2+` 和兩個 `OH^-`。離子也會重新回到固體上：兩個速率相等時，溶液就達到飽和。'),
         species: SPECIES,
         init: { s: 8 },
         rules: [
@@ -225,7 +225,7 @@ export default defineExperiment({
         answer: (d) => (0.05 * d['Titre']) / 25 / 2,
         tolerance: 0.02,
         unit: 'mol dm^-3',
-        solution: tr('Each formula unit gives one Ca²⁺ and two OH⁻, so [Ca²⁺] = ½[OH⁻] = 0.0432 ÷ 2 = 0.0216 mol dm⁻³. This is also the solubility of calcium hydroxide.', '每個式單位產生一個 Ca²⁺ 和兩個 OH⁻，所以 [Ca²⁺] = ½[OH⁻] = 0.0432 ÷ 2 = 0.0216 mol dm⁻³。這也是氫氧化鈣的溶解度。'),
+        solution: tr('Each formula unit gives one Ca²⁺ and two OH⁻, so [Ca²⁺] = ½[OH⁻] = 0.0432 ÷ 2 = 0.0216 mol dm⁻³. This is also the solubility of calcium hydroxide.', '每個化學式單位產生一個 Ca²⁺ 和兩個 OH⁻，所以 [Ca²⁺] = ½[OH⁻] = 0.0432 ÷ 2 = 0.0216 mol dm⁻³。這也是氫氧化鈣的溶解度。'),
       },
     },
     {

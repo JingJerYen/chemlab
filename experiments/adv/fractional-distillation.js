@@ -91,7 +91,7 @@ export default defineExperiment({
     },
     {
       title: tr('Add a few anti-bumping granules', '加入幾粒沸石'),
-      detail: tr('They give vapour bubbles a place to form, so the mixture boils smoothly instead of superheating and then erupting up the column.', '沸石讓蒸氣泡有地方生成，混合液才能平穩地沸騰，不會先過熱、再突然暴沸而衝上分餾管。'),
+      detail: tr('They give vapour bubbles a place to form, so the mixture boils smoothly instead of superheating and then erupting up the column.', '沸石讓蒸氣泡有地方生成，混合液才能平穩地沸騰，不會先過熱、再突然突沸而衝上分餾管。'),
       action: { type: 'add', reagent: 'granules', to: 'still', amount: tr('3 or 4', '3 或 4 粒') },
       effects: [{ on: 'still', set: { solid: 0.14, solidKind: 'granules', solidColor: '#e6e1d6' }, over: 0.6 }],
       observe: tr('The granules sink to the bottom of the flask.', '沸石沉到燒瓶底部。'),
@@ -119,7 +119,7 @@ export default defineExperiment({
     },
     {
       title: tr('Turn on the condenser water and the heating mantle', '打開冷凝水和加熱包'),
-      detail: tr('Click the apparatus. Water goes into the condenser jacket at the **bottom** and out at the top. Heat gently, so that the column has time to work and distillate falls at about one drop per second.', '點一下裝置。冷凝水要從冷凝管外套管的**下方**進入、上方流出。加熱要溫和，讓分餾管有足夠的時間發揮作用，餾出液以大約每秒一滴的速率滴下。'),
+      detail: tr('Click the apparatus. Water goes into the condenser jacket at the **bottom** and out at the top. Heat gently, so that the column has time to work and distillate falls at about one drop per second.', '點一下裝置。冷凝水要從冷凝管外管的**下方**進入、上方流出。加熱要溫和，讓分餾管有足夠的時間發揮作用，餾出液以大約每秒一滴的速率滴下。'),
       action: { type: 'tap', item: 'still' },
       effects: [
         { on: 'still', set: { on: 0.7 }, over: 0.4 },
@@ -175,7 +175,7 @@ export default defineExperiment({
           tr('Fast heating floods the column and pushes mixed vapour straight through: the separation gets worse.', '加熱太快會使分餾管積液，並把未分離的混合蒸氣直接推過去：分離效果反而變差。'),
           tr('Then the water that is about to come over would dilute the ethanol you have just separated.', '這樣一來，接下來餾出的水會把你剛分離出來的乙醇稀釋。'),
           null,
-          tr('Never add granules to a hot liquid: it can boil over violently.', '絕對不可在熱的液體中加入沸石：液體可能會劇烈暴沸而噴出。'),
+          tr('Never add granules to a hot liquid: it can boil over violently.', '絕對不可在熱的液體中加入沸石：液體可能會劇烈突沸而噴出。'),
         ],
       },
       explain: tr('Each fraction is the liquid collected over one temperature range. A new range means a new receiver.', '每個餾分是在某一段溫度範圍內收集到的液體。溫度範圍改變，就要換一個新的接收瓶。'),

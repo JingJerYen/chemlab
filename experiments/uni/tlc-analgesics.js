@@ -10,7 +10,7 @@ const mm = (rf) => Math.round(rf * FRONT_MM);
 function spot(tool, lane, what, label, extra = {}) {
   return {
     title: tr(`Spot ${what} on lane ${lane}`, `在 ${lane} 道點上${what}`),
-    detail: tr('Touch the capillary to the baseline for an instant so that the spot is no more than 2 mm across. Let it dry, then touch again once or twice.', '用毛細管在基線上輕點一下就移開，讓斑點的直徑不超過 2 mm。等它乾了以後，再點一到兩次。'),
+    detail: tr('Touch the capillary to the baseline for an instant so that the spot is no more than 2 mm across. Let it dry, then touch again once or twice.', '用毛細管在起始線上輕點一下就移開，讓斑點的直徑不超過 2 mm。等它乾了以後，再點一到兩次。'),
     action: /** @type {const} */ ({ type: 'use', tool, on: 'plate' }),
     effects: [{ on: 'plate', set: { label } }, { sfx: /** @type {const} */ ('drop') }],
     observe: tr('A small damp spot that dries in seconds and leaves nothing visible in daylight.', '出現一個小小的濕點，幾秒內就乾了，在日光下看不出任何痕跡。'),
@@ -32,7 +32,7 @@ export default defineExperiment({
   theory: [
     tr('In **thin-layer chromatography** (TLC) a solvent, the mobile phase, climbs a thin layer of silica gel, the stationary phase, by capillary action. Each compound in a spot is carried along by the solvent but also sticks (is **adsorbed**) to the silica surface.', '**薄層層析**（TLC）中，溶劑（移動相）靠毛細作用沿著一層薄薄的矽膠（固定相）往上爬。斑點中的每種化合物一方面被溶劑帶著走，一方面又會附著（被**吸附**）在矽膠表面。'),
     tr('Silica is covered in polar Si-OH groups. The more strongly a compound hydrogen-bonds to them, the more time it spends stuck and the shorter the distance it travels. With ethyl ethanoate as the solvent, caffeine is held most strongly and aspirin least.', '矽膠表面佈滿極性的 Si-OH 基。化合物與這些基團形成的氫鍵越強，停留在表面的時間就越長，移動的距離也就越短。以乙酸乙酯為溶劑時，咖啡因被吸附得最牢，阿斯匹靈最弱。'),
-    tr('The **retardation factor** is Rf = distance moved by the spot ÷ distance moved by the solvent front, both measured from the baseline. On the same plate, in the same solvent, a compound always has the same Rf, so an unknown is identified by comparing its spots with reference compounds run alongside it.', '**滯留因子**的定義是 Rf = 斑點移動的距離 ÷ 溶劑前緣移動的距離，兩者都從基線量起。在同一片 TLC 片、同一種溶劑中，同一種化合物的 Rf 值固定不變，所以只要把未知物的斑點與同時展開的標準品比較，就能鑑定未知物。'),
+    tr('The **retardation factor** is Rf = distance moved by the spot ÷ distance moved by the solvent front, both measured from the baseline. On the same plate, in the same solvent, a compound always has the same Rf, so an unknown is identified by comparing its spots with reference compounds run alongside it.', '**滯留因子**的定義是 Rf = 斑點移動的距離 ÷ 溶劑前緣移動的距離，兩者都從起始線量起。在同一片 TLC 片、同一種溶劑中，同一種化合物的 Rf 值固定不變，所以只要把未知物的斑點與同時展開的標準品比較，就能鑑定未知物。'),
     tr('These compounds are colourless, but their aromatic rings absorb ultraviolet light. The plate contains a dye that glows green at 254 nm, so each compound shows as a dark spot where it blocks the light.', '這些化合物都沒有顏色，但它們的芳香環會吸收紫外光。TLC 片含有螢光劑，在 254 nm 的光照射下會發出綠光；化合物所在的位置因為擋住了光，就顯現為暗色斑點。'),
   ],
   equations: [],
@@ -113,11 +113,11 @@ export default defineExperiment({
       wrong: [{ if: 'add:water>vial', say: tr('The organic drug molecules dissolve much better in ethanol, and ethanol evaporates quickly from the plate.', '這些有機藥物分子在乙醇中溶解得好得多，而且乙醇在 TLC 片上很快就會揮發。') }],
     },
     {
-      title: tr('Rule the baseline 1 cm from the bottom of the plate, in pencil', '用鉛筆在距 TLC 片底端 1 cm 處畫出基線'),
-      detail: tr('Hold the plate by its edges, press lightly so that the silica is not scratched off, and mark four lanes: A, P, C and X.', '拿 TLC 片時只碰邊緣，下筆要輕，以免刮掉矽膠，並在基線上標出 A、P、C、X 四道。'),
+      title: tr('Rule the baseline 1 cm from the bottom of the plate, in pencil', '用鉛筆在距 TLC 片底端 1 cm 處畫出起始線'),
+      detail: tr('Hold the plate by its edges, press lightly so that the silica is not scratched off, and mark four lanes: A, P, C and X.', '拿 TLC 片時只碰邊緣，下筆要輕，以免刮掉矽膠，並在起始線上標出 A、P、C、X 四道。'),
       hints: [tr('The line must not dissolve in the solvent or move with it.', '這條線不能溶於溶劑，也不能跟著溶劑移動。')],
       action: { type: 'use', tool: 'pencil', on: 'plate' },
-      effects: [{ on: 'plate', set: { label: tr('Plate, baseline ruled', '已畫基線') } }],
+      effects: [{ on: 'plate', set: { label: tr('Plate, baseline ruled', '已畫起始線') } }],
       observe: tr('A faint pencil line with four labelled lanes.', '一條淡淡的鉛筆線，上面標了四道的位置。'),
       explain: tr('Graphite is insoluble and stays where it is. Fingerprints on the silica would show up as extra spots.', '石墨不溶於溶劑，會留在原處。矽膠上若沾到指紋，會多出不該有的斑點。'),
       wrong: [{ if: 'use:pen>plate', say: tr('Ink is a mixture of dyes that would dissolve in the solvent and run up the plate with your samples.', '墨水是多種染料的混合物，會溶在溶劑裡，跟著樣品一起往上跑。') }],
@@ -142,7 +142,7 @@ export default defineExperiment({
       title: tr('Check the depth of the solvent', '檢查溶劑的深度'),
       action: {
         type: 'choose',
-        prompt: tr('Why must the surface of the solvent be below the pencil baseline when the plate goes in?', '放入 TLC 片時，為什麼溶劑液面一定要低於鉛筆畫的基線？'),
+        prompt: tr('Why must the surface of the solvent be below the pencil baseline when the plate goes in?', '放入 TLC 片時，為什麼溶劑液面一定要低於鉛筆畫的起始線？'),
         options: [
           tr('So that the solvent climbs the plate more quickly', '這樣溶劑才會爬得比較快'),
           tr('So that the pencil line does not dissolve', '這樣鉛筆線才不會溶解'),
@@ -150,13 +150,13 @@ export default defineExperiment({
           tr('Because the plate would float', '因為 TLC 片會浮起來'),
         ],
         answer: 2,
-        feedback: [tr('The depth does not change the speed of the capillary rise.', '溶劑的深度不會改變毛細上升的速率。'), tr('Pencil does not dissolve at all. Think about the samples sitting on the line.', '鉛筆線根本不會溶解。想想看點在基線上的樣品會怎樣。'), null, tr('A glass-backed plate does not float.', '以玻璃為底板的 TLC 片不會浮起來。')],
+        feedback: [tr('The depth does not change the speed of the capillary rise.', '溶劑的深度不會改變毛細上升的速率。'), tr('Pencil does not dissolve at all. Think about the samples sitting on the line.', '鉛筆線根本不會溶解。想想看點在起始線上的樣品會怎樣。'), null, tr('A glass-backed plate does not float.', '以玻璃為底板的 TLC 片不會浮起來。')],
       },
       explain: tr('The samples must be picked up by solvent that is moving up through the silica. If they were under the surface they would simply wash off into the tank.', '樣品必須由沿著矽膠往上移動的溶劑帶走。如果樣品浸在液面下，就會直接被洗進展開槽裡。'),
     },
     {
       title: tr('Stand the plate in the tank', '把 TLC 片立在展開槽中'),
-      detail: tr('Lower it in upright, with the baseline at the bottom, and lean it against the wall so that only its bottom edge dips into the solvent.', '基線朝下，把 TLC 片直立放入，斜靠在槽壁上，只讓底端浸到溶劑。'),
+      detail: tr('Lower it in upright, with the baseline at the bottom, and lean it against the wall so that only its bottom edge dips into the solvent.', '起始線朝下，把 TLC 片直立放入，斜靠在槽壁上，只讓底端浸到溶劑。'),
       action: { type: 'place', item: 'plate', at: 'tank', how: 'in' },
       effects: [{ on: 'plate', set: { front: 0.04, label: tr('TLC plate', 'TLC 片') }, over: 0.8 }],
       observe: tr('The solvent starts to creep up the silica at once.', '溶劑立刻開始沿著矽膠往上爬。'),
@@ -190,7 +190,7 @@ export default defineExperiment({
     },
     {
       title: tr('View the dry plate under the UV lamp', '在紫外燈下觀察乾燥的 TLC 片'),
-      detail: tr('Let the solvent evaporate in the fume hood, then hold the plate under the 254 nm lamp. Outline every spot in pencil and measure from the baseline to the centre of each spot.', '先讓溶劑在抽氣櫃中揮發，再把 TLC 片拿到 254 nm 紫外燈下。用鉛筆圈出每個斑點，並量出基線到各斑點中心的距離。'),
+      detail: tr('Let the solvent evaporate in the fume hood, then hold the plate under the 254 nm lamp. Outline every spot in pencil and measure from the baseline to the centre of each spot.', '先讓溶劑在抽氣櫃中揮發，再把 TLC 片拿到 254 nm 紫外燈下。用鉛筆圈出每個斑點，並量出起始線到各斑點中心的距離。'),
       action: { type: 'use', tool: 'uv-lamp', on: 'plate' },
       effects: [{ on: 'plate', set: { glow: 1, label: tr('Under UV, 254 nm', '254 nm 紫外光下') }, over: 0.8 }],
       observe: tr(`The plate glows green with dark spots. Solvent front ${FRONT_MM} mm. A: ${mm(RF.aspirin)} mm. P: ${mm(RF.paracetamol)} mm. C: ${mm(RF.caffeine)} mm. X: two spots, at ${mm(RF.paracetamol)} mm and ${mm(RF.caffeine)} mm.`, `TLC 片發出綠色螢光，上面有暗色斑點。溶劑前緣：${FRONT_MM} mm。A：${mm(RF.aspirin)} mm。P：${mm(RF.paracetamol)} mm。C：${mm(RF.caffeine)} mm。X：兩個斑點，分別在 ${mm(RF.paracetamol)} mm 和 ${mm(RF.caffeine)} mm。`),
@@ -209,7 +209,7 @@ export default defineExperiment({
       title: tr('Calculate the Rf value of aspirin', '計算阿斯匹靈的 Rf 值'),
       action: {
         type: 'input',
-        prompt: tr('The aspirin spot moved 39 mm and the solvent front 60 mm from the baseline. What is the Rf value of aspirin?', '從基線量起，阿斯匹靈斑點移動了 39 mm，溶劑前緣移動了 60 mm。阿斯匹靈的 Rf 值是多少？'),
+        prompt: tr('The aspirin spot moved 39 mm and the solvent front 60 mm from the baseline. What is the Rf value of aspirin?', '從起始線量起，阿斯匹靈斑點移動了 39 mm，溶劑前緣移動了 60 mm。阿斯匹靈的 Rf 值是多少？'),
         answer: (d) => d['Aspirin spot'] / d['Solvent front'],
         tolerance: 0.04,
         solution: tr('Rf = distance moved by the spot ÷ distance moved by the solvent front = 39 ÷ 60 = 0.65. An Rf value has no unit and is always between 0 and 1.', 'Rf = 斑點移動的距離 ÷ 溶劑前緣移動的距離 = 39 ÷ 60 = 0.65。Rf 值沒有單位，而且一定介於 0 和 1 之間。'),
@@ -270,8 +270,8 @@ export default defineExperiment({
     { if: 'use:lid>vial', say: tr('The lid is for the developing tank.', '蓋子是用來蓋展開槽的。') },
   ],
   summary: [
-    tr('Rf = distance moved by the spot ÷ distance moved by the solvent front, both measured from the baseline.', 'Rf = 斑點移動的距離 ÷ 溶劑前緣移動的距離，兩者都從基線量起。'),
-    tr('Use pencil, small spots, a solvent level below the baseline and a covered tank.', '用鉛筆畫線、斑點要小、溶劑液面要低於基線、展開槽要加蓋。'),
+    tr('Rf = distance moved by the spot ÷ distance moved by the solvent front, both measured from the baseline.', 'Rf = 斑點移動的距離 ÷ 溶劑前緣移動的距離，兩者都從起始線量起。'),
+    tr('Use pencil, small spots, a solvent level below the baseline and a covered tank.', '用鉛筆畫線、斑點要小、溶劑液面要低於起始線、展開槽要加蓋。'),
     tr('On silica, more polar compounds are adsorbed more strongly and have smaller Rf values.', '在矽膠上，極性越大的化合物被吸附得越牢，Rf 值越小。'),
     tr('Colourless aromatic compounds are located as dark spots on a fluorescent plate under 254 nm light.', '無色的芳香族化合物，在 254 nm 的光照射下，會在含螢光劑的 TLC 片上顯現為暗色斑點。'),
     tr('An unknown is identified by matching its Rf values with references run on the same plate.', '把未知物的 Rf 值與同一片 TLC 片上的標準品比對，就能鑑定未知物。'),

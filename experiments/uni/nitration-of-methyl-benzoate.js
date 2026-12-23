@@ -29,7 +29,7 @@ export default defineExperiment({
   symbol: 'Nb',
   objective: tr('Nitrate methyl benzoate with a cold mixture of concentrated nitric and sulfuric acids, purify the methyl 3-nitrobenzoate by recrystallisation from ethanol, and check it by melting point and percentage yield.', '用冰冷的濃硝酸與濃硫酸混合液將苯甲酸甲酯硝化，以乙醇再結晶純化所得的 3-硝基苯甲酸甲酯，並用熔點和產率加以檢驗。'),
   theory: [
-    tr('Benzene rings react with strong electrophiles by **electrophilic aromatic substitution**. In a mixture of concentrated nitric and sulfuric acids, sulfuric acid protonates nitric acid, which loses water to give the **nitronium ion**, `NO2^+`, the electrophile.', '苯環會與強親電子劑發生**芳香族親電子取代反應**。在濃硝酸與濃硫酸的混合液中，硫酸使硝酸質子化，質子化的硝酸脫去水後生成**硝鎓離子** `NO2^+`，它就是親電子劑。'),
+    tr('Benzene rings react with strong electrophiles by **electrophilic aromatic substitution**. In a mixture of concentrated nitric and sulfuric acids, sulfuric acid protonates nitric acid, which loses water to give the **nitronium ion**, `NO2^+`, the electrophile.', '苯環會與強親電子劑發生**芳香族親電子取代反應**。在濃硝酸與濃硫酸的混合液中，硫酸使硝酸質子化，質子化的硝酸脫去水後生成**硝醯陽離子** `NO2^+`，它就是親電子劑。'),
     tr('The ring attacks `NO2^+` to give a positively charged intermediate, which loses `H^+` to restore the aromatic ring. The ester group `-COOCH3` withdraws electrons from the ring, so methyl benzoate reacts more slowly than benzene, and it directs the incoming group to the **3-position (meta)**: attack at the 2- or 4-position would place the positive charge on the carbon that carries the electron-poor carbonyl group.', '苯環攻擊 `NO2^+`，生成帶正電的中間體，中間體再失去 `H^+`，恢復芳香環。酯基 `-COOCH3` 會從苯環拉走電子，所以苯甲酸甲酯的反應比苯慢，而且新進入的基團會被導向 **3 號位置（間位）**：如果攻擊發生在 2 號或 4 號位置，正電荷就會落在與缺電子羰基相連的碳上。'),
     tr('The reaction is strongly exothermic. Keeping it below 10 °C prevents a second nitration and oxidation by-products. The product is insoluble in water, so pouring the mixture onto ice precipitates it; recrystallisation from the minimum volume of hot ethanol removes the more soluble 2-nitro isomer and unreacted ester.', '這個反應會大量放熱。溫度保持在 10 °C 以下，可避免發生第二次硝化，也可避免產生氧化副產物。產物不溶於水，所以把混合液倒在冰上，產物就會沉澱出來；再用最少量的熱乙醇再結晶，可除去溶解度較大的 2-硝基異構物和未反應的酯。'),
   ],
@@ -111,7 +111,7 @@ export default defineExperiment({
         feedback: [tr('Nothing is oxidised here: a hydrogen on the ring is replaced by a nitro group.', '這裡沒有任何物質被氧化：只是苯環上的一個氫被硝基取代。'), tr('It does more than that. Think about which species the electron-rich ring attacks.', '它的作用不只如此。想一想，富含電子的苯環攻擊的是哪一種粒子。'), tr('Sulfonation needs fuming sulfuric acid and heat. Here the acid has a different job.', '磺化需要發煙硫酸並加熱。這裡硫酸有別的作用。'), null],
       },
       equation: 'HNO3 + 2H2SO4 -> NO2^+ + H3O^+ + 2HSO4^-',
-      explain: tr('Sulfuric acid is the stronger acid, so nitric acid acts as a base. Protonated nitric acid loses water to leave the nitronium ion, a far stronger electrophile than nitric acid itself.', '硫酸是較強的酸，所以硝酸在這裡扮演鹼的角色。質子化的硝酸脫去水後留下硝鎓離子，它是比硝酸本身強得多的親電子劑。'),
+      explain: tr('Sulfuric acid is the stronger acid, so nitric acid acts as a base. Protonated nitric acid loses water to leave the nitronium ion, a far stronger electrophile than nitric acid itself.', '硫酸是較強的酸，所以硝酸在這裡扮演鹼的角色。質子化的硝酸脫去水後留下硝醯陽離子，它是比硝酸本身強得多的親電子劑。'),
     },
     {
       title: tr('Add the first half of the cold nitrating mixture, drop by drop', '逐滴加入前半份冰冷的硝化混酸'),
@@ -140,13 +140,13 @@ export default defineExperiment({
         type: 'choose',
         prompt: tr('Why must the mixture stay below 10 °C during the addition?', '加入混酸的過程中，為什麼混合液必須保持在 10 °C 以下？'),
         options: [
-          tr('Above 10 °C the nitronium ion cannot form', '高於 10 °C 時無法生成硝鎓離子'),
+          tr('Above 10 °C the nitronium ion cannot form', '高於 10 °C 時無法生成硝醯陽離子'),
           tr('A warmer mixture gives dinitrated and oxidised by-products, and the reaction can run away', '溫度較高時會產生二硝化和氧化的副產物，反應還可能失控'),
           tr('Methyl benzoate freezes below 10 °C, which makes it more reactive', '苯甲酸甲酯在 10 °C 以下會凝固，使它的反應性提高'),
           tr('The product would dissolve in the acid above 10 °C', '高於 10 °C 時產物會溶在酸中'),
         ],
         answer: 1,
-        feedback: [tr('The nitronium ion forms at any temperature in this acid mixture.', '在這種混酸中，任何溫度下都會生成硝鎓離子。'), null, tr('Methyl benzoate freezes at -12 °C and is dissolved in the acid anyway.', '苯甲酸甲酯的凝固點是 -12 °C，況且它已經溶在酸中了。'), tr('The product is dissolved in the acid at this stage in any case. The concern is what else forms.', '這個階段產物本來就溶在酸中。要擔心的是還會生成哪些別的物質。')],
+        feedback: [tr('The nitronium ion forms at any temperature in this acid mixture.', '在這種混酸中，任何溫度下都會生成硝醯陽離子。'), null, tr('Methyl benzoate freezes at -12 °C and is dissolved in the acid anyway.', '苯甲酸甲酯的凝固點是 -12 °C，況且它已經溶在酸中了。'), tr('The product is dissolved in the acid at this stage in any case. The concern is what else forms.', '這個階段產物本來就溶在酸中。要擔心的是還會生成哪些別的物質。')],
       },
       explain: tr('The first nitro group makes the ring even less reactive, so a second nitration only happens if the mixture gets warm. Hot nitric acid also oxidises organic material, giving brown fumes and tar.', '第一個硝基使苯環的反應性變得更低，所以只有在混合液溫度升高時才會發生第二次硝化。熱的硝酸還會氧化有機物，產生棕色煙霧和焦油狀物質。'),
     },
@@ -308,7 +308,7 @@ export default defineExperiment({
     { if: 'drag:rflask>buchner', say: tr('Not yet: the small flask has to hold the cold, recrystallised product before it is filtered.', '還不行：要等小錐形瓶中有了冷卻後再結晶出來的產物，才能過濾。') },
   ],
   summary: [
-    tr('Concentrated sulfuric acid turns nitric acid into the nitronium ion, `NO2^+`, the electrophile in aromatic nitration.', '濃硫酸把硝酸轉變成硝鎓離子 `NO2^+`，它是芳香族硝化反應中的親電子劑。'),
+    tr('Concentrated sulfuric acid turns nitric acid into the nitronium ion, `NO2^+`, the electrophile in aromatic nitration.', '濃硫酸把硝酸轉變成硝醯陽離子 `NO2^+`，它是芳香族硝化反應中的親電子劑。'),
     tr('An electron-withdrawing group such as `-COOCH3` deactivates the ring and directs substitution to the 3-position.', '像 `-COOCH3` 這樣的拉電子基會使苯環去活化，並把取代導向 3 號位置。'),
     tr('Temperature control (below 10 °C, dropwise addition) prevents dinitration and oxidation.', '控制溫度（10 °C 以下、逐滴加入）可避免二硝化和氧化。'),
     tr('Recrystallisation: dissolve in the minimum of hot solvent, cool, filter, wash with a little cold solvent.', '再結晶：用最少量的熱溶劑溶解，冷卻、過濾，再用少量冷溶劑洗滌。'),

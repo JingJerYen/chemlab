@@ -143,7 +143,7 @@ export default defineExperiment({
       equation: 'Na2CO3(s) -> 2Na^+(aq) + CO3^2-(aq)',
       explain: tr('Water molecules pull the ions out of the lattice. The beaker warms slightly: dissolving the anhydrous salt is exothermic.', '水分子把離子從晶格中拉出來。燒杯會稍微變熱：無水碳酸鈉溶解時放熱。'),
       micro: {
-        caption: tr('In water the lattice breaks up. Each formula unit releases two `Na^+` ions and one `CO3^2-` ion.', '在水中，晶格瓦解。每一個式單位釋出兩個 `Na^+` 離子和一個 `CO3^2-` 離子。'),
+        caption: tr('In water the lattice breaks up. Each formula unit releases two `Na^+` ions and one `CO3^2-` ion.', '在水中，晶格瓦解。每一個化學式單位釋出兩個 `Na^+` 離子和一個 `CO3^2-` 離子。'),
         species: SPECIES,
         init: {},
         lattice: [{ species: 'u', rows: 2, cols: 4 }],

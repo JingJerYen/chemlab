@@ -202,7 +202,7 @@ export default defineExperiment({
     },
     {
       title: tr('Tip all of the weighed unknown X into the tube', '把秤好的未知物 X 全部倒入試管'),
-      detail: tr('The vial holds 0.250 g of X, weighed by difference on an analytical balance. Tap the vial so that every crystal goes into the liquid and none sticks to the wall above it.', '樣品瓶中有 0.250 g 的 X，是用分析天平以差量法秤取的。輕敲樣品瓶，讓每一粒晶體都落入液體中，不要黏在液面上方的管壁上。'),
+      detail: tr('The vial holds 0.250 g of X, weighed by difference on an analytical balance. Tap the vial so that every crystal goes into the liquid and none sticks to the wall above it.', '樣品瓶中有 0.250 g 的 X，是用分析天平以差重法秤取的。輕敲樣品瓶，讓每一粒晶體都落入液體中，不要黏在液面上方的管壁上。'),
       hints: [tr('The depression depends on the amount of solute per kilogram of solvent, so every milligram of the weighed sample has to end up in the liquid.', '凝固點下降的度數取決於每公斤溶劑中溶質的量，所以秤好的樣品，每一毫克都必須進到液體裡。')],
       action: { type: 'pour', from: 'vial', to: 'tube' },
       effects: [

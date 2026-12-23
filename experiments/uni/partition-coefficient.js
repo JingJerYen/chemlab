@@ -52,7 +52,7 @@ export default defineExperiment({
   ],
   safety: [
     tr('Cyclohexane is highly flammable and its vapour causes drowsiness: no flames, and do the shaking and separation in a fume cupboard.', '環己烷高度易燃，蒸氣會使人昏沉想睡：不可有火焰，搖晃和分液都要在抽氣櫃中進行。'),
-    tr('Pressure builds up when the funnel is shaken. Vent it through the tap every few shakes, with the stem pointing away from everyone.', '搖晃分液漏斗時，內部壓力會升高。每搖幾下就要打開活栓放氣，漏斗下端不可對著任何人。'),
+    tr('Pressure builds up when the funnel is shaken. Vent it through the tap every few shakes, with the stem pointing away from everyone.', '搖晃分液漏斗時，內部壓力會升高。每搖幾下就要打開活栓洩壓，漏斗下端不可對著任何人。'),
     tr('Iodine is harmful and stains; dissolved in an organic solvent it passes through skin easily. Wear gloves and use a pipette filler.', '碘有害，而且會染色；溶在有機溶劑中的碘很容易穿透皮膚。要戴手套，並使用安全吸球。'),
     tr('Cyclohexane and iodine are toxic to aquatic life. All organic residues go into the non-halogenated solvent waste.', '環己烷和碘對水生生物有毒。所有有機殘液都要倒入非鹵素有機廢液桶。'),
   ],
@@ -105,8 +105,8 @@ export default defineExperiment({
       microAdd: { org: 22 },
     },
     {
-      title: tr('Stopper the funnel, then shake and vent for five minutes', '塞上瓶塞，搖晃並放氣，持續五分鐘'),
-      detail: tr('Click the funnel. Hold the stopper in with your palm, invert the funnel and open the tap for a moment to release the pressure. Close the tap, shake, vent again, and keep going.', '點一下分液漏斗。用手掌壓住瓶塞，把分液漏斗倒轉，打開活栓一下子把氣放掉。關上活栓，搖晃，再放氣，如此反覆進行。'),
+      title: tr('Stopper the funnel, then shake and vent for five minutes', '塞上瓶塞，搖晃並洩壓，持續五分鐘'),
+      detail: tr('Click the funnel. Hold the stopper in with your palm, invert the funnel and open the tap for a moment to release the pressure. Close the tap, shake, vent again, and keep going.', '點一下分液漏斗。用手掌壓住瓶塞，把分液漏斗倒轉，打開活栓一下子把氣放掉。關上活栓，搖晃，再洩壓，如此反覆進行。'),
       hints: [tr('Iodine can only cross from one solvent to the other at the interface. What makes the interface as large as possible?', '碘只能在界面上從一種溶劑進入另一種溶劑。怎樣才能讓界面盡可能大？')],
       action: { type: 'tap', item: 'sep' },
       effects: [
@@ -119,7 +119,7 @@ export default defineExperiment({
       ],
       observe: tr('The two liquids break up into a cloudy mauve emulsion. Each time the tap is opened there is a hiss of escaping vapour.', '兩種液體散成混濁的淡紫色乳濁液。每次打開活栓，都會聽到蒸氣逸出的嘶嘶聲。'),
       explain: tr('Shaking breaks the layers into tiny droplets with a huge surface area, so iodine reaches its equilibrium distribution within minutes instead of days.', '搖晃把兩層液體打散成微小的液滴，表面積大幅增加，所以碘只要幾分鐘就能達到分配平衡，而不必等上好幾天。'),
-      safety: tr('Warm hands and shaking raise the vapour pressure of cyclohexane. An unvented funnel can blow its stopper out.', '手的溫度和搖晃都會使環己烷的蒸氣壓升高。分液漏斗如果不放氣，瓶塞可能被沖開。'),
+      safety: tr('Warm hands and shaking raise the vapour pressure of cyclohexane. An unvented funnel can blow its stopper out.', '手的溫度和搖晃都會使環己烷的蒸氣壓升高。分液漏斗如果不洩壓，瓶塞可能被沖開。'),
     },
     {
       title: tr('Clamp the funnel and let the layers separate', '把分液漏斗架好，靜置分層'),
@@ -313,7 +313,7 @@ export default defineExperiment({
   ],
   summary: [
     tr('At equilibrium the ratio of the iodine concentrations in the two layers is constant at a given temperature: K_D = `[I2]`(org) ÷ `[I2]`(aq), about 62 for cyclohexane and water.', '達平衡時，碘在兩層中的濃度比在固定溫度下是常數：K_D = `[I2]`(org) ÷ `[I2]`(aq)；環己烷和水之間約為 62。'),
-    tr('Vent a separating funnel often, remove the stopper before opening the tap, and check which layer is which.', '分液漏斗要經常放氣；打開活栓前要先取下瓶塞；並且要確認哪一層是哪一種液體。'),
+    tr('Vent a separating funnel often, remove the stopper before opening the tap, and check which layer is which.', '分液漏斗要經常洩壓；打開活栓前要先取下瓶塞；並且要確認哪一層是哪一種液體。'),
     tr('Iodine is titrated with thiosulfate in a 1 : 2 ratio. Potassium iodide brings it into the water as `I3^-`; starch goes in near the end.', '碘與硫代硫酸根以 1 : 2 的比例反應。碘化鉀使碘以 `I3^-` 的形式進入水層；澱粉在接近終點時才加入。'),
     tr('Match the aliquot and the titrant to the concentration: 10.0 mL and 0.0500 M for the organic layer, 50.0 mL and 0.00500 M for the aqueous layer.', '取樣體積和滴定液要配合濃度來選擇：有機層用 10.0 mL 和 0.0500 M，水層用 50.0 mL 和 0.00500 M。'),
     tr('Because K_D is constant, repeated extraction with small portions of solvent is more efficient than one large portion.', '因為 K_D 是常數，用少量溶劑分多次萃取，比一次用大量溶劑更有效率。'),

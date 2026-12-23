@@ -235,7 +235,7 @@ export default defineExperiment({
     ...analyse(F200, true),
     {
       title: tr('Rinse the titration flask and set up for the second filtrate', '沖洗滴定瓶，準備處理第二份濾液'),
-      detail: tr('Click the titration flask. Empty it and rinse it with deionised water (a wet titration flask does no harm). Fit a fresh, dry filter paper over a clean, dry receiver, and refill the burette to the zero mark.', '點一下滴定瓶。把它倒空並用去離子水沖洗（滴定瓶是濕的沒有關係）。在乾淨、乾燥的承接瓶上換一張新的乾燥濾紙，並把滴定管重新裝到零刻度。'),
+      detail: tr('Click the titration flask. Empty it and rinse it with deionised water (a wet titration flask does no harm). Fit a fresh, dry filter paper over a clean, dry receiver, and refill the burette to the zero mark.', '點一下滴定瓶。把它倒空並用去離子水沖洗（滴定瓶是濕的沒有關係）。在乾淨、乾燥的接收瓶上換一張新的乾燥濾紙，並把滴定管重新裝到零刻度。'),
       action: { type: 'tap', item: 'tf' },
       effects: [
         { on: 'tf', set: { level: 0, color: C.water }, over: 0.8 },
