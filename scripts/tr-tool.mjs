@@ -19,19 +19,11 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
+import { COLOR, SKIP_KEYS } from './i18n-keys.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const work = path.join(root, 'shots', 'tr');
 
-// Property names whose values are identifiers, formulae or drawing data, never prose.
-const SKIP_KEYS = new Set([
-  'id', 'kind', 'level', 'field', 'topics', 'symbol', 'equations', 'equation', 'formula', 'hazards', 'ppe', 'form', 'type',
-  'reagent', 'to', 'tool', 'item', 'from', 'at', 'how', 'in', 'on', 'if', 'burette', 'flask', 'control', 'meter', 'indicator',
-  'icon', 'sfx', 'solid', 'species', 'alt', 'sink', 'rise', 'a', 'b', 'also', 'out', 'side', 'shape', 'next', 'related', 'mode',
-  'tools', 'ease', 'color', 'flame', 'gas', 'liquid', 'role', 'solidKind', 'medium', 'during', 'by', 'fromPort', 'toPort', 'probe',
-  'apply', 'acid', 'pip', 'of',
-]);
-const COLOR = /^(#[0-9a-f]{3,8}|rgba?\(.*\))$/i;
 
 function load(file) {
   const src = readFileSync(file, 'utf8');
@@ -113,13 +105,26 @@ function apply(file) {
   const strings = JSON.parse(readFileSync(path.join(work, `${name}.strings.json`), 'utf8'));
   if (strings.hash !== hash(src)) throw new Error(`${file} has changed since it was extracted: run extract again and renumber`);
   const zh = JSON.parse(readFileSync(path.join(work, `${name}.zh.json`), 'utf8'));
-  const nodes = candidates(sf);
+  // Find each numbered string again by its line and text, not by re-deriving the list, so a translation
+  // can never land on a different string than the one the translator was shown.
+  const all = [];
+  const collect = (node) => {
+    if (isText(node) && !insideTr(node)) all.push(node);
+    ts.forEachChild(node, collect);
+  };
+  collect(sf);
+  const lineOf = (node) => sf.getLineAndCharacterOfPosition(node.getStart()).line + 1;
+  const byNumber = new Map(strings.items.map((it) => [String(it.n), it]));
   const target = new Map();
-  nodes.forEach((node, i) => {
-    const t = zh[String(i + 1)];
-    if (typeof t === 'string' && t.trim()) target.set(node, t);
-  });
-  for (const k of Object.keys(zh)) if (!(Number(k) >= 1 && Number(k) <= nodes.length)) throw new Error(`${name}.zh.json: there is no string number ${k}`);
+  for (const [k, t] of Object.entries(zh)) {
+    const it = byNumber.get(k);
+    if (!it) throw new Error(`${name}.zh.json: there is no string number ${k}`);
+    if (typeof t !== 'string' || !t.trim()) continue;
+    const node = all.find((n) => !target.has(n) && lineOf(n) === it.line && shown(n).en === it.en);
+    if (!node) throw new Error(`${name}: string ${k} (line ${it.line}) is no longer in the file: run extract again`);
+    target.set(node, t);
+  }
+  const nodes = strings.items;
 
   /** New source text for a node, with every translated literal inside it wrapped. */
   const emit = (node) => {

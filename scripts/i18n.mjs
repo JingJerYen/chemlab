@@ -6,18 +6,12 @@
 import { spawnSync } from 'node:child_process';
 import { readdir } from 'node:fs/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { COLOR, SKIP_KEYS } from './i18n-keys.mjs';
 
 const self = fileURLToPath(import.meta.url);
 const dir = fileURLToPath(new URL('../experiments/', import.meta.url));
 const args = process.argv.slice(2);
 
-// Keys whose values are identifiers, formulae or drawing data, never prose.
-const SKIP_KEYS = new Set([
-  'id', 'kind', 'level', 'field', 'topics', 'symbol', 'equations', 'equation', 'formula', 'hazards', 'ppe', 'form', 'type',
-  'reagent', 'to', 'tool', 'item', 'from', 'at', 'how', 'in', 'on', 'if', 'burette', 'flask', 'control', 'meter', 'indicator',
-  'icon', 'sfx', 'solid', 'species', 'alt', 'sink', 'rise', 'a', 'b', 'also', 'out', 'side', 'shape', 'next', 'related', 'mode', 'tools',
-]);
-const COLOR = /^(#[0-9a-f]{3,8}|rgba?\(.*\))$/i;
 const CJK = /[\u3400-\u9fff]/;
 // Characters that exist only in Simplified Chinese: a Traditional translation should have none.
 const SIMPLIFIED = /[们这为时说过还进与发动应现实验关开对从热观测记录读数变红蓝黄绿气体产质烧锥试剂盐钠钾钙铜铁锌银铅镁铝氢离电极阳阴标计结论础类级题选项确认错误两个么样种没会请让将给称烟雾净显态压温积浓缓冲续继终点击设备护镜带断]/;
