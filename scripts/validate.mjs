@@ -3,7 +3,7 @@
 import { readdir } from 'node:fs/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { phCurve, INDICATORS } from '../src/engine/chem.js';
-import { STATE0 } from '../src/engine/vessels.js';
+import { COLOR_KEYS, STATE0 } from '../src/engine/vessels.js';
 import { KINDS } from '../src/engine/kinds.js';
 import { TOOL_NAMES } from '../src/engine/runner.js';
 
@@ -85,7 +85,7 @@ function check(exp, file) {
   const stateOk = (st, where) => {
     for (const [k, v] of Object.entries(st || {})) {
       if (!STATE_KEYS.has(k)) err(`${where}: unknown state key "${k}"`);
-      else if (/color$/i.test(k)) color(v, `${where}.${k}`);
+      else if (COLOR_KEYS.has(k)) color(v, `${where}.${k}`);
       else if (k === 'solidKind') { if (!SOLIDS.includes(v)) err(`${where}: solidKind "${v}"`); }
       else if (k === 'reading' || k === 'unit' || k === 'label') { /* text */ }
       else if (typeof v !== 'number' || !Number.isFinite(v)) err(`${where}.${k} must be a number`);
