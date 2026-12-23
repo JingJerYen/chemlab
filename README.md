@@ -9,7 +9,7 @@ advanced courses (redox titrations, calorimetry, electrochemistry, organic prepa
 university lab courses (potentiometric and complexometric titrations, spectrophotometry, kinetics, synthesis
 and purification).
 
-<!-- DEMO -->
+**Live demo: https://jingjeryen.github.io/chemlab/**
 
 ![The catalog](docs/screenshots/catalog.png)
 
@@ -112,8 +112,8 @@ docs/AUTHORING.md     how to write an experiment
 ## Deploying
 
 The site is static, so any static host works. The included workflow
-(`.github/workflows/pages.yml`) runs the checks and publishes to GitHub Pages on every push to `main`
-(enable Pages with "GitHub Actions" as the source in the repository settings).
+(`.github/workflows/pages.yml`) runs the checks on every push to `main` and then publishes the site files
+to the `gh-pages` branch, which GitHub Pages serves (Settings > Pages > Deploy from a branch > `gh-pages`).
 
 ## A note on safety
 
