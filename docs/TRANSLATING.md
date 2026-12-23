@@ -15,6 +15,43 @@ module, inside a helper, inside a function that builds a sentence from data.
 
 `experiments/hs/acid-base-titration.js` is the reference translation.
 
+## The tool
+
+Wrapping strings by hand is slow and easy to get wrong. `scripts/tr-tool.mjs` does the mechanical part.
+
+```bash
+node scripts/tr-tool.mjs extract experiments/hs/flame-tests.js
+```
+
+writes `shots/tr/flame-tests.strings.json`: a numbered list of every string in the file that might be
+prose, with its line and the field it belongs to.
+
+```json
+{ "n": 3, "line": 16, "key": "title", "en": "Hold the loop in the edge of the blue flame" }
+{ "n": 5, "line": 24, "key": "observe", "en": "The flame turns **{0}**.", "exprs": ["colourName"] }
+```
+
+Write the translations to `shots/tr/flame-tests.zh.json`, as one object from number to Chinese text:
+
+```json
+{ "3": "把鎳鉻絲放在藍色火焰的邊緣", "5": "火焰變成**{0}**。", "6": null }
+```
+
+- A template literal shows each `${...}` as `{0}`, `{1}`, ... Use the same placeholders in the Chinese,
+  every one of them, in whatever order the sentence needs.
+- Leave a number out, or give `null`, when the string is not prose: an id, a formula, a unit, a key.
+- The list is generous. When in doubt whether something is shown to the student, look at the line.
+
+```bash
+node scripts/tr-tool.mjs apply experiments/hs/flame-tests.js
+```
+
+rewrites each translated string in place as `tr(<the original literal>, '<中文>')` and adds the import. The
+file must not have changed since `extract`. Strings already inside a `tr(...)` are not listed again, so
+you can run the pair a second time to pick up what the first pass missed. Then run the checks at the end
+of this page; whatever they still report (a word equation, a sentence built from English fragments) you
+fix by hand.
+
 ## What to wrap
 
 Everything the student can read:
