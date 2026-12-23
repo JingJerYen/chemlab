@@ -486,7 +486,8 @@ table.data { width: 100%; border-collapse: collapse; font-size: 13.5px; backgrou
   .proc { order: 2; border-right: 0; border-top: 1px solid var(--line); }
   .side { order: 3; display: flex; border-left: 0; border-top: 1px solid var(--line); }
   .steps { max-height: 340px; }
-  .bench-wrap { flex: none; aspect-ratio: 1000 / 700; min-height: 0; }
+  /* a tall bench on a phone: more room for the apparatus and for readable captions */
+  .bench-wrap { flex: none; aspect-ratio: 1000 / 700; min-height: min(86vw, 56vh); }
   .coach { position: fixed; z-index: 40; }
   .now { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-bottom: 1px solid var(--line); background: var(--surface); }
   .shelf { max-height: none; }
@@ -505,6 +506,16 @@ table.data { width: 100%; border-collapse: collapse; font-size: 13.5px; backgrou
   .topbar .btn.ghost > span { display: none; }
   .options { grid-template-columns: 1fr; }
   .ppe { grid-template-columns: repeat(2, 1fr); }
+}
+
+/* Fingers need bigger targets than a mouse pointer. */
+@media (pointer: coarse) {
+  .seg button { min-height: 38px; padding-left: 14px; padding-right: 14px; }
+  .btn.hint { min-height: 40px; padding: 8px 12px; }
+  .tabs button { min-height: 44px; }
+  .icon-btn { width: 42px; height: 42px; }
+  .btn { min-height: 42px; }
+  .bench-list button { min-height: 40px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

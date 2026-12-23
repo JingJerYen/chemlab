@@ -19,6 +19,9 @@ const EASE = {
   inout: (u) => (u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2),
 };
 
+/** Captions on the bench front stack in at most this many rows. */
+const MAX_LABEL_ROWS = 6;
+
 export class Scene {
   /**
    * @param {HTMLCanvasElement} canvas
@@ -109,10 +112,23 @@ export class Scene {
       x1 = W;
       top = 0;
     }
-    const bottom = BENCH + (this.showLabels ? 92 : 40);
     const wNeed = Math.max(x1 - x0 + 110, 540);
-    const hNeed = bottom - (top - this.headroom);
-    const k = Math.min(cw / wNeed, ch / hNeed);
+    // Room for the captions on the bench front. On a narrow canvas the captions are larger in bench
+    // units (they keep a readable size on screen) and stack in more rows, so the space depends on the
+    // zoom, which depends on the space: a few passes settle it.
+    let front = this.showLabels ? 92 : 40;
+    let k = 1;
+    let bottom = BENCH + front;
+    for (let pass = 0; pass < 4; pass++) {
+      bottom = BENCH + front;
+      k = Math.min(cw / wNeed, ch / (bottom - (top - this.headroom)));
+      if (!this.showLabels) break;
+      const fs = this.labelSize(k);
+      const rows = this.layoutLabels(this.g, fs).rows;
+      const need = Math.max(92, 12 + rows * (fs * 1.55 + 2) + fs * 0.7);
+      if (Math.abs(need - front) < 1) break;
+      front = need;
+    }
     const vw = cw / k;
     const vh = ch / k;
     const cx = (x0 + x1) / 2;
@@ -550,34 +566,63 @@ export class Scene {
   }
 
   /** @param {CanvasRenderingContext2D} g */
-  labels(g) {
-    g.save();
-    // Keep captions near 12 CSS px whatever the zoom.
-    const fs = clamp((12.5 * Math.min(2.5, window.devicePixelRatio || 1)) / this.dpr, 9, 15);
+  /**
+   * Caption size in bench units for a zoom of `k` canvas pixels per unit: about 12 CSS px, and never
+   * under 10.5 CSS px, so captions stay readable on a phone.
+   */
+  labelSize(k = this.dpr) {
+    const d = Math.min(2.5, window.devicePixelRatio || 1);
+    return clamp((12.5 * d) / k, 9, Math.max(15, (10.5 * d) / k));
+  }
+
+  /**
+   * Place the captions. Things on the bench, and things held up by a support (a tube clamped over a
+   * burner, a beaker on a hotplate), are captioned on the bench front so a caption never covers a
+   * flame; captions that would collide there stack in rows.
+   * @param {CanvasRenderingContext2D} g
+   * @param {number} fs caption size in bench units
+   */
+  layoutLabels(g, fs) {
     const lh = fs * 1.55;
+    g.save();
     g.font = `500 ${fs}px ${FONT}`;
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    /** @type {number[][][]} occupied [x0, x1] spans per row on the bench front */
-    const rows = [[], [], [], []];
+    /** @type {number[][][]} occupied [x0, x1] spans per row */
+    const rows = [];
+    /** @type {{str: string, cx: number, y: number, w: number}[]} */
+    const list = [];
     for (const it of this.items.values()) {
       const text = it.s.label || it.def.label;
       if (!text || it.s.visible < 0.5 || it.lifted || it.drag) continue;
       const box = it.kind.box;
-      const cx = it.wx + (box && it.kind.role === 'assembly' && it.def.kind !== 'burette' ? ((box[0] + box[2]) / 2) * it.sc : 0);
-      // Things on the bench, and things held up by a support (a tube clamped over a burner, a beaker
-      // on a hotplate), are captioned on the bench front so the caption never covers a flame.
+      let cx = it.wx + (box && it.kind.role === 'assembly' && it.def.kind !== 'burette' ? ((box[0] + box[2]) / 2) * it.sc : 0);
       const low = it.wy > BENCH - 44 || !!it.parent;
       const str = fmtText(text);
       const w = g.measureText(str).width + fs;
+      // a caption near the edge of the view slides inwards so it is never cut off
+      const [vx0, , vx1] = this.view;
+      if (vx1 - vx0 > w + 12) cx = clamp(cx, vx0 + w / 2 + 6, vx1 - w / 2 - 6);
       let y = it.wy + lh * 0.8;
       if (low) {
-        // Labels of things that stand at the same spot stack instead of overlapping.
-        let row = Math.min(3, it.props.labelRow || 0);
-        while (row < 3 && rows[row].some((sp) => cx - w / 2 < sp[1] + 4 && cx + w / 2 > sp[0] - 4)) row++;
-        rows[row].push([cx - w / 2, cx + w / 2]);
+        let row = Math.min(MAX_LABEL_ROWS - 1, it.props.labelRow || 0);
+        const hit = (/** @type {number} */ r) => (rows[r] || []).some((sp) => cx - w / 2 < sp[1] + 4 && cx + w / 2 > sp[0] - 4);
+        while (row < MAX_LABEL_ROWS - 1 && hit(row)) row++;
+        (rows[row] || (rows[row] = [])).push([cx - w / 2, cx + w / 2]);
         y = BENCH + 12 + lh * (row + 0.55) + row * 2;
       }
+      list.push({ str, cx, y, w });
+    }
+    g.restore();
+    return { list, rows: Math.max(1, rows.length) };
+  }
+
+  labels(g) {
+    const fs = this.labelSize();
+    const lh = fs * 1.55;
+    g.save();
+    g.font = `500 ${fs}px ${FONT}`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    for (const { str, cx, y, w } of this.layoutLabels(g, fs).list) {
       rr(g, cx - w / 2, y - lh / 2, w, lh, 5);
       g.fillStyle = 'rgba(10,18,26,0.62)';
       g.fill();
