@@ -12,6 +12,8 @@ function niceStep(span, target) {
 }
 
 const fmt = (v, step) => {
+  // ticks are built by repeated addition, so "zero" can arrive as 5.6e-17
+  if (Math.abs(v) < step * 1e-6) v = 0;
   const d = Math.max(0, Math.min(4, -Math.floor(Math.log10(step) + 1e-9)));
   return Math.abs(v) >= 1e4 || (Math.abs(v) < 1e-3 && v !== 0) ? v.toExponential(1) : v.toFixed(d);
 };
