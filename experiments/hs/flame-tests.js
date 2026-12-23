@@ -98,6 +98,7 @@ export default defineExperiment({
       title: 'Clean the loop in concentrated hydrochloric acid',
       detail: 'Dip the loop in the acid. Metal chlorides are volatile, so residues burn off easily.',
       action: { type: 'use', tool: 'loop', on: 'acid' },
+      observe: 'The loop comes out wet with acid.',
     },
     {
       title: 'Check that the loop is clean in the flame',

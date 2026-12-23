@@ -53,7 +53,8 @@ function check(exp, file) {
   if (!(exp.safety || []).length) err('safety is empty');
   if ((exp.summary || []).length < 2) err('summary needs at least two takeaways');
   for (const p of exp.ppe || []) if (!PPE.includes(p)) err(`unknown ppe "${p}"`);
-  for (const q of exp.equations || []) if (!/->|<=>/.test(q)) warn(`equation without an arrow: ${q}`);
+  // a chemical equation needs an arrow; a physical law (p1V1 = p2V2) is written with an equals sign
+  for (const q of exp.equations || []) if (!/->|<=>|\s=\s/.test(q)) warn(`equation without an arrow: ${q}`);
 
   const reagents = new Map();
   for (const r of exp.reagents || []) {
