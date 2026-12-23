@@ -25,6 +25,8 @@ process.env.PORT = '0';
 const { server, ready } = await import('./serve.mjs');
 const port = await ready;
 const base = `http://localhost:${port}`;
+// CHEMLAB_LANG=zh opens the pages in Chinese
+const LQ = process.env.CHEMLAB_LANG ? `?lang=${process.env.CHEMLAB_LANG}` : '';
 const browser = await chromium.launch();
 
 async function newPage() {
@@ -36,7 +38,7 @@ async function newPage() {
 }
 
 const first = await newPage();
-await first.goto(`${base}/#home`);
+await first.goto(`${base}/${LQ}#home`);
 await first.waitForFunction(() => /** @type {any} */ (window).chemlab, null, { timeout: 20000 });
 let ids = await first.evaluate(() => /** @type {any} */ (window).chemlab.experiments.map((e) => e.id));
 const loadErrors = first.errors.slice();
@@ -55,8 +57,8 @@ async function worker() {
     const t0 = Date.now();
     let res;
     try {
-      await page.goto(`${base}/#home`);
-      await page.goto(`${base}/#${id}`);
+      await page.goto(`${base}/${LQ}#home`);
+      await page.goto(`${base}/${LQ}#${id}`);
       await page.reload();
       await page.waitForFunction((id) => /** @type {any} */ (window).chemlab?.screen?.runner?.exp?.id === id, id, { timeout: 20000 });
       res = await page.evaluate(async ({ speed, shots }) => {

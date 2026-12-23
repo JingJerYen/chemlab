@@ -9,3 +9,4 @@ export function defineExperiment(experiment) {
 }
 
 export { C, indicatorColor } from './engine/chem.js';
+export { tr } from './lang.js';

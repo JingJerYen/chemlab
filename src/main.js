@@ -1,5 +1,6 @@
 // @ts-check
 // Entry point: loads the catalog and routes between the catalog (#home) and a lab (#<experiment-id>).
+import { LANG, applyLang, tr } from './lang.js';
 import { loadExperiments } from './registry.js';
 import { openHome } from './ui/home.js';
 import { openLab } from './ui/lab.js';
@@ -45,11 +46,12 @@ function route() {
 }
 
 async function start(saved) {
+  applyLang();
   try {
     exps = await loadExperiments();
   } catch (err) {
     console.error(err);
-    mount(root, h('p.boot', null, 'The experiment catalog could not be loaded. Reload the page to try again.'));
+    mount(root, h('p.boot', null, tr('The experiment catalog could not be loaded. Reload the page to try again.', '無法載入實驗目錄，請重新整理頁面再試一次。')));
     return;
   }
   if (saved && saved.id) {
@@ -71,6 +73,7 @@ async function start(saved) {
     get screen() {
       return screen;
     },
+    lang: LANG,
     go,
   };
 }

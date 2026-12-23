@@ -1,5 +1,6 @@
 // @ts-check
 // Catalog: a live bench in the hero, then every experiment as a filterable grid.
+import { LANG, setLang, tr } from '../lang.js';
 import { h, mount } from './dom.js';
 import { Scene } from '../engine/scene.js';
 import { Runner } from '../engine/runner.js';
@@ -99,7 +100,11 @@ export function openHome(root, exps, opts) {
 
   const head = h('header.topbar.home-bar', null,
     h('a.brand', { href: '#home', html: `${LOGO}<span>ChemLab</span>` }),
-    h('div.top-actions', null, doneCount ? h('span.done-count', null, `${doneCount} of ${exps.length} completed`) : null));
+    h('div.top-actions', null,
+      doneCount ? h('span.done-count', null, tr(`${doneCount} of ${exps.length} completed`, `已完成 ${doneCount}／${exps.length}`)) : null,
+      // the button names the language it switches to, in that language
+      h('button.btn.ghost.lang-btn', { type: 'button', lang: LANG === 'zh' ? 'en' : 'zh-Hant', title: LANG === 'zh' ? 'Switch to English' : '切換為中文', onclick: () => setLang(LANG === 'zh' ? 'en' : 'zh') },
+        LANG === 'zh' ? 'English' : '中文')));
 
   const catalog = h('section.catalog', { id: 'catalog' },
     h('div.catalog-head', null, h('h2', null, 'Experiments'), count),

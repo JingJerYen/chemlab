@@ -1,6 +1,7 @@
 // @ts-check
 // Runs one experiment: checks each student action against the current step, plays the declared
 // effects, keeps score and the notebook, and owns the hands-on widgets (titration, stopwatch).
+import { tr, sourcesOf } from '../lang.js';
 import { INDICATORS, phCurve, stopsAt } from './chem.js';
 import { clamp } from './color.js';
 import { sfx } from './audio.js';
@@ -103,7 +104,12 @@ export class Runner {
   get dataMap() {
     /** @type {Record<string, number>} */
     const m = {};
-    for (const r of this.data) if (typeof r.value === 'number') m[r.label] = r.value;
+    for (const r of this.data) {
+      if (typeof r.value !== 'number') continue;
+      m[r.label] = r.value;
+      // answer functions look values up by their English label, whatever the page language
+      for (const en of sourcesOf(r.label)) m[en] = r.value;
+    }
     return m;
   }
 
@@ -814,10 +820,10 @@ export class TitrationSession {
     const a = this.a;
     const r = this.r;
     if (this.mode !== 'volume') {
-      if (!a.continued) r.record({ label: 'Initial burette reading', value: Number(this.startReading.toFixed(2)), unit: 'mL' }, true);
-      r.record({ label: 'Final burette reading', value: Number(this.reading.toFixed(2)), unit: 'mL' }, true);
+      if (!a.continued) r.record({ label: tr('Initial burette reading', '滴定管初讀數'), value: Number(this.startReading.toFixed(2)), unit: 'mL' }, true);
+      r.record({ label: tr('Final burette reading', '滴定管終讀數'), value: Number(this.reading.toFixed(2)), unit: 'mL' }, true);
     }
-    if (this.mode === 'endpoint' || a.recordAs) r.record({ label: a.recordAs || 'Titre', value: Number(this.v.toFixed(2)), unit: 'mL' }, true);
+    if (this.mode === 'endpoint' || a.recordAs) r.record({ label: a.recordAs || tr('Titre', '滴定體積'), value: Number(this.v.toFixed(2)), unit: 'mL' }, true);
   }
 
   complete(note) {

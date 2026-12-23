@@ -42,12 +42,14 @@ process.env.PORT = '0';
 const { server, ready } = await import('./serve.mjs');
 const port = await ready;
 const base = `http://localhost:${port}`;
+// CHEMLAB_LANG=zh opens the pages in Chinese
+const LQ = process.env.CHEMLAB_LANG ? `?lang=${process.env.CHEMLAB_LANG}` : '';
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: 1, colorScheme: dark ? 'dark' : 'light' });
 const errors = [];
 page.on('pageerror', (e) => errors.push(String(e.stack || e)));
 page.on('console', (m) => (m.type() === 'error' || m.type() === 'warning') && errors.push(m.text()));
-await page.goto(`${base}/#${id}`);
+await page.goto(`${base}/${LQ}#${id}`);
 await page.waitForFunction(() => /** @type {any} */ (window).chemlab, null, { timeout: 15000 });
 if (id !== 'home') {
   await page.evaluate(async ({ step, intro, play }) => {

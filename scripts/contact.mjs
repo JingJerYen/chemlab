@@ -19,12 +19,14 @@ await mkdir(out, { recursive: true });
 process.env.PORT = '0';
 const { server, ready } = await import('./serve.mjs');
 const base = `http://localhost:${await ready}`;
+// CHEMLAB_LANG=zh opens the pages in Chinese
+const LQ = process.env.CHEMLAB_LANG ? `?lang=${process.env.CHEMLAB_LANG}` : '';
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1500, height: 1000 }, deviceScaleFactor: 1 });
 const errors = [];
 page.on('pageerror', (e) => errors.push(String(e.stack || e)));
 page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
-await page.goto(`${base}/`);
+await page.goto(`${base}/${LQ}`);
 await page.waitForFunction(() => /** @type {any} */ (window).chemlab?.experiments?.length > 0);
 
 const total = await page.evaluate(async ({ final, level, ids }) => {

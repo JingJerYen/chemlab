@@ -2,8 +2,8 @@
 // Shared canvas drawing helpers.
 import { css, cssA, parseColor, shade } from './color.js';
 
-export const FONT = '"IBM Plex Sans", system-ui, sans-serif';
-export const MONO = '"IBM Plex Mono", ui-monospace, monospace';
+export const FONT = '"IBM Plex Sans", "Noto Sans TC", system-ui, sans-serif';
+export const MONO = '"IBM Plex Mono", "Noto Sans TC", ui-monospace, monospace';
 
 export const GLASS = 'rgba(214,236,250,0.82)';
 export const GLASS_FILL = 'rgba(170,210,235,0.07)';
