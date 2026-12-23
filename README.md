@@ -1,5 +1,7 @@
 # ChemLab
 
+English · [繁體中文](README.zh-TW.md)
+
 A virtual chemistry lab that runs in the browser. Students rehearse a practical on an animated bench
 before they do it for real: they pick up the reagents, work the apparatus, read the instruments, answer
 the questions a demonstrator would ask and do the calculation, with hints when they are stuck.
@@ -9,7 +11,19 @@ advanced courses (redox titrations, calorimetry, electrochemistry, organic prepa
 university lab courses (potentiometric and complexometric titrations, spectrophotometry, kinetics, synthesis
 and purification).
 
-**Live demo: https://jingjeryen.github.io/chemlab/**
+**Live demo: https://jingjeryen.github.io/chemlab/** (in Chinese: https://jingjeryen.github.io/chemlab/?lang=zh)
+
+## Languages
+
+The interface and every experiment are available in English and in Traditional Chinese (Taiwan's
+chemistry vocabulary). The first visit follows the browser's language; the button at the top right of the
+catalog switches, and the choice is remembered. `?lang=zh` or `?lang=en` in the address forces one.
+
+## Phones
+
+The layout follows the screen: on a phone the bench is on top, then the current step, the shelf, the full
+procedure and the notebook. Drag a bottle onto the apparatus with a finger, or tap the bottle and then tap
+the apparatus. Press and hold to run a burette.
 
 ![The catalog](docs/screenshots/catalog.png)
 
@@ -65,8 +79,9 @@ npm test
 ```
 
 This regenerates the experiment index, type-checks the code (`tsc --checkJs`), validates every
-experiment file (references, state keys, colours, answers that can actually be computed) and checks that
-every chemical equation in the catalog is balanced for atoms and charge.
+experiment file (references, state keys, colours, answers that can actually be computed), checks that
+every chemical equation in the catalog is balanced for atoms and charge, and checks that every piece of
+text has a Chinese translation.
 
 Two browser tests use Playwright (install it separately if you do not have it):
 
@@ -84,6 +99,15 @@ node scripts/interact.mjs
 drives the interface with real mouse gestures (drag from the shelf, click to arm, hold the burette tap,
 type an answer) on desktop and phone-sized viewports.
 
+```bash
+node scripts/touch.mjs
+```
+
+plays a titration on an emulated phone with real touch events: taps, a finger drag and press-and-hold.
+
+Put `CHEMLAB_LANG=zh` in front of `scripts/playthrough.mjs`, `scripts/validate.mjs` or `scripts/shot.mjs`
+to run them in Chinese.
+
 ## Adding an experiment
 
 An experiment is one declarative file in `experiments/<level>/<id>.js`: the apparatus on the bench, the
@@ -93,12 +117,16 @@ animation, gestures, hints, scoring and the notebook.
 Read [docs/AUTHORING.md](docs/AUTHORING.md) for the full reference, then copy one of the reference
 experiments named there. After adding a file run `npm run index`.
 
+Every piece of text is written as `tr('English', '中文')`. [docs/TRANSLATING.md](docs/TRANSLATING.md) has
+the rules, a glossary and a tool that does the wrapping.
+
 ## Layout
 
 ```
 index.html            entry page
 css/app.css           all styling (light and dark themes)
 src/main.js           router and boot
+src/lang.js           language choice and tr()
 src/registry.js       loads the experiment catalog
 src/define.js         helper used by experiment files
 src/types.d.ts        the experiment schema
@@ -107,6 +135,7 @@ src/ui/               catalog screen, lab screen, graphs, icons
 experiments/          the catalog: hs/ (high school), adv/ (advanced), uni/ (university)
 scripts/              dev server, index generator, validator, browser tests
 docs/AUTHORING.md     how to write an experiment
+docs/TRANSLATING.md   how to translate one, with the glossary
 ```
 
 ## Deploying

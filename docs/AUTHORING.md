@@ -348,6 +348,14 @@ micro: {
   Pair forward and reverse rules to show a dynamic equilibrium.
 * Spectator ions make a good teaching point: include them and let them stay unreacted.
 
+## Two languages
+
+ChemLab ships in English and Traditional Chinese. Write the experiment in English first and get it
+working. Then give every piece of text its Chinese version, `tr('English', '中文')`, following
+[TRANSLATING.md](TRANSLATING.md). `npm run i18n` fails while any text is missing a translation.
+
+Data lookups stay in English in both languages: `d['Mass of crucible']`.
+
 ## Quality bar
 
 * The chemistry must be right: balanced equations, correct colours and observations, realistic quantities and
