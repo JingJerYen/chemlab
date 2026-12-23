@@ -1,0 +1,359 @@
+# Writing a ChemLab experiment
+
+An experiment is one JavaScript module in `experiments/<level>/<id>.js` that exports a plain description of a
+practical: what is on the bench, which steps the student performs, and what each step looks like. The engine does
+the rest (drawing, animation, validation of actions, hints, scoring, notebook).
+
+The full schema with comments is `src/types.d.ts`. Working examples that together use every feature:
+
+| File | Shows |
+|---|---|
+| `experiments/hs/acid-base-titration.js` | `add` with modes, `choose`, hands-on `titrate` with a pH model and live curve, `input` computed from recorded data, `microAdd` |
+| `experiments/hs/flame-tests.js` | tools (`use`), `tap`, burner flame tints, a step-generating helper function |
+| `experiments/hs/water-of-crystallisation.js` | `place` (drag apparatus), `measure`, `wait`, heating, replacing the particle view |
+| `experiments/hs/rate-thiosulfate.js` | `pour`, hands-on `timing` (stopwatch), `topView`, a `graph` with a fitted line |
+| `experiments/adv/boyles-law.js` | `controls` (sliders) with `set` steps, instrument readings driven by a function |
+
+After adding a file run:
+
+```bash
+npm run index        # regenerate experiments/index.js
+npm run check        # type-check against the schema
+npm run validate     # static checks: ids, references, colours, answers
+node scripts/playthrough.mjs <id>          # plays it start to finish in a headless browser
+node scripts/shot.mjs <id> <step> --play 1 --bench   # picture of the bench after fast-forwarding to step N (0-based) and playing one step
+```
+
+## Skeleton
+
+```js
+// @ts-check
+import { defineExperiment, C } from '../../src/define.js';
+
+export default defineExperiment({
+  id: 'my-experiment',            // kebab-case, same as the file name; it is also the URL hash
+  title: 'Short title',
+  subtitle: 'One line for the catalog card.',
+  level: 'hs',                    // 'hs' | 'adv' | 'uni'  (must match the folder)
+  field: 'general',               // general | analytical | physical | inorganic | organic
+  topics: ['acids-bases'],
+  minutes: 40, difficulty: 2, symbol: 'Xy',   // symbol: 1-2 letters, like an element tile
+  objective: '…',
+  theory: ['paragraph', 'paragraph'],
+  equations: ['Zn(s) + 2HCl(aq) -> ZnCl2(aq) + H2(g)'],
+  safety: ['…'],
+  ppe: ['goggles', 'coat'],       // what the student must pick in the pre-lab briefing
+  reagents: [ … ], tools: [ … ], scene: [ … ],
+  micro: { … },                   // particle view
+  steps: [ … ],
+  wrong: [ … ],                   // feedback for predictable mistakes, any step
+  summary: ['takeaway', 'takeaway'],
+  cover: 5,                       // step index used for the catalog thumbnail
+});
+```
+
+### Text markup
+
+* Prose fields (`theory`, `detail`, `observe`, `explain`, `hints`, prompts, options, `summary`, `safety`) accept
+  `**bold**` and `` `formula` `` (formula syntax in backticks).
+* Formula syntax is plain ASCII: `Cu^2+(aq) + 2OH^-(aq) -> Cu(OH)2(s)`, `N2O4(g) <=> 2NO2(g)`, `CuSO4.5H2O`.
+  Digits after a letter or bracket become subscripts, `^` starts a superscript. Use it in `equations`,
+  `step.equation`, `reagent.formula`, species labels and units (`'mol dm^-3'`).
+* Outside backticks write Unicode directly if you need it (`25.0 cm³`, `ΔH`, `°C`, `×`, `÷`).
+* Do not use emoji. Write instructions the way a lab script does: imperative, specific, with amounts.
+
+## The bench
+
+The bench is 1000 units wide; `x` is the horizontal centre of an item and items stand on the bench unless `y`
+lifts them. **The camera zooms to fit whatever is on the bench**, so keep scenes compact (place items 110 to 180
+units apart, not spread across the full 1000) and they will be drawn large. Tall assemblies (burette, reflux,
+column, Hofmann) are about 400 to 470 units high.
+
+```js
+scene: [
+  { id: 'beaker', kind: 'beaker', x: 400, label: 'Beaker', state: { level: 0.5, color: C.cuso4 } },
+  { id: 'thermo', kind: 'thermometer', in: 'beaker' },             // inside another item
+  { id: 'hotplate', kind: 'hotplate', x: 600 },
+  { id: 'flask', kind: 'flask', on: 'hotplate', scale: 0.9 },      // resting on another item
+],
+```
+
+`label` is shown under the item and is the name used in hints and feedback, so give one to everything the
+student interacts with. Items are drawn in array order (later = in front).
+
+### Vessels (hold liquids, solids, gases; can be dragged and poured)
+
+`beaker`, `flask` (conical), `roundFlask`, `testTube`, `boilingTube`, `cylinder` (measuring cylinder),
+`volumetric`, `crucible`, `dish` (evaporating dish), `watchGlass`, `petri`, `cuvette`, `gasJar`, `bottle`, `vial`,
+`calorimeter` (polystyrene cup in a beaker), `sepFunnel` (on its own ring stand; not draggable),
+`trough`, `waterBath`, `iceBath` (large; put tubes or flasks `in` them; not draggable).
+
+Every vessel understands the whole `ItemState` (see below). Sizes in units (width × height): beaker 104×122,
+flask 118×139, roundFlask 100×140, testTube 37×131, boilingTube 47×153, cylinder 44×180, gasJar 82×153,
+waterBath 228×100. Use `scale` for a smaller or larger version (a 100 mL beaker next to a 250 mL one).
+
+### Heating and support
+
+| kind | notes |
+|---|---|
+| `burner` | Bunsen burner. `on` 0..1 flame height, `air` 0 = yellow safety flame, 1 = blue, `flameColor` tints it (flame tests). Something placed `on` a burner is held in the flame. |
+| `spiritBurner` | `on` 0..1 |
+| `tripod` | Put a vessel `on` it and a `burner` at the same `x`. `props: { triangle: true }` draws a pipeclay triangle for crucibles. |
+| `hotplate` | `on` (heat), `stir` (stirrer). Vessels go `on` it. |
+| `mantle` | Heating mantle for a `roundFlask` (`on`). |
+| `stand` | Clamp stand. `props: { side: 'left'|'right', clampY: 260, reach: 72 }`. A vessel placed `on` it hangs in the clamp. |
+| `rack` | Test-tube rack. `props: { slots: 4 }`. Tubes with `on: 'rack'` fill the slots in order (or set `props: { slot: 2 }` on the tube). |
+
+### Instruments
+
+| kind | notes |
+|---|---|
+| `thermometer` | Put it `in` a vessel: it shows that vessel's `temp`. Animate the vessel's `temp`, not the thermometer. |
+| `meter` | Generic digital meter. `props: { title: 'pH', probe: '<vessel id>' }` draws a probe dipping into that vessel. State `reading`, `unit`. |
+| `balance` | State `reading`, `unit`. Place a vessel `on` it and set the reading with an effect. |
+| `spec` | Spectrophotometer/colorimeter. `props: { wavelength: 620 }`. State `reading`, `unit`. Place a `cuvette` `in` it. |
+| `powerSupply` | State `on`, `reading`, `unit`. Wire ports `pos` and `neg`. |
+| `meltingPoint` | Melting-point apparatus. State `temp`, `on`, `front` (0 = solid, 1 = fully melted). |
+| `topView` | A circle showing what you see looking down through a vessel onto a cross: `props: { of: '<vessel id>' }`, usually with `y: 190` above it. |
+
+### Electrochemistry and plumbing
+
+| kind | notes |
+|---|---|
+| `electrode` | `in` a vessel. `props: { side: 'left'|'right', metal: 'copper', sign: '+' }`. Metals: graphite, platinum, copper, zinc, silver, iron, magnesium, lead, aluminium, nickel, tin, gold, steel (or any colour). State `bubbles`, `deposit` + `depositColor`, `erode`. |
+| `wire` | `props: { from, to, fromPort?, toPort?, color }`. Ports on meters and power supplies are `pos`/`neg`. State `on: 1` shows current flowing. |
+| `saltBridge` | `props: { from, to }` between two vessels. |
+| `tube` | Delivery tube from a vessel's mouth to another vessel, a `gasSyringe` or a `gasCollect`: `props: { from, to }`. State `gas`, `gasColor` to show coloured gas passing. |
+
+### Assemblies (one item that draws a whole set-up)
+
+| kind | state you animate |
+|---|---|
+| `burette` | On its own stand with a white tile; put the receiving `flask` at the **same x**. `level` 1 = full (reads 0.00 mL), `color`, `flow`. `props: { capacity: 50 }`. Titration steps drive it for you. |
+| `distillation` | Flask on a mantle, still head with thermometer, condenser, receiver. `level`, `color`, `boil`, `temp`, `flow` (drips), `receiverLevel`, `receiverColor`, `on`. `props: { column: true }` adds a fractionating column. About 410 wide: its `x` is roughly the middle. |
+| `reflux` | Flask on a mantle with a vertical condenser. `level`, `color`, `boil`, `on`, `level2`/`color2` (second layer), `turbidity`, `solid`. |
+| `filtration` | Funnel with filter paper over a flask. `pour` + `pourColor` (liquid in the funnel), `residue` + `residueColor` (solid on the paper), `level` + `color` (filtrate), `flow`. |
+| `buchner` | Vacuum filtration. Same keys as `filtration`, plus `on` (vacuum). |
+| `hofmann` | Hofmann voltameter with two electrodes. `gasL`, `gasR` 0..1, `bubbles`, `level`, `color`. `props: { capacity: 40 }` (mL shown at full). |
+| `column` | Chromatography column on a stand; put a beaker or flask at the same x to collect. `props: { bands: [{ color, rf }] }`, state `front` 0..1 (how far the bands have run), `flow`, `level`. |
+| `paper` | Chromatography paper or TLC plate. `props: { spots: [{ x: -0.6, color, rf }, { x: 0, parts: [{ color, rf }, { color, rf }], label: 'M' }] }` with `x` from -1 to 1 across the sheet; `plate: true` for a TLC plate; `uv: true` hides spots until `glow` is set. State `front` 0..1. Can be dragged, e.g. `place` it `in` a beaker of solvent. |
+| `gasSyringe` | On its own stand (leave `y` at 0). `plunger` 0..1, `props: { capacity: 100 }` (mL). Connect with a `tube`. |
+| `gasCollect` | Trough with an inverted measuring cylinder. `collected` 0..1, `bubbles`, `gasColor`. `props: { capacity: 100 }`. Connect with a `tube`. |
+| `piston` | Gas trapped under a piston. `plunger` 0..1 (height), `temp`, `on` (heating), `props: { n: 24, weights: 0 }`. |
+
+### What you can animate: `ItemState`
+
+All numbers tween smoothly and colours cross-fade. The most used keys:
+
+* Liquid: `level` (0..1), `color`, `level2` + `color2` (an immiscible upper layer), `turbidity` + `turbidityColor`
+  (cloudiness, 0..1), `stir`.
+* Solids: `ppt` + `pptColor` (settled precipitate), `solid` + `solidColor` + `solidKind`
+  (`chunks | granules | powder | strip | ribbon | coil | crystals | ice`), `coat` + `coatColor` (a deposit growing
+  on the solid, as in displacement reactions).
+* Gas and motion: `bubbles` (effervescence), `boil`, `foam` (above 1 it overflows) + `foamColor`, `vapor` +
+  `vaporColor` (steam, fumes, smoke at the mouth), `gas` + `gasColor` (coloured gas in the headspace).
+* Light and heat: `glow` + `glowColor`, `fire` + `fireColor`, `sparks`, `heat` (red-hot base), `temp` (°C, read by
+  a thermometer inside), `frost`, `mirror` (silver mirror).
+* Fittings: `stopper` 0/1, `lid` 0/1, `visible` 0/1 (fade an item in or out), `label`, `dx`/`dy`.
+* Instruments: `reading`, `unit`.
+
+Colours: use the palette `C` from `src/engine/chem.js` wherever a species is listed there (`C.water`, `C.acid`,
+`C.cuso4`, `C.kmno4`, `C.dichromate`, `C.iodine`, `C.starchIodine`, `C.phph`, `C.agCl`, `C.pbI2`, `C.feSCN`,
+`C.cuAmmine`, `C.bromineWater`, `C.no2`, flame colours `C.flameLi` …). Otherwise write `'#rrggbb'` or
+`'rgba(r,g,b,a)'`; for a liquid the alpha is how opaque it looks. Colourless solutions are `C.water`.
+Named CSS colours ('red') are not accepted.
+
+## Reagents and tools
+
+```js
+reagents: [
+  { id: 'hcl', name: 'Hydrochloric acid', formula: 'HCl', conc: '2 M', color: C.acid, form: 'solution', hazards: ['irritant'] },
+  { id: 'mg', name: 'Magnesium ribbon', formula: 'Mg', color: C.magnesium, form: 'solid', hazards: ['flammable'] },
+  { id: 'phph', name: 'Phenolphthalein', color: 'rgba(240,240,240,0.5)', form: 'drops' },
+],
+tools: ['stirrer', 'splint-lit', { id: 'limewater-paper', name: 'Damp indicator paper', icon: 'ph-paper' }],
+```
+
+`form` picks the dispensing animation: `solution`/`liquid` pour from a bottle, `drops` from a dropper bottle,
+`powder` from a spatula, `solid` with tongs, `gas` from a tube. An `add` step may override it with
+`mode: 'pipette'` (accurate volume) or any other mode. Include one or two plausible **distractor** reagents or
+tools where it makes the student think (water, a wrong indicator, the other splint).
+
+Hazards: `corrosive flammable toxic oxidizer irritant harmful environment health explosive gas`.
+
+Built-in tools: `stirrer`, `glass-rod`, `splint-lit` (test for hydrogen: squeaky pop), `splint-glow` (oxygen:
+relights), `lighter`, `loop` (flame-test wire), `tongs`, `litmus-red`, `litmus-blue`, `ph-paper` (set
+`toolColor` on the step for the colour the paper turns), `stopper`, `lid`, `spatula`, `dropper`, `pipette`,
+`syringe`, `capillary`, `filter-paper`, `ice`, `pencil`, `uv-lamp`, `magnet`, `cloth`, `sandpaper`,
+`wash-bottle`, `stopwatch`, `thermometer`, `hairdryer`, `scissors`, `funnel`. A custom tool
+`{ id, name, icon }` borrows the animation of a built-in one.
+
+## Steps
+
+Each step has one `action` the student must perform, then `effects` that play, then what is logged.
+
+```js
+{
+  title: 'Add 2 mL of sodium hydroxide solution to the copper(II) sulfate',
+  detail: 'Technique and reasoning, one to three sentences.',
+  hints: ['A conceptual nudge. The engine adds the final explicit "drag X onto Y" hint itself.'],
+  action: { type: 'add', reagent: 'naoh', to: 'tube1', amount: '2 mL' },
+  effects: [
+    { on: 'tube1', set: { level: 0.55, turbidity: 0.9, turbidityColor: C.cuOH2 }, over: 0.8 },
+    { on: 'tube1', set: { turbidity: 0.1, ppt: 0.6, pptColor: C.cuOH2 }, over: 2.5, delay: 1 },
+  ],
+  observe: 'A pale blue gelatinous precipitate forms.',
+  equation: 'Cu^2+(aq) + 2OH^-(aq) -> Cu(OH)2(s)',
+  explain: 'Copper(II) hydroxide is insoluble.',
+  microAdd: { oh: 8 },
+  wrong: [{ if: 'add:nh3>tube1', say: 'Ammonia is used in the next part. Use sodium hydroxide here.' }],
+}
+```
+
+### Actions
+
+| type | the student… | fields |
+|---|---|---|
+| `add` | drags a reagent from the shelf onto an item | `reagent`, `to`, `amount?`, `mode?` |
+| `use` | drags a tool onto an item | `tool`, `on` |
+| `tap` | clicks an item (light, switch on, open a tap, swirl, empty) | `item` |
+| `measure` | clicks an instrument to read it | `item`; pair with `record` |
+| `pour` | drags one vessel onto another | `from`, `to`; set the new levels in `effects` |
+| `place` | drags an item onto another | `item`, `at`, `how?: 'in' | 'on'` (default: `in` when the target is a vessel, `on` otherwise) |
+| `wait` | presses a time-lapse button | `label` ('Wait 10 minutes') |
+| `choose` | answers a multiple-choice question | `prompt`, `options`, `answer` (index), `feedback?` (per wrong option) |
+| `input` | types a number | `prompt`, `answer` (number, or `(data) => number` using recorded values by label), `tolerance?` (relative, default 0.03), `unit?`, `solution` (worked answer) |
+| `set` | moves a slider to a value | `control`, `value`, `tolerance?` |
+| `titrate` | runs a burette by hand and judges the endpoint | see below |
+| `timing` | runs a stopwatch and stops it at an event | see below |
+
+Only vessels (except baths and the separating funnel), `paper` and `spiritBurner` can be dragged, so only those
+can be the `from` of a `pour` or the `item` of a `place`. Everything can be clicked (`tap`).
+
+Rules of thumb:
+
+* Mix hands-on steps with a few `choose` questions (predict, observe, interpret) and, where the practical has a
+  calculation, one to three `input` steps. Put the correct option at a different index each time.
+* Effects are **absolute target values**, not increments. When a vessel gains liquid, set its new `level`.
+  Remember to stop things you start (`bubbles` back to 0 after a reaction ends, `vapor: 0` after cooling).
+* `over` is in seconds (default 1). Use `delay` to sequence: cloudiness first, then settling.
+  Keep a step's total effect time under about 4 s; the next step opens when effects finish
+  (override with `settle`).
+* `record: [{ label, value, unit }]` writes to the data table. `input` answers can read those values:
+  `answer: (d) => d['Mass of crucible + hydrate'] - d['Mass of crucible']`. Labels must match exactly.
+  A titration records `'Titre'` (or `recordAs`); a timing step records its `recordAs` label.
+* `graph: { title, xLabel, yLabel, series: [{ points: [[x, y], …], mode: 'points', fit: true }] }` shows a graph in
+  the notebook when the step completes.
+* Extra effects: `{ flash: '#ffffff' }` (whole-bench flash: burning magnesium, hydrogen pop), `{ shake: 0.6 }`,
+  `{ sfx: 'pop' }` (`pour drop fizz pop ignite sizzle ding click bubble whoosh beep`), each with optional `delay`.
+* `safety: '…'` on a step shows a warning callout with the instruction.
+* The same item can be the target of several `tap` steps (light the burner, later turn it off).
+* Two steps in a row must not be satisfied by the identical gesture unless that is intended: the engine only
+  compares the gesture with the *current* step.
+
+### Mistakes
+
+When the student does something that does not match the current step they lose 5 points and see a message.
+Write specific messages for predictable errors with `wrong` rules, on a step or on the whole experiment:
+
+```js
+wrong: [
+  { if: 'add:hcl>burette', say: 'The acid is the unknown: it goes in the flask.' },
+  { if: 'add:*>waste', say: 'The waste beaker is only for rinsings.' },
+  { if: 'use:splint-glow>*', say: 'A glowing splint tests for oxygen. Which gas do you expect here?' },
+  { if: 'tap:burner', say: 'Leave the burner alone for now.' },
+  { if: 'drag:crucible>balance', say: 'Let it cool first.' },
+],
+```
+
+Patterns: `add:<reagent>><item>`, `use:<tool>><item>`, `tap:<item>`, `drag:<item>><item>`; `*` is a wildcard.
+
+### Hands-on titration
+
+```js
+action: {
+  type: 'titrate', burette: 'burette', flask: 'flask',
+  model: { kind: 'ph', analyte: { pKas: [4.76], conc: 0.1, volume: 25 }, titrant: { type: 'strong-base', conc: 0.1 } },
+  indicator: { name: 'phenolphthalein' },
+  meter: 'phmeter',                                   // optional: a `meter` item shows the pH live
+  graph: { title: 'Titration curve', yLabel: 'pH', yRange: [0, 14] },   // optional live curve
+},
+```
+
+* `kind: 'ph'` solves the real pH curve. `analyte.pKas` lists the acid's pKas ([] for a strong acid; for a base
+  analyte give the pKas of its conjugate acid and `charge0: 1`, with `titrant.type: 'strong-acid'`).
+  `spectator` is the charge of the spectator ions per formula unit (HCl: -1; Na2CO3 with `charge0: 0` on H2CO3
+  pKas [6.35, 10.33]: you start from the fully deprotonated form, so `spectator: 2`). `equivalents: 2` ends at the
+  second equivalence point.
+* `kind: 'custom'` is for redox, complexometric and precipitation titrations:
+  `model: { kind: 'custom', veq: 21.4 }` with colour stops:
+  `indicator: { by: 'fraction', stops: [{ at: 0, color: C.water }, { at: 0.98, color: C.water }, { at: 1.0, color: C.kmno4Pale }, { at: 1.3, color: C.kmno4 }] }`
+  (`fraction` = volume ÷ endpoint volume). A stop may also carry `turbidity`. Give `model.y = (v) => …` to
+  drive a `meter` and `graph` (potentiometric or conductometric titrations).
+* `until: { fraction: 0.9, label: 'pale straw' }` stops before the endpoint (add starch, then a second
+  `titrate` step with `continued: true`). `until: { volume: 10 }` just runs in a set volume.
+* The burette must already be filled by an earlier `add` step (`effects: [{ on: 'burette', set: { level: 1, color } }]`)
+  and the flask must contain the analyte. The titre is recorded as `'Titre'` unless `recordAs` is given.
+  Choose concentrations so the endpoint lands between 10 and 35 mL.
+
+### Timed runs
+
+```js
+action: {
+  type: 'timing', prompt: 'Stop the clock the moment the cross disappears.',
+  seconds: 42,                    // simulated time of the event
+  recordAs: 'Time at 30 °C',
+  during: [{ on: 'flask', set: { turbidity: 0.95, turbidityColor: '#f3ecc0' }, ease: 'in' }],   // stretched over the run
+},
+```
+
+`auto: true` turns it into a data-logger run with no stop button; `trace: { title, xLabel, yLabel, fn: (t) => y }`
+plots a live curve (gas volume, temperature, absorbance against time). Use `trace.append: true` with the same
+`title` to overlay several runs.
+
+### Sliders
+
+```js
+controls: [{ id: 'voltage', label: 'Voltage', min: 0, max: 12, step: 1, value: 0, unit: 'V',
+  apply: (v, api) => { api.set('psu', { reading: v.toFixed(1), on: v > 0 ? 1 : 0 }); api.set('cell', { bubbles: v / 12 }); } }],
+// a step: { title: 'Set the supply to 6 V', action: { type: 'set', control: 'voltage', value: 6 } }
+```
+
+## The particle view
+
+A small box of labelled particles that follows the chemistry. Keep it to 20 to 40 particles and 2 to 5 species.
+
+```js
+micro: {
+  caption: 'Zinc atoms give electrons to `Cu^2+` ions.',
+  species: {
+    cu: { label: 'Cu^2+', color: '#3f8cff', r: 11 },
+    zn: { label: 'Zn', color: '#9ea7b2', r: 12 },
+    zn2: { label: 'Zn^2+', color: '#cfd8e2', r: 10 },
+    cu0: { label: 'Cu', color: '#c0703a', r: 12 },
+  },
+  init: { cu: 10 },                                   // free particles
+  lattice: [{ species: 'zn', rows: 2, cols: 7 }],     // a solid block (at: 'bottom' | 'left' | 'right')
+  rules: [{ a: 'cu', b: 'zn', out: ['cu0', 'zn2'] }], // on collision; `also` consumes a third particle; `p` = probability
+  sink: ['cu0'],                                      // species that settle (precipitates, deposits)
+  rise: [],                                           // species that float away (gases)
+  medium: 'water',                                    // 'water' | 'gas' | 'none'
+  speed: 1,
+},
+```
+
+* `step.microAdd: { oh: 8 }` drops more particles in when a step completes (adding a reagent).
+* `step.micro: { … }` replaces the whole view (a new stage of the experiment).
+* A rule without `b` is spontaneous: `{ a: 'n2o4', out: ['no2', 'no2'], rate: 0.3 }` (events per particle per second).
+  Pair forward and reverse rules to show a dynamic equilibrium.
+* Spectator ions make a good teaching point: include them and let them stay unreacted.
+
+## Quality bar
+
+* The chemistry must be right: balanced equations, correct colours and observations, realistic quantities and
+  data, calculations that follow from the recorded numbers, and the hazards a real risk assessment would list.
+* Every hands-on step should change something visible on the bench and say what to notice in `observe`.
+* 8 to 18 steps is typical. Long, repetitive practicals are better shortened to two or three representative runs
+  (generate them with a small helper function, as in `rate-thiosulfate.js`).
+* Finish with interpretation: a calculation, an identification, or a question about sources of error.
+* A perfect run must score 100 in `scripts/playthrough.mjs`, and `npm run validate` must report no errors.

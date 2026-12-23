@@ -1,0 +1,19 @@
+{
+  "name": "chemlab",
+  "version": "1.0.0",
+  "description": "A virtual chemistry lab: practise experiments on an animated bench before doing them for real.",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "dev": "node scripts/serve.mjs",
+    "index": "node scripts/gen-index.mjs",
+    "check": "tsc -p tsconfig.json",
+    "validate": "node scripts/validate.mjs",
+    "playthrough": "node scripts/playthrough.mjs",
+    "test": "npm run index && npm run check && npm run validate && npm run playthrough"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.0"
+  }
+}
