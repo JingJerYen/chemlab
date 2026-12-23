@@ -45,7 +45,7 @@ export function openLab(root, exp, opts) {
     benchList: h('div.bench-list', { role: 'group', 'aria-label': tr('Apparatus on the bench', '實驗桌上的器材') }),
     steps: h('ol.steps'),
     toast: h('div.toast', { role: 'status', 'aria-live': 'polite' }),
-    obs: h('div.obs'),
+    obs: h('div.obs', { 'data-empty': tr('What you observe will appear here.', '觀察到的現象會顯示在這裡。') }),
     dock: h('div.dock'),
     shelf: h('div.shelf'),
     legend: h('div.legend'),
@@ -169,7 +169,8 @@ export function openLab(root, exp, opts) {
     hideOverlay();
     ui.graphSeen = false;
     ui.tab = 'notebook';
-    el.obs.classList.remove('show', 'has');
+    el.obs.classList.remove('show');
+    el.obs.innerHTML = '';
     boot(0);
   }
 
@@ -312,7 +313,8 @@ export function openLab(root, exp, opts) {
       (entry.observe ? `<div class="obs-line">${icon('eye', 15)}<span>${rich(entry.observe)}</span></div>` : '') +
       entry.equations.map((q) => `<div class="eq">${fmtHTML(q)}</div>`).join('') +
       (entry.explain ? `<div class="obs-why">${rich(entry.explain)}</div>` : '');
-    el.obs.classList.add('show', 'has');
+    el.obs.classList.add('show');
+    el.obs.scrollTop = 0;
     clearTimeout(ui.obsTimer);
     ui.obsTimer = setTimeout(() => el.obs.classList.remove('show'), 9000);
   }
