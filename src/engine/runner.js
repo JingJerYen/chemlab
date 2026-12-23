@@ -11,7 +11,7 @@ export const TOOL_NAMES = {
   loop: tr('Nichrome loop', '鎳鉻絲'), tongs: tr('Tongs', '坩堝鉗'), 'litmus-red': tr('Red litmus paper', '紅色石蕊試紙'), 'litmus-blue': tr('Blue litmus paper', '藍色石蕊試紙'),
   'ph-paper': tr('pH paper', 'pH 試紙'), stopper: tr('Stopper', '瓶塞'), spatula: tr('Spatula', '刮勺'), dropper: tr('Dropper', '滴管'), pipette: tr('Pipette', '吸量管'),
   'filter-paper': tr('Filter paper', '濾紙'), lid: tr('Lid', '蓋子'), ice: tr('Ice', '冰塊'), pencil: tr('Pencil', '鉛筆'), 'uv-lamp': tr('UV lamp', '紫外燈'), magnet: tr('Magnet', '磁鐵'),
-  cloth: tr('Cloth', '布'), sandpaper: tr('Sandpaper', '砂紙'), 'wash-bottle': tr('Wash bottle', '洗瓶'), stopwatch: tr('Stopwatch', '碼錶'),
+  cloth: tr('Cloth', '擦拭布'), sandpaper: tr('Sandpaper', '砂紙'), 'wash-bottle': tr('Wash bottle', '洗瓶'), stopwatch: tr('Stopwatch', '碼錶'),
   thermometer: tr('Thermometer', '溫度計'), hairdryer: tr('Hair dryer', '吹風機'), capillary: tr('Capillary tube', '毛細管'), 'glass-rod': tr('Glass rod', '玻璃棒'),
   scissors: tr('Scissors', '剪刀'), funnel: tr('Funnel', '漏斗'), syringe: tr('Syringe', '針筒'),
 };

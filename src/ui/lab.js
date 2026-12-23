@@ -758,7 +758,7 @@ export function openLab(root, exp, opts) {
           h('p.verdict', null, verdict),
           h('dl.stats', null,
             h('div', null, h('dt', null, tr('Mistakes', '錯誤次數')), h('dd', null, String(res.mistakes))),
-            h('div', null, h('dt', null, tr('Hints used', '使用提示')), h('dd', null, String(res.hints))),
+            h('div', null, h('dt', null, tr('Hints used', '提示次數')), h('dd', null, String(res.hints))),
             h('div', null, h('dt', null, tr('Time', '時間')), h('dd', null, `${Math.floor(res.seconds / 60)}:${String(res.seconds % 60).padStart(2, '0')}`))),
           runner.data.length
             ? h('table.data', null, h('tbody', null, runner.data.map((d) => h('tr', null, h('td', { html: rich(d.label) }), h('td.num', { html: `${d.value}${d.unit ? ' <span class="u">' + fmtHTML(d.unit) + '</span>' : ''}` })))))

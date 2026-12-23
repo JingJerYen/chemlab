@@ -118,7 +118,7 @@ export default defineExperiment({
           tr('The pale yellow of `Fe^3+` is swamped by the intense red of the complex.', '`Fe^3+` 的淡黃色會被錯離子的深紅色蓋過。'),
         ],
       },
-      explain: tr('The system opposes the increase in `[Fe^3+]` by converting some of it, with `SCN^-`, into more of the red complex.', '系統為了抵消 `[Fe^3+]` 的增加，會讓一部分 `Fe^3+` 與 `SCN^-` 結合，生成更多紅色的錯離子。'),
+      explain: tr('The system opposes the increase in `[Fe^3+]` by converting some of it, with `SCN^-`, into more of the red complex.', '系統為了抵消 `[Fe^3+]` 的增加，會讓其中一部分與 `SCN^-` 結合，生成更多紅色的錯離子。'),
     },
     {
       title: tr('Add 5 drops of iron(III) nitrate to tube A', '在試管 A 中加入 5 滴硝酸鐵'),

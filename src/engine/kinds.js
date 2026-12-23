@@ -1742,7 +1742,7 @@ KINDS.gasCollect = {
 };
 
 KINDS.piston = {
-  name: tr('gas cylinder with piston', '附活塞的氣筒'), w: 150, h: 300, role: 'assembly', defaults: { plunger: 0.6, temp: 21, gasColor: 'rgba(160,220,255,0.9)' },
+  name: tr('gas cylinder with piston', '附活塞的汽缸'), w: 150, h: 300, role: 'assembly', defaults: { plunger: 0.6, temp: 21, gasColor: 'rgba(160,220,255,0.9)' },
   draw(g, it, t) {
     const s = it.s;
     const floor = -24;

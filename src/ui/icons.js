@@ -76,7 +76,7 @@ const HAZ = {
   environment: [tr('Hazardous to the environment', '危害環境'), `<path d="M5 15c3-3 6-3 9 0-3 3-6 3-9 0zM14 15l3.500-2.200v4.400z"/><path d="M15 5v6M15 7l-2.500-1.500M15 8.500L17.500 7" stroke="#111" stroke-width="1.200" stroke-linecap="round" fill="none"/>`],
   health: [tr('Serious health hazard', '嚴重危害健康'), `<circle cx="12" cy="7" r="2.400"/><path d="M7 19c0-5 2-8 5-8s5 3 5 8z"/><path d="M12 12.500l.8 1.700 1.800.2-1.300 1.300.3 1.800-1.600-.9-1.600.9.3-1.800-1.300-1.300 1.800-.2z" fill="#fff"/>`],
   explosive: [tr('Explosive', '爆炸性'), `<path d="M12 4l1.600 4.200L18 6l-2.200 4.400L20 12l-4.200 1.600L18 18l-4.400-2.200L12 20l-1.600-4.200L6 18l2.200-4.400L4 12l4.200-1.600L6 6l4.400 2.200z"/>`],
-  gas: [tr('Gas under pressure', '高壓氣體'), `<rect x="8.500" y="7.500" width="7" height="12" rx="3"/><rect x="10.500" y="4.500" width="3" height="3.500"/>`],
+  gas: [tr('Gas under pressure', '加壓氣體'), `<rect x="8.500" y="7.500" width="7" height="12" rx="3"/><rect x="10.500" y="4.500" width="3" height="3.500"/>`],
 };
 
 /** GHS-style hazard diamond. */
