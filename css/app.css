@@ -508,6 +508,18 @@ table.data { width: 100%; border-collapse: collapse; font-size: 13.5px; backgrou
   .ppe { grid-template-columns: repeat(2, 1fr); }
 }
 
+/* ---------- Chinese ---------- */
+/* Han characters are square and dense: headings set solid in a condensed Latin face need more room
+   between lines, and the tiny capital labels need a size that strokes survive. */
+.hero h1:lang(zh-Hant) { font-size: clamp(30px, 4.2vw, 54px); line-height: 1.16; letter-spacing: 0.01em; }
+.sheet-head h1:lang(zh-Hant) { font-size: clamp(26px, 3.4vw, 36px); line-height: 1.2; }
+.catalog-head h2:lang(zh-Hant), .grid-head:lang(zh-Hant), .proc-title h2:lang(zh-Hant), .coach-card h3:lang(zh-Hant) { line-height: 1.2; letter-spacing: 0.04em; }
+.eyebrow:lang(zh-Hant), .panel-title:lang(zh-Hant), .shelf-group h3:lang(zh-Hant), .data th:lang(zh-Hant), .theory h4:lang(zh-Hant),
+.sheet-col h3:lang(zh-Hant), .stats dt:lang(zh-Hant), .readout span:lang(zh-Hant), .score-pill span:lang(zh-Hant),
+.now-text .count:lang(zh-Hant), .grid-head small:lang(zh-Hant), .count:lang(zh-Hant), .done-count:lang(zh-Hant) { font-size: 12.5px; letter-spacing: 0.04em; }
+.step.masked:lang(zh-Hant) { font-style: normal; }
+.step-title:lang(zh-Hant) { line-height: 1.45; }
+
 /* Fingers need bigger targets than a mouse pointer. */
 @media (pointer: coarse) {
   .seg button { min-height: 38px; padding-left: 14px; padding-right: 14px; }
