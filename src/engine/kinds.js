@@ -72,6 +72,15 @@ for (const [name, v] of Object.entries(VESSELS)) {
     },
     draw(g, it, t) {
       vesselFront(g, v, it.s, it.fx, t, it.seed);
+      if (name === 'volumetric') {
+        // the graduation mark on the neck: level 1 brings the meniscus exactly here
+        const hm = (v.fill ?? 0.85) * V.hTop;
+        g.strokeStyle = 'rgba(240,248,255,0.9)';
+        g.lineWidth = 1.3;
+        g.beginPath();
+        g.ellipse(0, -hm, rAt(v.profile, hm), 1.6, 0, 0, Math.PI);
+        g.stroke();
+      }
       if (name === 'waterBath') {
         g.fillStyle = '#2a3440';
         rr(g, V.rMax - 4, -V.hTop - 14, 26, 46, 4);
@@ -484,7 +493,9 @@ KINDS.meter = {
     const probe = it.props.probe && sc.items.get(it.props.probe);
     if (probe) {
       const k = probe.kind;
-      const px = probe.wx + (it.props.probeDx ?? -(k.w * 0.18)) * probe.sc;
+      // stay inside the mouth of a narrow-necked vessel
+      const lim = k.vessel ? Math.max(0, /** @type {any} */ (k.vessel).rTop - 7) : Infinity;
+      const px = probe.wx + clamp(it.props.probeDx ?? -(k.w * 0.18), -lim, lim) * probe.sc;
       const top = probe.wy - (k.h + 38) * probe.sc;
       const bottom = probe.wy - 22 * probe.sc;
       g.save();
@@ -823,6 +834,8 @@ KINDS.tube = {
 KINDS.burette = {
   name: 'burette', w: 120, h: 470, box: [-16, -470, 92, -150], role: 'assembly', defaults: { level: 0 },
   mouth: () => ({ x: 0, y: -456, w: 18 }),
+  // a flask can be placed on the white tile under the tip
+  slot: () => ({ x: 0, y: 0 }),
   draw(g, it, t) {
     const s = it.s;
     const cap = it.props.capacity || 50;

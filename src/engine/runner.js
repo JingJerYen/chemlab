@@ -675,7 +675,7 @@ export class TitrationSession {
     const st = { color: lk.color, level: this.level0 + this.v * 0.0035 };
     if (this.hasTurbidity) st.turbidity = lk.turbidity;
     sc.set(a.flask, st);
-    if (a.meter && this.y) sc.set(a.meter, { reading: Number(this.y(this.v).toFixed(2)) });
+    if (a.meter && this.y) sc.set(a.meter, { reading: this.y(this.v).toFixed(2) });
     if (this.y && a.graph) {
       this.r.graph = {
         title: a.graph.title,

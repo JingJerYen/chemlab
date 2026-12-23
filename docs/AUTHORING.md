@@ -129,7 +129,7 @@ waterBath 228×100. Use `scale` for a smaller or larger version (a 100 mL beaker
 
 | kind | state you animate |
 |---|---|
-| `burette` | On its own stand with a white tile; put the receiving `flask` at the **same x**. `level` 1 = full (reads 0.00 mL), `color`, `flow`. `props: { capacity: 50 }`. Titration steps drive it for you. |
+| `burette` | On its own stand with a white tile; put the receiving `flask` at the **same x**. `level` 1 = full (reads 0.00 mL), `color`, `flow`. `props: { capacity: 50 }`. Titration steps drive it for you. A flask can also be moved under it with a `place` step (`at: 'burette'`). |
 | `distillation` | Flask on a mantle, still head with thermometer, condenser, receiver. `level`, `color`, `boil`, `temp`, `flow` (drips), `receiverLevel`, `receiverColor`, `on`. `props: { column: true }` adds a fractionating column. About 410 wide: its `x` is roughly the middle. |
 | `reflux` | Flask on a mantle with a vertical condenser. `level`, `color`, `boil`, `on`, `level2`/`color2` (second layer), `turbidity`, `solid`. |
 | `filtration` | Funnel with filter paper over a flask. `pour` + `pourColor` (liquid in the funnel), `residue` + `residueColor` (solid on the paper), `level` + `color` (filtrate), `flow`. |
