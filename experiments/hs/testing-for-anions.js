@@ -246,7 +246,7 @@ export default defineExperiment({
         { on: 'tX2', set: { level: 0.58, turbidity: 0.95, turbidityColor: C.agBr }, over: 0.7 },
         { on: 'tX2', set: { turbidity: 0.62, ppt: 0.8, pptColor: C.agBr }, over: 2.2, delay: 1 },
       ],
-      observe: tr('A **cream** precipitate forms. It matches the third halide tube, not the white or the yellow one.', '產生**淡黃色**沉澱。顏色和試管架上的第三支試管相同，而不是白色或黃色的那兩支。'),
+      observe: tr('A **cream** precipitate forms. It matches the bromide tube, not the white or the yellow one.', '產生**淡黃色**沉澱。顏色和溴離子那支試管相同，而不是白色或黃色的那兩支。'),
       micro: halideView('X^-', '#d0d6de', 'AgX', C.agBr, tr('The unknown negative ions join `Ag^+` ions to give a cream solid. Which halide is it?', '未知的陰離子與 `Ag^+` 結合，產生淡黃色固體。它是哪一種鹵素離子？')),
       wrong: [{ if: 'add:agno3>tX1', say: tr('Tube X1 now contains chloride ions from the hydrochloric acid and barium chloride, so it would give a white precipitate whatever X is. Use the fresh portion in X2.', '試管 X1 現在含有來自鹽酸和氯化鋇的氯離子，所以不論 X 是什麼，都會產生白色沉澱。請使用 X2 中那份未動過的樣品。') }],
     },
