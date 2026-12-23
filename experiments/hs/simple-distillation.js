@@ -1,0 +1,282 @@
+// @ts-check
+import { defineExperiment, C } from '../../src/define.js';
+
+const INK = 'rgba(26,38,118,0.93)';
+const INK_STRONG = 'rgba(14,20,78,0.97)';
+const HYDRATE = '#2f7fe0';
+
+const parts = {
+  w: { label: 'H2O', color: '#dfefff', r: 8 },
+  d: { label: 'dye', color: '#27348f', r: 15 },
+  v: { label: 'H2O', color: '#f6fafc', r: 8 },
+};
+
+export default defineExperiment({
+  id: 'simple-distillation',
+  title: 'Simple distillation',
+  subtitle: 'Boil ink, condense the vapour and collect pure, colourless water.',
+  level: 'hs',
+  field: 'general',
+  topics: ['separation'],
+  minutes: 40,
+  difficulty: 2,
+  symbol: 'Di',
+  objective: 'Separate pure water from blue ink by simple distillation, and use the thermometer reading and a chemical test to show that the distillate is water.',
+  theory: [
+    '**Simple distillation** separates a solvent from a solution. The solution is boiled, the solvent turns to vapour and leaves the dissolved substance behind. The vapour is then cooled in a **condenser**, where it turns back into liquid and runs into a separate flask as the **distillate**.',
+    'Ink is a solution of coloured dyes in water. Water boils at 100 °C, but the dyes do not evaporate at this temperature, so only water vapour reaches the condenser.',
+    'A pure liquid boils at one fixed temperature. While water is distilling, the thermometer at the top of the flask stays steady at 100 °C. Its bulb sits level with the side arm, so it measures the temperature of the vapour that is just about to be condensed and collected.',
+  ],
+  equations: ['H2O(l) -> H2O(g)', 'H2O(g) -> H2O(l)'],
+  safety: [
+    'Never heat a closed apparatus: the receiving flask must be open to the air or the pressure will blow the joints apart.',
+    'Add anti-bumping granules to the cold liquid only. Dropping them into hot liquid makes it boil over at once.',
+    'Stop heating while there is still liquid in the flask. A flask that boils dry can crack.',
+    'Steam scalds and the glassware stays hot: leave the apparatus to cool before taking it apart.',
+    'Anhydrous copper(II) sulfate is harmful and irritant. Do not touch it.',
+  ],
+  ppe: ['goggles', 'coat'],
+  reagents: [
+    { id: 'granules', name: 'Anti-bumping granules', color: C.white, form: 'powder' },
+    { id: 'water', name: 'Tap water', formula: 'H2O', color: C.water, form: 'liquid' },
+  ],
+  tools: [{ id: 'sample', name: 'Dropper of distillate', icon: 'dropper' }],
+  scene: [
+    { id: 'ink', kind: 'beaker', x: 110, scale: 0.85, label: 'Ink', state: { level: 0.6, color: INK } },
+    { id: 'still', kind: 'distillation', x: 440, label: 'Distillation apparatus', props: { water: false }, state: { level: 0, color: INK, temp: 21, receiverLevel: 0, receiverColor: C.water } },
+    { id: 'test', kind: 'watchGlass', x: 720, scale: 1.3, label: 'White copper sulfate', state: { solid: 1, solidKind: 'powder', solidColor: C.white } },
+  ],
+  micro: {
+    caption: 'Ink is a mixture: large dye particles spread out among small water molecules.',
+    species: parts,
+    init: { w: 18, d: 5 },
+    medium: 'none',
+  },
+  steps: [
+    {
+      title: 'Pour the ink into the distillation flask',
+      detail: 'The flask should be no more than half full, to leave room for the liquid to boil.',
+      action: { type: 'pour', from: 'ink', to: 'still' },
+      effects: [
+        { on: 'ink', set: { level: 0 }, over: 1 },
+        { on: 'still', set: { level: 0.5, color: INK }, over: 1.2 },
+      ],
+      observe: 'The round-bottomed flask is half full of dark blue ink.',
+    },
+    {
+      title: 'Add a few anti-bumping granules',
+      detail: 'These small, rough chips of porous pot give bubbles of vapour somewhere to form.',
+      hints: ['A liquid heated in smooth glass can get hotter than its boiling point and then boil all at once.'],
+      action: { type: 'add', reagent: 'granules', to: 'still', amount: '3 or 4 granules' },
+      effects: [{ on: 'still', set: { solid: 0.4, solidKind: 'granules', solidColor: C.white }, over: 0.8 }],
+      observe: 'The white granules sink to the bottom of the flask.',
+      explain: 'Without them the liquid can superheat and then boil in sudden, violent bursts called **bumping**, which can throw ink over into the condenser.',
+      wrong: [{ if: 'tap:still', say: 'Not yet. Anti-bumping granules must go in before any heating: adding them to hot liquid makes it boil over.' }],
+    },
+    {
+      title: 'Turn on the cooling water',
+      detail: 'Click the apparatus. Water enters the condenser jacket at the **lower** end and leaves at the top, so the jacket stays completely full of cold water.',
+      hints: ['The vapour must be cooled before it can turn back into liquid. What has to be running before you start to heat?'],
+      action: { type: 'tap', item: 'still' },
+      effects: [{ on: 'still', set: { on: 0.03 }, over: 0.6 }, { sfx: 'pour' }],
+      observe: 'Cold water flows through the outer jacket of the condenser.',
+      explain: 'If the water went in at the top it would run straight out again and leave the jacket half empty.',
+    },
+    {
+      title: 'Check the position of the thermometer',
+      action: {
+        type: 'choose',
+        prompt: 'Where should the bulb of the thermometer be?',
+        options: [
+          'Dipping into the ink, to measure the temperature of the liquid',
+          'Level with the side arm, to measure the temperature of the vapour entering the condenser',
+          'At the very top of the still head, well above the side arm',
+          'Inside the receiving flask, to measure the temperature of the distillate',
+        ],
+        answer: 1,
+        feedback: [
+          'A boiling solution is hotter than the pure solvent, and may superheat. The liquid temperature does not tell you what is distilling over.',
+          null,
+          'Above the side arm the bulb sits in a pocket of cooler air and reads too low.',
+          'The distillate has already been cooled by the condenser, so its temperature tells you nothing.',
+        ],
+      },
+      explain: 'The vapour passing the side arm is what you collect. Its temperature is the boiling point of the distillate, which identifies it.',
+    },
+    {
+      title: 'Switch on the heater',
+      detail: 'Click the apparatus again. Heat gently at first.',
+      action: { type: 'tap', item: 'still' },
+      effects: [
+        { on: 'still', set: { on: 1 }, over: 0.6 },
+        { on: 'still', set: { temp: 64 }, over: 2.8, delay: 0.3, ease: 'in' },
+        { on: 'still', set: { boil: 0.12 }, over: 1.2, delay: 1.8 },
+      ],
+      observe: 'The mantle glows and streams of small bubbles rise from the granules. The thermometer begins to climb.',
+      micro: {
+        caption: 'Heating: all the particles move faster. A few water molecules already have enough energy to escape from the liquid.',
+        species: parts,
+        init: { w: 18, d: 5 },
+        rules: [{ a: 'w', out: ['v'], rate: 0.02 }],
+        rise: ['v'],
+        medium: 'none',
+        speed: 1.6,
+      },
+    },
+    {
+      title: 'Heat until the ink boils steadily',
+      action: { type: 'wait', label: 'Heat for 5 minutes' },
+      effects: [
+        { on: 'still', set: { boil: 0.75 }, over: 1.5 },
+        { on: 'still', set: { temp: 100 }, over: 1.8, ease: 'out' },
+        { on: 'still', set: { flow: 0.7 }, over: 0.5, delay: 1.6 },
+        { on: 'still', set: { receiverLevel: 0.14, receiverColor: C.water }, over: 1.8, delay: 1.7 },
+      ],
+      observe: 'The ink boils smoothly. Vapour passes into the condenser, and clear drops fall from its lower end into the receiving flask.',
+      equation: ['H2O(l) -> H2O(g)', 'H2O(g) -> H2O(l)'],
+      explain: 'Evaporation in the flask, condensation in the condenser: two changes of state, one after the other.',
+      micro: {
+        caption: 'Boiling: water molecules escape as vapour. The heavy dye particles are held too strongly to leave the liquid.',
+        species: parts,
+        init: { w: 18, d: 5 },
+        rules: [{ a: 'w', out: ['v'], rate: 0.14 }],
+        rise: ['v'],
+        medium: 'none',
+        speed: 2.2,
+      },
+    },
+    {
+      title: 'Read the thermometer',
+      detail: 'Click the apparatus to read the temperature of the vapour.',
+      action: { type: 'measure', item: 'still' },
+      record: [{ label: 'Vapour temperature, first drops', value: 100, unit: '°C' }],
+      observe: 'The thermometer reads 100 °C.',
+    },
+    {
+      title: 'Describe the distillate',
+      action: {
+        type: 'choose',
+        prompt: 'The ink in the flask is dark blue. What does the liquid collecting in the receiver look like, and why?',
+        options: [
+          'Pale blue, because a little dye evaporates with the water',
+          'Dark blue, because the ink has simply been moved from one flask to the other',
+          'Black, because the dye has been concentrated',
+          'Colourless, because only the water evaporates and the dye stays behind',
+        ],
+        answer: 3,
+        feedback: [
+          'The dye particles do not evaporate at 100 °C. A tinted distillate would mean ink had splashed over.',
+          'The liquid travelled as vapour, and the dye cannot turn to vapour here.',
+          'The concentrated dye is what remains in the heated flask.',
+          null,
+        ],
+      },
+      explain: 'Distillation works because the solvent and the dissolved substance have very different boiling points.',
+    },
+    {
+      title: 'Carry on collecting the distillate',
+      detail: 'Watch the level in the heated flask as well as the receiver.',
+      action: { type: 'wait', label: 'Collect for 10 minutes' },
+      effects: [
+        { on: 'still', set: { level: 0.27, color: INK_STRONG }, over: 3 },
+        { on: 'still', set: { receiverLevel: 0.5 }, over: 3 },
+      ],
+      observe: 'The receiver fills with colourless liquid. The ink left in the flask gets less and darker.',
+      explain: 'The same amount of dye is now dissolved in much less water.',
+      micro: {
+        caption: 'The distillate: vapour that has condensed back to liquid. Only water molecules made the journey.',
+        species: parts,
+        init: { w: 24 },
+      },
+    },
+    {
+      title: 'Read the thermometer again',
+      action: { type: 'measure', item: 'still' },
+      record: [{ label: 'Vapour temperature, after 10 minutes', value: 100, unit: '°C' }],
+      observe: 'The thermometer still reads 100 °C.',
+    },
+    {
+      title: 'Interpret the steady temperature',
+      action: {
+        type: 'choose',
+        prompt: 'The vapour temperature stayed at 100 °C for the whole time liquid was distilling over. What does this tell you?',
+        options: [
+          'The distillate is a single pure substance with a boiling point of 100 °C: water',
+          'The heater was not powerful enough to raise the temperature further',
+          'The ink has a boiling point of exactly 100 °C',
+          'The thermometer bulb was not touching the liquid',
+        ],
+        answer: 0,
+        feedback: [
+          null,
+          'More heat makes the water boil faster, but a boiling liquid cannot get hotter than its boiling point.',
+          'The thermometer is in the vapour, not the ink. A solution actually boils slightly above the boiling point of its solvent.',
+          'It is not meant to touch the liquid. That does not explain why the reading is constant.',
+        ],
+      },
+      explain: 'A fixed boiling point is a test of purity. A mixture of liquids would boil over a range of temperatures.',
+    },
+    {
+      title: 'Switch off the heater',
+      detail: 'Click the apparatus. Stop while there is still liquid in the flask, and leave the cooling water running until the apparatus has cooled.',
+      action: { type: 'tap', item: 'still' },
+      effects: [
+        { on: 'still', set: { on: 0.03 }, over: 0.5 },
+        { on: 'still', set: { boil: 0 }, over: 1.4 },
+        { on: 'still', set: { flow: 0 }, over: 0.6, delay: 1.4 },
+        { on: 'still', set: { temp: 58 }, over: 3, delay: 0.5 },
+      ],
+      observe: 'The boiling dies down, the dripping stops and the thermometer reading falls.',
+      safety: 'Never distil to dryness: the hot, dry flask can crack and the residue bakes on.',
+    },
+    {
+      title: 'Test a few drops of the distillate on white anhydrous copper(II) sulfate',
+      detail: 'Use the dropper to move a little distillate from the receiver onto the white powder.',
+      hints: ['There is a chemical test for water that uses a colour change from white to blue.'],
+      action: { type: 'use', tool: 'sample', on: 'test' },
+      effects: [
+        { on: 'test', set: { solidColor: HYDRATE }, over: 1.6 },
+        { on: 'test', set: { label: 'Blue: water present' }, over: 0.2, delay: 1.4 },
+      ],
+      observe: 'The white powder turns **blue** where the drops land.',
+      equation: 'CuSO4(s) + 5H2O(l) -> CuSO4.5H2O(s)',
+      explain: 'White anhydrous copper(II) sulfate turning blue shows that the liquid contains water. The steady boiling point of 100 °C shows that it is **pure** water.',
+    },
+    {
+      title: 'Account for what is left in the flask',
+      action: {
+        type: 'choose',
+        prompt: 'What is left in the distillation flask at the end?',
+        options: [
+          'Nothing: all of the ink has distilled over',
+          'Pure dye, because all the water has gone',
+          'A more concentrated ink: all the dye, dissolved in the water that has not yet boiled away',
+          'Pure water, because the dye has been collected in the receiver',
+        ],
+        answer: 2,
+        feedback: [
+          'The dye cannot evaporate, and you can see dark liquid still in the flask.',
+          'You stopped heating before the flask was dry, so some water is still there.',
+          null,
+          'It is the other way round: the water was collected and the dye stayed behind.',
+        ],
+      },
+      explain: 'Distillation recovers the **solvent**. To recover the dissolved solid instead you would evaporate or crystallise.',
+    },
+  ],
+  wrong: [
+    { if: 'add:water>*', say: 'You are trying to get pure water out of the ink, not to add more.' },
+    { if: 'add:granules>ink', say: 'The granules go into the distillation flask, where the boiling will happen.' },
+    { if: 'add:granules>test', say: 'The granules go into the distillation flask, where the boiling will happen.' },
+    { if: 'drag:ink>test', say: 'The white powder is for testing the distillate at the end. The ink goes into the distillation flask.' },
+    { if: 'use:sample>still', say: 'Put the drops of distillate on the white copper(II) sulfate in the watch glass.' },
+  ],
+  summary: [
+    'Simple distillation separates a solvent from a solution: evaporate, then condense.',
+    'The dissolved substance stays in the flask. The distillate is the pure solvent.',
+    'The thermometer bulb sits level with the side arm. A steady reading of 100 °C shows that pure water is distilling.',
+    'Anti-bumping granules give smooth boiling. Cooling water runs in at the bottom of the condenser and out at the top.',
+    'Never heat a sealed apparatus, and never distil to dryness.',
+  ],
+  cover: 9,
+});

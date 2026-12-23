@@ -628,6 +628,8 @@ export class Scene {
     let b = k.box || [-k.w / 2, -k.h, k.w / 2, 0];
     if (it.def.kind === 'thermometer' && it.len) b = [-13, -it.len, 13, 0];
     if (it.def.kind === 'electrode' && it.len) b = [-12, -it.len, 12, 0];
+    // a fractionating column raises the still head
+    if (it.def.kind === 'distillation' && it.props.column) b = [b[0], b[1] - 80, b[2], b[3]];
     return [it.wx + b[0] * it.sc - pad, it.wy + b[1] * it.sc - pad, it.wx + b[2] * it.sc + pad, it.wy + b[3] * it.sc + pad];
   }
 

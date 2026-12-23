@@ -11,6 +11,22 @@ and purification).
 
 <!-- DEMO -->
 
+![The catalog](docs/screenshots/catalog.png)
+
+![Reducing vanadium(V) step by step](docs/screenshots/vanadium.png)
+
+## The catalog
+
+77 experiments and 1,211 hands-on steps, in three levels.
+
+| Level | Experiments | Examples |
+|---|---|---|
+| High school | 24 | flame tests, making salts, reactivity series, tests for ions and gases, electrolysis, rates of reaction, chromatography, distillation, water of crystallisation |
+| Advanced (AP, IB, A-level) | 29 | standard solutions, redox and back titrations, buffers and Ka, enthalpy changes, clock reactions, electrochemical cells, gas laws, transition metals, aspirin, esters, recrystallisation |
+| University | 24 | potentiometric, conductometric, EDTA and Mohr titrations, spectrophotometry, gravimetry, kinetics, the Nernst equation, colligative properties, Fischer esterification, nitration, SN1, aldol, extraction, TLC and column chromatography |
+
+By field: 26 physical, 16 analytical, 16 organic, 11 inorganic, 8 general.
+
 ## What a session looks like
 
 1. **Pre-lab briefing.** Aim, background, hazards and the protective equipment to put on. The student

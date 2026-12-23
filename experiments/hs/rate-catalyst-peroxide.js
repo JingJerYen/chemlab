@@ -1,0 +1,278 @@
+// @ts-check
+import { defineExperiment, C } from '../../src/define.js';
+
+const BLACK = '#2a2422'; // manganese(IV) oxide suspended in the liquid
+const CUO = '#1d1d20';
+
+const SPECIES = {
+  h2o2: { label: 'H2O2', color: '#5fb6f2', r: 12 },
+  w: { label: 'H2O', color: '#dfefff', r: 8 },
+  o2: { label: 'O2', color: '#ff6b5e', r: 10 },
+  mno2: { label: 'MnO2', color: '#4a3a32', r: 17 },
+  cuo: { label: 'CuO', color: '#2c2c34', r: 16 },
+};
+/** Without a catalyst two molecules must collide with a lot of energy, which is rare. */
+const SLOW = { a: 'h2o2', b: 'h2o2', out: ['w', 'w', 'o2'], p: 0.004 };
+
+export default defineExperiment({
+  id: 'rate-catalyst-peroxide',
+  title: 'Catalysts: decomposing hydrogen peroxide',
+  subtitle: 'Watch manganese(IV) oxide turn a slow decomposition into a rush of oxygen, and get it all back.',
+  level: 'hs',
+  field: 'physical',
+  topics: ['kinetics'],
+  minutes: 40,
+  difficulty: 1,
+  symbol: 'Mn',
+  objective: 'Show that manganese(IV) oxide speeds up the decomposition of hydrogen peroxide, identify the gas given off, and prove that the catalyst is not used up by recovering and reweighing it.',
+  theory: [
+    'Hydrogen peroxide slowly decomposes into water and oxygen. At room temperature the reaction is so slow that a bottle of the solution keeps for months.',
+    'A **catalyst** increases the rate of a reaction without being used up. It works by providing a different route for the reaction with a lower **activation energy**, so a much larger fraction of collisions is successful.',
+    'Because the catalyst is not a reactant, it does not appear in the equation and its mass is the same at the end as at the start. Different catalysts for the same reaction are not equally good: manganese(IV) oxide is far more effective here than copper(II) oxide.',
+  ],
+  equations: ['2H2O2(aq) -> 2H2O(l) + O2(g)'],
+  safety: [
+    'Hydrogen peroxide solution (20 volume) irritates skin and eyes and bleaches clothing: wear eye protection and rinse spills with water.',
+    'The catalysed reaction is exothermic and froths violently. Use a large flask, a small volume and never stopper it.',
+    'Manganese(IV) oxide and copper(II) oxide are harmful fine powders: do not raise dust, and wash your hands afterwards.',
+    'Tie back long hair before using a glowing splint.',
+  ],
+  ppe: ['goggles', 'coat', 'tie-hair'],
+  reagents: [
+    { id: 'h2o2', name: 'Hydrogen peroxide', formula: 'H2O2', conc: '20 vol (6 %)', color: C.water, form: 'solution', hazards: ['irritant'] },
+    { id: 'mno2', name: 'Manganese(IV) oxide', formula: 'MnO2', color: C.mno2, form: 'powder', hazards: ['harmful'] },
+    { id: 'cuo', name: 'Copper(II) oxide', formula: 'CuO', color: C.cuO, form: 'powder', hazards: ['harmful', 'environment'] },
+    { id: 'water', name: 'Deionised water', formula: 'H2O', color: C.water, form: 'liquid' },
+  ],
+  tools: ['splint-glow', 'splint-lit', 'wash-bottle', 'spatula'],
+  scene: [
+    { id: 'flaskB', kind: 'flask', x: 130, scale: 0.8, label: 'Flask B' },
+    { id: 'flask', kind: 'flask', x: 280, label: 'Flask A' },
+    { id: 'balance', kind: 'balance', x: 465, label: 'Balance, watch glass', state: { reading: '0.00', unit: 'g' } },
+    { id: 'boat', kind: 'watchGlass', on: 'balance' },
+    { id: 'filter', kind: 'filtration', x: 650, label: 'Filter funnel' },
+  ],
+  micro: {
+    caption: 'The particle view shows the liquid in flask A.',
+    species: SPECIES,
+    init: {},
+    rules: [SLOW],
+    rise: ['o2'],
+  },
+  steps: [
+    {
+      title: 'Pour 25 mL of hydrogen peroxide solution into flask A',
+      detail: 'Use a 250 mL flask even though the volume is small: the froth needs room later.',
+      action: { type: 'add', reagent: 'h2o2', to: 'flask', amount: '25 mL' },
+      effects: [{ on: 'flask', set: { level: 0.26, color: C.water }, over: 1 }, { on: 'flask', set: { bubbles: 0.03 }, over: 0.5, delay: 1 }],
+      observe: 'A colourless solution. Only an occasional tiny bubble appears on the glass.',
+      explain: 'Decomposition is happening, but far too slowly to notice.',
+      microAdd: { h2o2: 16 },
+    },
+    {
+      title: 'Hold a glowing splint in the mouth of the flask',
+      detail: 'Light a wooden splint, blow out the flame so the tip still glows red, and lower it into the neck without touching the liquid.',
+      hints: ['If oxygen is being made quickly, a glowing splint will show it.'],
+      action: { type: 'use', tool: 'splint-glow', on: 'flask' },
+      observe: 'The splint goes on glowing but does not relight.',
+      explain: 'So little oxygen is being produced that the air in the flask is hardly changed.',
+      wrong: [{ if: 'use:splint-lit>flask', say: 'A burning splint is the test for hydrogen. The gas expected here is oxygen: which splint shows that?' }],
+    },
+    {
+      title: 'Weigh out about 0.5 g of manganese(IV) oxide',
+      detail: 'The balance has been tared with the watch glass on it, so it reads the mass of the powder alone.',
+      action: { type: 'add', reagent: 'mno2', to: 'boat', amount: 'about 0.5 g' },
+      effects: [
+        { on: 'boat', set: { solid: 0.5, solidKind: 'powder', solidColor: C.mno2 }, over: 0.7 },
+        { on: 'balance', set: { reading: '0.50' }, over: 0.7 },
+      ],
+      observe: 'A small heap of fine black powder.',
+      wrong: [{ if: 'add:mno2>flask', say: 'Weigh the powder first. You can only show that a catalyst is not used up if you know its mass at the start.' }],
+    },
+    {
+      title: 'Record the mass of manganese(IV) oxide',
+      detail: 'Click the balance to read it.',
+      action: { type: 'measure', item: 'balance' },
+      record: [{ label: 'Mass of MnO2 before', value: 0.5, unit: 'g' }],
+      observe: 'Manganese(IV) oxide before the reaction: 0.50 g.',
+    },
+    {
+      title: 'Predict what you will recover',
+      action: {
+        type: 'choose',
+        prompt: 'If manganese(IV) oxide acts as a catalyst, what mass of it should be left when the reaction is over?',
+        options: ['None: it is used up making the oxygen', 'Less than 0.50 g', '0.50 g, the same as at the start', 'More than 0.50 g'],
+        answer: 2,
+        feedback: [
+          'That would make it a reactant. A catalyst is not used up.',
+          'A catalyst takes part in the reaction but is re-formed, so none of it is lost.',
+          null,
+          'Nothing in the mixture can add mass to the solid.',
+        ],
+      },
+      explain: 'A catalyst is chemically unchanged at the end of the reaction, so all 0.50 g should still be there.',
+    },
+    {
+      title: 'Tip the manganese(IV) oxide from the watch glass into flask A',
+      detail: 'Add it all at once and stand back. Leave the flask open.',
+      action: { type: 'pour', from: 'boat', to: 'flask' },
+      effects: [
+        { on: 'boat', set: { solid: 0 }, over: 0.3 },
+        { on: 'balance', set: { reading: '0.00' }, over: 0.3 },
+        { on: 'flask', set: { turbidity: 0.8, turbidityColor: BLACK, bubbles: 1 }, over: 0.4 },
+        { on: 'flask', set: { foam: 0.85, foamColor: '#b8b2ac', vapor: 0.4, vaporColor: C.steam, temp: 48 }, over: 1.4, delay: 0.3 },
+        { sfx: 'fizz', delay: 0.3 },
+      ],
+      observe: 'The liquid turns black and froths up the flask at once. The flask becomes warm and steam rises from it.',
+      equation: '2H2O2(aq) -> 2H2O(l) + O2(g)',
+      explain: 'The same reaction is now thousands of times faster. It is exothermic, so the mixture heats up.',
+      micro: {
+        caption: 'On a particle of `MnO2`, two `H2O2` molecules break down easily. The `MnO2` comes out unchanged and is used again and again.',
+        species: SPECIES,
+        init: { h2o2: 16, mno2: 4 },
+        rules: [SLOW, { a: 'h2o2', b: 'mno2', also: 'h2o2', out: ['mno2', 'w', 'w', 'o2'] }],
+        rise: ['o2'],
+      },
+    },
+    {
+      title: 'Test the gas with a glowing splint',
+      action: { type: 'use', tool: 'splint-glow', on: 'flask' },
+      effects: [
+        { on: 'flask', set: { fire: 0.55, fireColor: '#ffb030' }, over: 0.15 },
+        { on: 'flask', set: { fire: 0 }, over: 0.3, delay: 1.1 },
+      ],
+      observe: 'The glowing splint **relights** and burns brightly.',
+      explain: 'Relighting a glowing splint is the test for oxygen: the gas in the flask is now mostly `O2`.',
+      wrong: [{ if: 'use:splint-lit>flask', say: 'A burning splint is the test for hydrogen. Use the glowing splint to test for oxygen.' }],
+    },
+    {
+      title: 'Wait until the fizzing stops',
+      action: { type: 'wait', label: 'Wait 5 minutes' },
+      effects: [
+        { on: 'flask', set: { bubbles: 0, foam: 0, vapor: 0, temp: 30 }, over: 1.6 },
+        { on: 'flask', set: { turbidity: 0.35, ppt: 0.3, pptColor: C.mno2 }, over: 1.8, delay: 1 },
+      ],
+      observe: 'No more bubbles form. The black powder begins to settle under a colourless liquid.',
+      explain: 'All the hydrogen peroxide has decomposed. What is left is water and the solid.',
+    },
+    {
+      title: 'Filter the mixture',
+      detail: 'Swirl the flask and pour everything into the filter paper, keeping the level below the top of the paper.',
+      action: { type: 'pour', from: 'flask', to: 'filter' },
+      effects: [
+        { on: 'flask', set: { level: 0, turbidity: 0, ppt: 0 }, over: 0.8 },
+        { on: 'filter', set: { pour: 0.85, pourColor: 'rgba(42,36,34,0.85)', flow: 1 }, over: 0.6 },
+        { on: 'filter', set: { pour: 0, residue: 0.6, residueColor: C.mno2, level: 0.26, color: C.water }, over: 2, delay: 0.7 },
+        { on: 'filter', set: { flow: 0 }, over: 0.3, delay: 2.8 },
+      ],
+      observe: 'A colourless filtrate drips through. The black powder stays on the paper as the residue.',
+      explain: 'Manganese(IV) oxide is insoluble, so filtration separates it from the water formed.',
+    },
+    {
+      title: 'Rinse the residue with deionised water',
+      detail: 'A little water from the wash bottle washes any remaining solution off the solid, so that only the powder is weighed.',
+      action: { type: 'use', tool: 'wash-bottle', on: 'filter' },
+      effects: [
+        { on: 'filter', set: { pour: 0.4, pourColor: C.water, flow: 1 }, over: 0.4 },
+        { on: 'filter', set: { pour: 0, level: 0.33 }, over: 1.4, delay: 0.5 },
+        { on: 'filter', set: { flow: 0 }, over: 0.3, delay: 2 },
+      ],
+      observe: 'The washings run through clear and the residue is still black.',
+    },
+    {
+      title: 'Dry the residue',
+      detail: 'Open out the filter paper and leave it in a warm oven. Wet powder would weigh more than dry powder.',
+      action: { type: 'wait', label: 'Dry in the oven (20 min)' },
+      effects: [{ on: 'filter', set: { residue: 0.5 }, over: 1.2 }],
+      observe: 'The residue is a dry, loose black powder.',
+    },
+    {
+      title: 'Scrape the dry powder onto the watch glass',
+      action: { type: 'use', tool: 'spatula', on: 'filter' },
+      effects: [
+        { on: 'filter', set: { residue: 0 }, over: 0.6 },
+        { on: 'boat', set: { solid: 0.5, solidKind: 'powder', solidColor: C.mno2 }, over: 0.6, delay: 0.3 },
+        { on: 'balance', set: { reading: '0.50' }, over: 0.5, delay: 0.5 },
+      ],
+      observe: 'The recovered powder looks exactly like the powder you started with.',
+      settle: 1.2,
+    },
+    {
+      title: 'Record the mass of the recovered powder',
+      action: { type: 'measure', item: 'balance' },
+      record: [{ label: 'Mass of MnO2 after', value: 0.5, unit: 'g' }],
+      observe: 'Manganese(IV) oxide after the reaction: 0.50 g.',
+      explain: 'In practice a few milligrams stay on the paper, so a slightly lower value is common. It is never higher.',
+    },
+    {
+      title: 'Work out the change in mass of the catalyst',
+      action: {
+        type: 'input',
+        prompt: 'By how many grams did the mass of the manganese(IV) oxide change during the reaction?',
+        answer: (d) => d['Mass of MnO2 after'] - d['Mass of MnO2 before'],
+        unit: 'g',
+        solution: 'Change in mass = 0.50 − 0.50 = 0.00 g. The manganese(IV) oxide was not used up.',
+      },
+    },
+    {
+      title: 'Pour 25 mL of hydrogen peroxide solution into flask B',
+      detail: 'Now compare a second metal oxide with the same volume of the same solution.',
+      action: { type: 'add', reagent: 'h2o2', to: 'flaskB', amount: '25 mL' },
+      effects: [{ on: 'flaskB', set: { level: 0.26, color: C.water }, over: 1 }],
+      observe: 'Flask B holds the same volume of colourless solution.',
+    },
+    {
+      title: 'Add 0.5 g of copper(II) oxide to flask B',
+      hints: ['Use the other black powder this time, in the flask that has not had a catalyst yet.'],
+      action: { type: 'add', reagent: 'cuo', to: 'flaskB', amount: '0.5 g' },
+      effects: [
+        { on: 'flaskB', set: { turbidity: 0.55, turbidityColor: CUO, bubbles: 0.35 }, over: 0.6 },
+        { on: 'flaskB', set: { ppt: 0.2, pptColor: C.cuO }, over: 1.2, delay: 0.5 },
+      ],
+      observe: 'A steady stream of small bubbles rises through the black suspension, with no froth. Much slower than with manganese(IV) oxide.',
+      explain: 'Copper(II) oxide also catalyses the decomposition, but it lowers the activation energy less.',
+      micro: {
+        caption: 'Copper(II) oxide also offers an easier route, but far fewer collisions on its surface succeed.',
+        species: SPECIES,
+        init: { h2o2: 16, cuo: 4 },
+        rules: [SLOW, { a: 'h2o2', b: 'cuo', also: 'h2o2', out: ['cuo', 'w', 'w', 'o2'], p: 0.1 }],
+        rise: ['o2'],
+      },
+      wrong: [{ if: 'add:mno2>flaskB', say: 'You have already tested manganese(IV) oxide. Flask B is for the other oxide.' }],
+    },
+    {
+      title: 'Explain how a catalyst works',
+      action: {
+        type: 'choose',
+        prompt: 'How does manganese(IV) oxide make hydrogen peroxide decompose faster?',
+        options: [
+          'It provides a route with a lower activation energy',
+          'It reacts with the hydrogen peroxide and is used up',
+          'It heats the solution so the particles move faster',
+          'It increases the concentration of hydrogen peroxide',
+        ],
+        answer: 0,
+        feedback: [
+          null,
+          'You recovered all 0.50 g, so it was not used up.',
+          'The mixture did get hot, but that heat came from the reaction itself once it was going fast.',
+          'Nothing was added that contains hydrogen peroxide.',
+        ],
+      },
+      explain: 'With a lower activation energy, a much larger fraction of collisions has enough energy to react. The catalyst is re-formed each time, which is why its mass does not change.',
+    },
+  ],
+  wrong: [
+    { if: 'add:water>*', say: 'Water would dilute the hydrogen peroxide and slow the reaction. It is only needed in the wash bottle.' },
+    { if: 'add:cuo>flask', say: 'Flask A is for manganese(IV) oxide. Try the copper(II) oxide in flask B afterwards.' },
+    { if: 'add:cuo>boat', say: 'The watch glass on the balance is for the manganese(IV) oxide.' },
+    { if: 'drag:flask>flaskB', say: 'Keep the two flasks separate, or you cannot compare the catalysts.' },
+  ],
+  summary: [
+    'Hydrogen peroxide decomposes to water and oxygen: `2H2O2 -> 2H2O + O2`. Oxygen relights a glowing splint.',
+    'A catalyst speeds up a reaction by offering a route with a lower activation energy.',
+    'A catalyst is not used up: the 0.50 g of manganese(IV) oxide was recovered by filtering, washing and drying.',
+    'Catalysts differ in how well they work: manganese(IV) oxide is much better than copper(II) oxide for this reaction.',
+  ],
+  cover: 5,
+});
