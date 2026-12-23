@@ -1,6 +1,7 @@
 // @ts-check
 // Inline SVG icons: reagent containers, tools, hazard diamonds, PPE and UI glyphs.
 import { css, cssA, parseColor } from '../engine/color.js';
+import { tr } from '../lang.js';
 
 const svg = (w, h, body, extra = '') => `<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" aria-hidden="true" ${extra}>${body}</svg>`;
 const line = 'fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"';
@@ -66,16 +67,16 @@ export function toolIcon(icon) {
 }
 
 const HAZ = {
-  flammable: ['Flammable', `<path d="M12 5.5c2.2 3 4.4 4.6 4.4 7.8a4.4 4.4 0 0 1-8.8 0c0-1.7.9-2.8 1.9-3.9.3 1.1.8 1.8 1.6 2.1-.3-2.4 0-4.200.9-6z"/>`],
-  corrosive: ['Corrosive', `<path d="M8 5l3 3-1.6 3.4L7 9zM16 5l-3 3 1 2.6L17 9z"/><path d="M10 13c-.5 1.2-.8 1.6-.8 2.2a.9.9 0 0 0 1.800 0c0-.6-.3-1-1-2.200zM5.500 17h13v1.800h-13z"/>`],
-  toxic: ['Toxic', `<path d="M12 5a5 5 0 0 0-3 9v2h6v-2a5 5 0 0 0-3-9zm-2 4.600a1.200 1.200 0 1 1 0 2.400 1.200 1.200 0 0 1 0-2.400zm4 0a1.200 1.200 0 1 1 0 2.400 1.200 1.200 0 0 1 0-2.400z"/><path d="M6 17l12 2.600M18 17L6 19.600" stroke="#111" stroke-width="1.400" stroke-linecap="round"/>`],
-  oxidizer: ['Oxidiser', `<circle cx="12" cy="14.500" r="3.400" fill="none" stroke="#111" stroke-width="1.600"/><path d="M12 4.500c1.500 2 3 3 3 5a3 3 0 0 1-6 0c0-1.100.6-1.800 1.300-2.500.2.700.5 1.200 1.100 1.400-.2-1.600 0-2.700.6-3.900z"/><path d="M5.500 19h13v1.400h-13z"/>`],
-  irritant: ['Irritant', `<path d="M10.800 5h2.400l-.5 9h-1.400zM12 16a1.500 1.500 0 1 1 0 3 1.500 1.500 0 0 1 0-3z"/>`],
-  harmful: ['Harmful', `<path d="M10.800 5h2.400l-.5 9h-1.400zM12 16a1.500 1.500 0 1 1 0 3 1.500 1.500 0 0 1 0-3z"/>`],
-  environment: ['Hazardous to the environment', `<path d="M5 15c3-3 6-3 9 0-3 3-6 3-9 0zM14 15l3.500-2.200v4.400z"/><path d="M15 5v6M15 7l-2.500-1.500M15 8.500L17.500 7" stroke="#111" stroke-width="1.200" stroke-linecap="round" fill="none"/>`],
-  health: ['Serious health hazard', `<circle cx="12" cy="7" r="2.400"/><path d="M7 19c0-5 2-8 5-8s5 3 5 8z"/><path d="M12 12.500l.8 1.700 1.800.2-1.300 1.300.3 1.800-1.600-.9-1.600.9.3-1.800-1.300-1.300 1.800-.2z" fill="#fff"/>`],
-  explosive: ['Explosive', `<path d="M12 4l1.600 4.200L18 6l-2.200 4.400L20 12l-4.200 1.600L18 18l-4.400-2.200L12 20l-1.600-4.200L6 18l2.200-4.400L4 12l4.200-1.600L6 6l4.400 2.200z"/>`],
-  gas: ['Gas under pressure', `<rect x="8.500" y="7.500" width="7" height="12" rx="3"/><rect x="10.500" y="4.500" width="3" height="3.500"/>`],
+  flammable: [tr('Flammable', '易燃'), `<path d="M12 5.5c2.2 3 4.4 4.6 4.4 7.8a4.4 4.4 0 0 1-8.8 0c0-1.7.9-2.8 1.9-3.9.3 1.1.8 1.8 1.6 2.1-.3-2.4 0-4.200.9-6z"/>`],
+  corrosive: [tr('Corrosive', '腐蝕性'), `<path d="M8 5l3 3-1.6 3.4L7 9zM16 5l-3 3 1 2.6L17 9z"/><path d="M10 13c-.5 1.2-.8 1.6-.8 2.2a.9.9 0 0 0 1.800 0c0-.6-.3-1-1-2.200zM5.500 17h13v1.800h-13z"/>`],
+  toxic: [tr('Toxic', '有毒'), `<path d="M12 5a5 5 0 0 0-3 9v2h6v-2a5 5 0 0 0-3-9zm-2 4.600a1.200 1.200 0 1 1 0 2.400 1.200 1.200 0 0 1 0-2.400zm4 0a1.200 1.200 0 1 1 0 2.400 1.200 1.200 0 0 1 0-2.400z"/><path d="M6 17l12 2.600M18 17L6 19.600" stroke="#111" stroke-width="1.400" stroke-linecap="round"/>`],
+  oxidizer: [tr('Oxidiser', '氧化性'), `<circle cx="12" cy="14.500" r="3.400" fill="none" stroke="#111" stroke-width="1.600"/><path d="M12 4.500c1.500 2 3 3 3 5a3 3 0 0 1-6 0c0-1.100.6-1.800 1.300-2.500.2.700.5 1.200 1.100 1.400-.2-1.600 0-2.700.6-3.900z"/><path d="M5.500 19h13v1.400h-13z"/>`],
+  irritant: [tr('Irritant', '刺激性'), `<path d="M10.800 5h2.400l-.5 9h-1.400zM12 16a1.500 1.500 0 1 1 0 3 1.500 1.500 0 0 1 0-3z"/>`],
+  harmful: [tr('Harmful', '有害'), `<path d="M10.800 5h2.400l-.5 9h-1.400zM12 16a1.500 1.500 0 1 1 0 3 1.500 1.500 0 0 1 0-3z"/>`],
+  environment: [tr('Hazardous to the environment', '危害環境'), `<path d="M5 15c3-3 6-3 9 0-3 3-6 3-9 0zM14 15l3.500-2.200v4.400z"/><path d="M15 5v6M15 7l-2.500-1.500M15 8.500L17.500 7" stroke="#111" stroke-width="1.200" stroke-linecap="round" fill="none"/>`],
+  health: [tr('Serious health hazard', '嚴重危害健康'), `<circle cx="12" cy="7" r="2.400"/><path d="M7 19c0-5 2-8 5-8s5 3 5 8z"/><path d="M12 12.500l.8 1.700 1.800.2-1.300 1.300.3 1.800-1.600-.9-1.600.9.3-1.800-1.300-1.300 1.800-.2z" fill="#fff"/>`],
+  explosive: [tr('Explosive', '爆炸性'), `<path d="M12 4l1.600 4.200L18 6l-2.200 4.400L20 12l-4.200 1.600L18 18l-4.400-2.200L12 20l-1.600-4.200L6 18l2.200-4.400L4 12l4.200-1.600L6 6l4.400 2.200z"/>`],
+  gas: [tr('Gas under pressure', '高壓氣體'), `<rect x="8.500" y="7.500" width="7" height="12" rx="3"/><rect x="10.500" y="4.500" width="3" height="3.500"/>`],
 };
 
 /** GHS-style hazard diamond. */
@@ -87,12 +88,12 @@ export function hazardIcon(hz) {
 export const hazardName = (hz) => (HAZ[hz] || HAZ.irritant)[0];
 
 const PPE = {
-  goggles: ['Safety goggles', `<path d="M4 17c0-4 3-6 8-6 3 0 5 1 8 1s5-1 8-1c5 0 8 2 8 6s-3 8-8 8c-4 0-6-3-8-3s-4 3-8 3c-5 0-8-4-8-8z" ${line}/><path d="M2 15l2 1M38 15l-2 1" ${line}/>`],
-  coat: ['Lab coat', `<path d="M14 6l6 6 6-6 8 4v24H6V10z" ${line}/><path d="M20 12v22M14 6l2 10 4-4 4 4 2-10M10 22h5M25 22h5" ${line}/>`],
-  gloves: ['Gloves', `<path d="M13 34V20l-3-8a2 2 0 0 1 4-1l2 5V7a2 2 0 0 1 4 0v8-10a2 2 0 0 1 4 0v10-8a2 2 0 0 1 4 0v9-5a2 2 0 0 1 4 0v12c0 4-2 6-4 8v3z" ${line}/>`],
-  'fume-hood': ['Fume cupboard', `<rect x="5" y="6" width="30" height="28" rx="2" ${line}/><path d="M5 14h30M9 30V20h22v10M14 6V3h12v3M16 25c0-3 2-3 2-6M22 25c0-3 2-3 2-6" ${line}/>`],
-  'tie-hair': ['Hair tied back', `<circle cx="18" cy="14" r="8" ${line}/><path d="M26 12c5 1 8 5 7 12-1 5-3 8-3 11M25 17c3 2 4 5 3 9" ${line}/><path d="M10 34c1-6 4-9 8-9s7 3 8 9" ${line}/>`],
-  'face-shield': ['Face shield', `<path d="M8 10c8-4 16-4 24 0v14c0 6-6 10-12 10S8 30 8 24z" ${line}/><path d="M6 10c9-5 19-5 28 0" ${line} stroke-width="2.600"/>`],
+  goggles: [tr('Safety goggles', '護目鏡'), `<path d="M4 17c0-4 3-6 8-6 3 0 5 1 8 1s5-1 8-1c5 0 8 2 8 6s-3 8-8 8c-4 0-6-3-8-3s-4 3-8 3c-5 0-8-4-8-8z" ${line}/><path d="M2 15l2 1M38 15l-2 1" ${line}/>`],
+  coat: [tr('Lab coat', '實驗衣'), `<path d="M14 6l6 6 6-6 8 4v24H6V10z" ${line}/><path d="M20 12v22M14 6l2 10 4-4 4 4 2-10M10 22h5M25 22h5" ${line}/>`],
+  gloves: [tr('Gloves', '手套'), `<path d="M13 34V20l-3-8a2 2 0 0 1 4-1l2 5V7a2 2 0 0 1 4 0v8-10a2 2 0 0 1 4 0v10-8a2 2 0 0 1 4 0v9-5a2 2 0 0 1 4 0v12c0 4-2 6-4 8v3z" ${line}/>`],
+  'fume-hood': [tr('Fume cupboard', '抽氣櫃'), `<rect x="5" y="6" width="30" height="28" rx="2" ${line}/><path d="M5 14h30M9 30V20h22v10M14 6V3h12v3M16 25c0-3 2-3 2-6M22 25c0-3 2-3 2-6" ${line}/>`],
+  'tie-hair': [tr('Hair tied back', '綁好頭髮'), `<circle cx="18" cy="14" r="8" ${line}/><path d="M26 12c5 1 8 5 7 12-1 5-3 8-3 11M25 17c3 2 4 5 3 9" ${line}/><path d="M10 34c1-6 4-9 8-9s7 3 8 9" ${line}/>`],
+  'face-shield': [tr('Face shield', '防護面罩'), `<path d="M8 10c8-4 16-4 24 0v14c0 6-6 10-12 10S8 30 8 24z" ${line}/><path d="M6 10c9-5 19-5 28 0" ${line} stroke-width="2.600"/>`],
 };
 
 export function ppeIcon(id) {

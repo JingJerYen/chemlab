@@ -37,7 +37,7 @@ export function drawGraph(cv, def) {
   const ink = token('--ink') || '#14212b';
   const ink2 = token('--ink-2') || '#4b5a66';
   const line = token('--line') || '#d5dad3';
-  const font = '"IBM Plex Sans", system-ui, sans-serif';
+  const font = '"IBM Plex Sans", "Noto Sans TC", system-ui, sans-serif';
   if (!def) return;
 
   const all = def.series.flatMap((s) => s.points);

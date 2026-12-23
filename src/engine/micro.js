@@ -4,6 +4,7 @@
 import { clamp, css, parseColor, shade } from './color.js';
 import { fmtText } from './chem.js';
 import { FONT } from './draw-util.js';
+import { tr } from '../lang.js';
 
 const BW = 320;
 const BH = 230;
@@ -303,7 +304,7 @@ export class Micro {
       g.fillStyle = 'rgba(200,220,235,0.5)';
       g.font = `500 12px ${FONT}`;
       g.textAlign = 'center';
-      g.fillText('The particle view appears when a reaction starts', BW / 2, BH / 2);
+      g.fillText(tr('The particle view appears when a reaction starts', '反應開始後，這裡會顯示粒子示意圖'), BW / 2, BH / 2);
       return;
     }
     g.fillStyle = 'rgba(120,180,230,0.16)';

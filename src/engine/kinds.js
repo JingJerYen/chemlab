@@ -4,6 +4,7 @@
 import { clamp, css, cssA, mix, parseColor, shade } from './color.js';
 import { drawFlame, fmtReading, glassTube, GLASS, GLASS_FILL, GLASS_HI, glow, lcd, metal, MONO, FONT, rng, rr, tag } from './draw-util.js';
 import { COLOR_KEYS, drawContents, levels, makeFx, rAt, STATE0, tracePath, updateVessel, vesselBack, vesselFront, VESSELS } from './vessels.js';
+import { LANG, tr } from '../lang.js';
 
 /** STATE0 with colours parsed, used as the prototype for sub-vessels inside assemblies. */
 const S0 = {};
@@ -36,10 +37,10 @@ export const KINDS = {};
 /* ------------------------------------------------------------------ glassware */
 
 const NAMES = {
-  beaker: 'beaker', flask: 'conical flask', roundFlask: 'round-bottom flask', testTube: 'test tube',
-  boilingTube: 'boiling tube', cylinder: 'measuring cylinder', volumetric: 'volumetric flask', crucible: 'crucible',
-  dish: 'evaporating dish', watchGlass: 'watch glass', petri: 'Petri dish', cuvette: 'cuvette', gasJar: 'gas jar',
-  bottle: 'bottle', vial: 'vial', trough: 'trough', waterBath: 'water bath', iceBath: 'ice bath', calorimeter: 'calorimeter',
+  beaker: tr('beaker', '燒杯'), flask: tr('conical flask', '錐形瓶'), roundFlask: tr('round-bottom flask', '圓底燒瓶'), testTube: tr('test tube', '試管'),
+  boilingTube: tr('boiling tube', '大試管'), cylinder: tr('measuring cylinder', '量筒'), volumetric: tr('volumetric flask', '容量瓶'), crucible: tr('crucible', '坩堝'),
+  dish: tr('evaporating dish', '蒸發皿'), watchGlass: tr('watch glass', '錶玻璃'), petri: tr('Petri dish', '培養皿'), cuvette: tr('cuvette', '比色槽'), gasJar: tr('gas jar', '集氣瓶'),
+  bottle: tr('bottle', '試劑瓶'), vial: tr('vial', '樣品瓶'), trough: tr('trough', '水槽'), waterBath: tr('water bath', '水浴'), iceBath: tr('ice bath', '冰浴'), calorimeter: tr('calorimeter', '卡計'),
 };
 
 for (const [name, v] of Object.entries(VESSELS)) {
@@ -114,7 +115,7 @@ for (const [name, v] of Object.entries(VESSELS)) {
 
 // Separating funnel on a ring stand.
 KINDS.sepFunnel = {
-  name: 'separating funnel', w: 150, h: 390, box: [-50, -375, 50, -150], role: 'vessel', vessel: VESSELS.sepFunnel,
+  name: tr('separating funnel', '分液漏斗'), w: 150, h: 390, box: [-50, -375, 50, -150], role: 'vessel', vessel: VESSELS.sepFunnel,
   defaults: { stopper: 1 },
   mouth: () => ({ x: 0, y: -372, w: 28 }),
   draw(g, it, t) {
@@ -195,7 +196,7 @@ function drops(g, it, x, y, fall, color, t) {
 /* ------------------------------------------------------------------ heat & support */
 
 KINDS.burner = {
-  name: 'Bunsen burner', w: 64, h: 92, role: 'heat', defaults: { air: 1 },
+  name: tr('Bunsen burner', '本生燈'), w: 64, h: 92, role: 'heat', defaults: { air: 1 },
   draw(g, it, t) {
     const s = it.s;
     g.fillStyle = metal(g, -30, 30, '#59636e');
@@ -230,7 +231,7 @@ KINDS.burner = {
 };
 
 KINDS.spiritBurner = {
-  name: 'spirit burner', w: 70, h: 58, role: 'heat', movable: true, defaults: { level: 0.7, color: 'rgba(200,180,240,0.35)' },
+  name: tr('spirit burner', '酒精燈'), w: 70, h: 58, role: 'heat', movable: true, defaults: { level: 0.7, color: 'rgba(200,180,240,0.35)' },
   draw(g, it, t) {
     const s = it.s;
     g.beginPath();
@@ -267,7 +268,7 @@ KINDS.spiritBurner = {
 };
 
 KINDS.tripod = {
-  name: 'tripod', w: 120, h: 152, role: 'support',
+  name: tr('tripod', '三腳架'), w: 120, h: 152, role: 'support',
   draw(g, it) {
     g.strokeStyle = '#6e7985';
     g.lineWidth = 4;
@@ -304,7 +305,7 @@ KINDS.tripod = {
 };
 
 KINDS.hotplate = {
-  name: 'hotplate', w: 150, h: 46, role: 'heat',
+  name: tr('hotplate', '加熱板'), w: 150, h: 46, role: 'heat',
   draw(g, it, t) {
     const s = it.s;
     g.fillStyle = '#2b3540';
@@ -336,7 +337,7 @@ KINDS.hotplate = {
 };
 
 KINDS.mantle = {
-  name: 'heating mantle', w: 128, h: 58, role: 'heat',
+  name: tr('heating mantle', '加熱包'), w: 128, h: 58, role: 'heat',
   draw(g, it) {
     const s = it.s;
     g.fillStyle = '#313c47';
@@ -365,7 +366,7 @@ KINDS.mantle = {
 };
 
 KINDS.stand = {
-  name: 'clamp stand', w: 130, h: 470, box: [-12, -470, 12, 0], role: 'support',
+  name: tr('clamp stand', '鐵架'), w: 130, h: 470, box: [-12, -470, 12, 0], role: 'support',
   draw(g, it) {
     const dir = it.props.side === 'right' ? 1 : -1;
     const cy = -(it.props.clampY ?? 260);
@@ -398,7 +399,7 @@ KINDS.stand = {
 };
 
 KINDS.rack = {
-  name: 'test-tube rack', w: 190, h: 74, role: 'support', wrap: true,
+  name: tr('test-tube rack', '試管架'), w: 190, h: 74, role: 'support', wrap: true,
   // The lower rail and the base are behind the tubes and the upper rail is in front, so the bottom
   // of every tube (where a precipitate settles) stays in view.
   back(g, it) {
@@ -434,7 +435,7 @@ KINDS.rack = {
 /* ------------------------------------------------------------------ instruments */
 
 KINDS.thermometer = {
-  name: 'thermometer', w: 18, h: 190, role: 'instrument',
+  name: tr('thermometer', '溫度計'), w: 18, h: 190, role: 'instrument',
   draw(g, it, t, sc) {
     const parent = it.parent ? sc.items.get(it.parent) : null;
     const L = parent && parent.kind.vessel ? (parent.kind.h * parent.sc) / it.sc + 44 : 180;
@@ -478,14 +479,17 @@ function meterBody(g, w, h, title, text, on = true) {
   g.font = `600 9px ${FONT}`;
   g.textAlign = 'center';
   g.textBaseline = 'alphabetic';
-  g.fillText(String(title).toUpperCase(), 0, -h + 16);
+  g.fillText(faceText(title), 0, -h + 16);
 }
 
+/** Lettering on an instrument face: capitals in English, as written in Chinese. */
+const faceText = (title) => (LANG === 'zh' ? String(title) : String(title).toUpperCase());
+
 KINDS.meter = {
-  name: 'meter', w: 124, h: 78, role: 'instrument',
+  name: tr('meter', '儀表'), w: 124, h: 78, role: 'instrument',
   draw(g, it, t, sc) {
     const s = it.s;
-    meterBody(g, 124, 78, it.props.title || 'Meter', fmtReading(s.reading, s.unit));
+    meterBody(g, 124, 78, it.props.title || tr('Meter', '儀表'), fmtReading(s.reading, s.unit));
     g.fillStyle = '#d2483e';
     g.fillRect(-32, -82, 8, 5);
     g.fillStyle = '#20262c';
@@ -528,10 +532,10 @@ KINDS.meter = {
 };
 
 KINDS.powerSupply = {
-  name: 'power supply', w: 124, h: 78, role: 'instrument',
+  name: tr('power supply', '直流電源供應器'), w: 124, h: 78, role: 'instrument',
   draw(g, it) {
     const s = it.s;
-    meterBody(g, 124, 78, it.props.title || 'DC supply', s.on > 0.02 ? fmtReading(s.reading, s.unit || 'V') : '', s.on > 0.02);
+    meterBody(g, 124, 78, it.props.title || tr('DC supply', '直流電源'), s.on > 0.02 ? fmtReading(s.reading, s.unit || 'V') : '', s.on > 0.02);
     g.fillStyle = '#d2483e';
     g.fillRect(-32, -82, 8, 5);
     g.fillStyle = '#20262c';
@@ -550,7 +554,7 @@ KINDS.powerSupply = {
 };
 
 KINDS.balance = {
-  name: 'balance', w: 156, h: 52, role: 'instrument',
+  name: tr('balance', '天平'), w: 156, h: 52, role: 'instrument',
   draw(g, it) {
     const s = it.s;
     g.fillStyle = '#d9dee3';
@@ -567,7 +571,7 @@ KINDS.balance = {
 };
 
 KINDS.spec = {
-  name: 'spectrophotometer', w: 196, h: 98, role: 'instrument', wrap: true,
+  name: tr('spectrophotometer', '分光光度計'), w: 196, h: 98, role: 'instrument', wrap: true,
   draw(g, it) {
     const s = it.s;
     g.fillStyle = '#d9dee3';
@@ -586,7 +590,7 @@ KINDS.spec = {
     g.fillStyle = '#6f7b87';
     g.font = `600 9px ${FONT}`;
     g.textAlign = 'left';
-    g.fillText(String(it.props.title || 'Spectrophotometer').toUpperCase(), -84, -14);
+    g.fillText(faceText(it.props.title || tr('Spectrophotometer', '分光光度計')), -84, -14);
     if (it.props.wavelength) g.fillText(`λ ${it.props.wavelength} nm`, -84, -28);
     g.fillStyle = '#58d68d';
     g.beginPath();
@@ -597,7 +601,7 @@ KINDS.spec = {
 };
 
 KINDS.meltingPoint = {
-  name: 'melting-point apparatus', w: 150, h: 120, role: 'instrument', defaults: { temp: 25 },
+  name: tr('melting-point apparatus', '熔點測定儀'), w: 150, h: 120, role: 'instrument', defaults: { temp: 25 },
   draw(g, it) {
     const s = it.s;
     g.fillStyle = '#d9dee3';
@@ -650,7 +654,7 @@ export const METALS = {
 };
 
 KINDS.electrode = {
-  name: 'electrode', w: 14, h: 170, role: 'instrument',
+  name: tr('electrode', '電極'), w: 14, h: 170, role: 'instrument',
   defaults: {},
   draw(g, it, t, sc) {
     const s = it.s;
@@ -740,7 +744,7 @@ export function portOf(sc, id, name) {
 }
 
 KINDS.wire = {
-  name: 'wire', w: 0, h: 0, role: 'link',
+  name: tr('wire', '導線'), w: 0, h: 0, role: 'link',
   draw(g, it, t, sc) {
     const a = portOf(sc, it.props.from, it.props.fromPort || 'top');
     const b = portOf(sc, it.props.to, it.props.toPort || 'top');
@@ -776,7 +780,7 @@ KINDS.wire = {
 };
 
 KINDS.saltBridge = {
-  name: 'salt bridge', w: 0, h: 0, role: 'link',
+  name: tr('salt bridge', '鹽橋'), w: 0, h: 0, role: 'link',
   draw(g, it, t, sc) {
     const A = sc.items.get(it.props.from);
     const B = sc.items.get(it.props.to);
@@ -795,7 +799,7 @@ KINDS.saltBridge = {
 };
 
 KINDS.tube = {
-  name: 'delivery tube', w: 0, h: 0, role: 'link',
+  name: tr('delivery tube', '導管'), w: 0, h: 0, role: 'link',
   draw(g, it, t, sc) {
     const A = sc.items.get(it.props.from);
     const B = sc.items.get(it.props.to);
@@ -832,7 +836,7 @@ KINDS.tube = {
 /* ------------------------------------------------------------------ burette */
 
 KINDS.burette = {
-  name: 'burette', w: 120, h: 470, box: [-16, -470, 92, -150], role: 'assembly', defaults: { level: 0 },
+  name: tr('burette', '滴定管'), w: 120, h: 470, box: [-16, -470, 92, -150], role: 'assembly', defaults: { level: 0 },
   mouth: () => ({ x: 0, y: -456, w: 18 }),
   // a flask can be placed on the white tile under the tip
   slot: () => ({ x: 0, y: 0 }),
@@ -973,7 +977,7 @@ function condenser(g, len, s, t, water) {
 }
 
 KINDS.distillation = {
-  name: 'distillation set-up', w: 420, h: 280, box: [-230, -280, 180, 0], role: 'assembly',
+  name: tr('distillation set-up', '蒸餾裝置'), w: 420, h: 280, box: [-230, -280, 180, 0], role: 'assembly',
   defaults: { level: 0.6, temp: 21 },
   mouth: (it) => ({ x: -160, y: -(it.props.column ? 320 : 240), w: 24 }),
   draw(g, it, t) {
@@ -1093,7 +1097,7 @@ KINDS.distillation = {
 };
 
 KINDS.reflux = {
-  name: 'reflux set-up', w: 200, h: 400, box: [-66, -400, 100, 0], role: 'assembly', defaults: { level: 0.55 },
+  name: tr('reflux set-up', '迴流裝置'), w: 200, h: 400, box: [-66, -400, 100, 0], role: 'assembly', defaults: { level: 0.55 },
   mouth: () => ({ x: 0, y: -392, w: 18 }),
   draw(g, it, t) {
     const s = it.s;
@@ -1149,7 +1153,7 @@ KINDS.reflux = {
 /* ------------------------------------------------------------------ filtration */
 
 KINDS.filtration = {
-  name: 'filter funnel', w: 110, h: 222, role: 'assembly',
+  name: tr('filter funnel', '漏斗'), w: 110, h: 222, role: 'assembly',
   mouth: () => ({ x: 0, y: -214, w: 80 }),
   draw(g, it, t) {
     const s = it.s;
@@ -1212,7 +1216,7 @@ KINDS.filtration = {
 };
 
 KINDS.buchner = {
-  name: 'Büchner funnel', w: 170, h: 224, box: [-56, -224, 120, 0], role: 'assembly',
+  name: tr('Büchner funnel', '布氏漏斗'), w: 170, h: 224, box: [-56, -224, 120, 0], role: 'assembly',
   mouth: () => ({ x: 0, y: -216, w: 76 }),
   draw(g, it, t) {
     const s = it.s;
@@ -1280,7 +1284,7 @@ KINDS.buchner = {
 /* ------------------------------------------------------------------ Hofmann voltameter */
 
 KINDS.hofmann = {
-  name: 'Hofmann voltameter', w: 170, h: 410, role: 'assembly', defaults: { level: 1, color: 'rgba(186,222,244,0.3)' },
+  name: tr('Hofmann voltameter', '霍夫曼電解裝置'), w: 170, h: 410, role: 'assembly', defaults: { level: 1, color: 'rgba(186,222,244,0.3)' },
   mouth: () => ({ x: 0, y: -404, w: 30 }),
   draw(g, it, t) {
     const s = it.s;
@@ -1400,7 +1404,7 @@ KINDS.hofmann = {
 /* ------------------------------------------------------------------ chromatography */
 
 KINDS.column = {
-  name: 'chromatography column', w: 110, h: 420, box: [-26, -420, 80, -140], role: 'assembly', defaults: { level: 0.5, color: 'rgba(210,226,236,0.35)' },
+  name: tr('chromatography column', '層析管柱'), w: 110, h: 420, box: [-26, -420, 80, -140], role: 'assembly', defaults: { level: 0.5, color: 'rgba(210,226,236,0.35)' },
   mouth: () => ({ x: 0, y: -414, w: 26 }),
   draw(g, it, t) {
     const s = it.s;
@@ -1485,7 +1489,7 @@ KINDS.column = {
 };
 
 KINDS.paper = {
-  name: 'chromatography paper', w: 70, h: 158, role: 'assembly', movable: true,
+  name: tr('chromatography paper', '層析濾紙'), w: 70, h: 158, role: 'assembly', movable: true,
   draw(g, it) {
     const s = it.s;
     const plate = !!it.props.plate;
@@ -1554,7 +1558,7 @@ KINDS.paper = {
 };
 
 KINDS.topView = {
-  name: 'view from above', w: 96, h: 110, role: 'instrument',
+  name: tr('view from above', '俯視圖'), w: 96, h: 110, role: 'instrument',
   draw(g, it, t, sc) {
     const of = sc.items.get(it.props.of);
     g.save();
@@ -1601,7 +1605,7 @@ KINDS.topView = {
 /* ------------------------------------------------------------------ gases */
 
 KINDS.gasSyringe = {
-  name: 'gas syringe', w: 330, h: 260, box: [-130, -250, 200, -180], role: 'assembly',
+  name: tr('gas syringe', '氣體針筒'), w: 330, h: 260, box: [-130, -250, 200, -180], role: 'assembly',
   // most gases collected in a syringe are colourless; set gasColor for a coloured one
   defaults: { gasColor: 'rgba(196,226,244,0.3)' },
   draw(g, it) {
@@ -1664,7 +1668,7 @@ KINDS.gasSyringe = {
 };
 
 KINDS.gasCollect = {
-  name: 'gas collection trough', w: 226, h: 200, role: 'assembly', defaults: { level: 0.7 },
+  name: tr('gas collection trough', '排水集氣裝置'), w: 226, h: 200, role: 'assembly', defaults: { level: 0.7 },
   draw(g, it, t) {
     const s = it.s;
     const cap = it.props.capacity || 100;
@@ -1738,7 +1742,7 @@ KINDS.gasCollect = {
 };
 
 KINDS.piston = {
-  name: 'gas cylinder with piston', w: 150, h: 300, role: 'assembly', defaults: { plunger: 0.6, temp: 21, gasColor: 'rgba(160,220,255,0.9)' },
+  name: tr('gas cylinder with piston', '附活塞的氣筒'), w: 150, h: 300, role: 'assembly', defaults: { plunger: 0.6, temp: 21, gasColor: 'rgba(160,220,255,0.9)' },
   draw(g, it, t) {
     const s = it.s;
     const floor = -24;

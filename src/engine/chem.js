@@ -183,6 +183,32 @@ export function rich(text) {
   return out;
 }
 
+const HAN = /[\u3400-\u9fff]/;
+const LATIN = /[A-Za-z0-9]/;
+/** Half-width space where Chinese meets a Latin letter or digit; `**` and backtick markers are looked through. */
+const gap = (a, b) => {
+  const x = a.replace(/[*`]/g, '').slice(-1);
+  const y = b.replace(/[*`]/g, '').slice(0, 1);
+  return (HAN.test(x) && LATIN.test(y)) || (LATIN.test(x) && HAN.test(y)) ? ' ' : '';
+};
+
+/**
+ * Tagged template for a Chinese sentence that takes a name or a value. Chinese text keeps a half-width
+ * space next to Latin letters and digits; this adds it wherever a value joins the sentence:
+ *   zh`把${'pH 試紙'}拖到${'試管'}上。`  ->  '把 pH 試紙拖到試管上。'
+ * @param {TemplateStringsArray} strings
+ * @param {...any} values
+ */
+export function zh(strings, ...values) {
+  let out = strings[0];
+  values.forEach((v, i) => {
+    const s = String(v);
+    out += gap(out, s) + s;
+    out += gap(out, strings[i + 1]) + strings[i + 1];
+  });
+  return out;
+}
+
 /* ------------------------------------------------------------------ acid–base equilibria */
 
 const KW = 1e-14;

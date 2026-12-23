@@ -4,7 +4,7 @@ import { LANG, setLang, tr } from '../lang.js';
 import { h, mount } from './dom.js';
 import { Scene } from '../engine/scene.js';
 import { Runner } from '../engine/runner.js';
-import { C } from '../engine/chem.js';
+import { C, zh } from '../engine/chem.js';
 import { icon, LOGO } from './icons.js';
 import { store } from './store.js';
 import { FIELD_NAMES, LEVEL_LONG, LEVEL_NAMES } from '../registry.js';
@@ -75,27 +75,27 @@ function heroScene(canvas) {
  */
 export function openHome(root, exps, opts) {
   const f = { level: 'all', field: 'all', q: '' };
-  const heroCv = /** @type {HTMLCanvasElement} */ (h('canvas.hero-bench', { 'aria-label': 'Animated lab bench' }));
+  const heroCv = /** @type {HTMLCanvasElement} */ (h('canvas.hero-bench', { 'aria-label': tr('Animated lab bench', '實驗桌動畫') }));
   const grid = h('div.grid');
   const count = h('p.count', { role: 'status' });
-  const levelSeg = h('div.seg.wide', { role: 'group', 'aria-label': 'Level' });
-  const fieldRow = h('div.filter-chips', { role: 'group', 'aria-label': 'Field' });
-  const search = /** @type {HTMLInputElement} */ (h('input', { type: 'search', id: 'search', placeholder: 'Search: titration, flame, esters…', 'aria-label': 'Search experiments', oninput: () => { f.q = search.value.trim().toLowerCase(); renderGrid(); } }));
+  const levelSeg = h('div.seg.wide', { role: 'group', 'aria-label': tr('Level', '程度') });
+  const fieldRow = h('div.filter-chips', { role: 'group', 'aria-label': tr('Field', '領域') });
+  const search = /** @type {HTMLInputElement} */ (h('input', { type: 'search', id: 'search', placeholder: tr('Search: titration, flame, esters…', '搜尋：滴定、焰色、酯…'), 'aria-label': tr('Search experiments', '搜尋實驗'), oninput: () => { f.q = search.value.trim().toLowerCase(); renderGrid(); } }));
   const featured = exps.find((e) => e.id === 'acid-base-titration') || exps[0];
   const doneCount = exps.filter((e) => store.done[e.id]).length;
 
   const hero = h('section.hero', null,
     h('div.hero-text', null,
-      h('p.eyebrow', null, `${exps.length} experiments · high school to university`),
-      h('h1', null, 'Run the experiment before you touch the glassware.'),
-      h('p.lede', null, 'ChemLab is a practice bench for school and university chemistry. Pour, heat, titrate and filter in the browser, watch what the particles are doing, and ask for a hint whenever you are stuck.'),
+      h('p.eyebrow', null, tr(`${exps.length} experiments · high school to university`, `${exps.length} 個實驗 · 從高中到大學`)),
+      h('h1', null, tr('Run the experiment before you touch the glassware.', '動手拿器材之前，先把實驗做一遍。')),
+      h('p.lede', null, tr('ChemLab is a practice bench for school and university chemistry. Pour, heat, titrate and filter in the browser, watch what the particles are doing, and ask for a hint whenever you are stuck.', 'ChemLab 是給高中與大學化學課用的練習實驗桌。在瀏覽器裡倒溶液、加熱、滴定、過濾，看看粒子正在發生什麼變化；卡住的時候，隨時可以要提示。')),
       h('div.hero-actions', null,
-        featured ? h('button.btn.primary.big', { type: 'button', onclick: () => opts.onOpen(featured.id) }, `Start with ${featured.title.toLowerCase()}`) : null,
-        h('a.btn.ghost.big', { href: '#catalog', onclick: (e) => { e.preventDefault(); document.getElementById('catalog')?.scrollIntoView({ behavior: 'smooth' }); } }, 'Browse the catalog')),
+        featured ? h('button.btn.primary.big', { type: 'button', onclick: () => opts.onOpen(featured.id) }, tr(`Start with ${featured.title.toLowerCase()}`, zh`從${featured.title}開始`)) : null,
+        h('a.btn.ghost.big', { href: '#catalog', onclick: (e) => { e.preventDefault(); document.getElementById('catalog')?.scrollIntoView({ behavior: 'smooth' }); } }, tr('Browse the catalog', '瀏覽實驗目錄'))),
       h('ul.hero-points', null,
-        h('li', { html: `${icon('drop', 16)}<span>Real observations: colours, gases, precipitates, flames</span>` }),
-        h('li', { html: `${icon('atom', 16)}<span>A particle view of every reaction</span>` }),
-        h('li', { html: `${icon('bulb', 16)}<span>Step-by-step hints, safety checks and worked answers</span>` }))),
+        h('li', { html: `${icon('drop', 16)}<span>${tr('Real observations: colours, gases, precipitates, flames', '真實的實驗現象：顏色、氣體、沉澱、火焰')}</span>` }),
+        h('li', { html: `${icon('atom', 16)}<span>${tr('A particle view of every reaction', '每個反應都能從粒子的角度來看')}</span>` }),
+        h('li', { html: `${icon('bulb', 16)}<span>${tr('Step-by-step hints, safety checks and worked answers', '逐步提示、安全檢查與計算詳解')}</span>` }))),
     h('div.hero-stage', null, heroCv));
 
   const head = h('header.topbar.home-bar', null,
@@ -107,21 +107,21 @@ export function openHome(root, exps, opts) {
         LANG === 'zh' ? 'English' : '中文')));
 
   const catalog = h('section.catalog', { id: 'catalog' },
-    h('div.catalog-head', null, h('h2', null, 'Experiments'), count),
+    h('div.catalog-head', null, h('h2', null, tr('Experiments', '實驗目錄')), count),
     h('div.filters', null, levelSeg, h('label.search', { for: 'search', html: icon('search', 16) }, search)),
     fieldRow,
     grid);
 
   const foot = h('footer.foot', null,
-    h('p', null, 'A simulation is practice, not a substitute for supervised lab work. Always follow your institution’s risk assessment and your instructor.'));
+    h('p', null, tr('A simulation is practice, not a substitute for supervised lab work. Always follow your institution’s risk assessment and your instructor.', '模擬實驗只是練習，不能取代有老師指導的實際實驗。務必遵守學校的風險評估與老師的指示。')));
 
   mount(root, head, h('main.home', null, hero, catalog), foot);
   root.className = 'app home-screen';
 
   function renderFilters() {
-    mount(levelSeg, ...[['all', 'All levels'], ...Object.entries(LEVEL_LONG)].map(([id, label]) =>
+    mount(levelSeg, ...[['all', tr('All levels', '所有程度')], ...Object.entries(LEVEL_LONG)].map(([id, label]) =>
       h('button', { type: 'button', class: f.level === id ? 'on' : '', 'aria-pressed': String(f.level === id), onclick: () => { f.level = id; renderFilters(); renderGrid(); } }, label)));
-    mount(fieldRow, ...[['all', 'All fields'], ...Object.entries(FIELD_NAMES)].map(([id, label]) => {
+    mount(fieldRow, ...[['all', tr('All fields', '所有領域')], ...Object.entries(FIELD_NAMES)].map(([id, label]) => {
       const n = id === 'all' ? exps.length : exps.filter((e) => e.field === id).length;
       return n ? h('button.fchip', { type: 'button', class: f.field === id ? 'on' : '', 'aria-pressed': String(f.field === id), onclick: () => { f.field = id; renderFilters(); renderGrid(); } }, label, h('small', null, String(n))) : null;
     }));
@@ -146,33 +146,33 @@ export function openHome(root, exps, opts) {
       (f.level === 'all' || e.level === f.level) &&
       (f.field === 'all' || e.field === f.field) &&
       (!f.q || [e.title, e.subtitle, e.topics.join(' '), e.field, e.objective].join(' ').toLowerCase().includes(f.q)));
-    count.textContent = list.length === exps.length ? `${exps.length} experiments` : `${list.length} of ${exps.length} experiments`;
+    count.textContent = list.length === exps.length ? tr(`${exps.length} experiments`, `共 ${exps.length} 個實驗`) : tr(`${list.length} of ${exps.length} experiments`, `符合 ${list.length} 個，共 ${exps.length} 個實驗`);
     let lastLevel = '';
     mount(grid, list.length ? list.flatMap((e) => {
       const cv = /** @type {any} */ (h('canvas', { 'aria-hidden': 'true' }));
       cv._exp = e;
       const done = store.done[e.id];
-      const card = h('a.card', { href: `#${e.id}`, 'aria-label': `${e.title}. ${e.subtitle}` },
+      const card = h('a.card', { href: `#${e.id}`, 'aria-label': tr(`${e.title}. ${e.subtitle}`, `${e.title}：${e.subtitle}`) },
         h('div.thumb', null, cv, h('span.tile', null, e.symbol),
-          done ? h('span.badge', { title: `Best score ${done.score}`, html: `${icon('star', 13).repeat(done.stars)}<b>${done.score}</b>` }) : null),
+          done ? h('span.badge', { title: tr(`Best score ${done.score}`, `最高分 ${done.score}`), html: `${icon('star', 13).repeat(done.stars)}<b>${done.score}</b>` }) : null),
         h('div.card-body', null,
           h('h3', null, e.title),
           h('p', null, e.subtitle),
           h('div.meta', null,
             h('span.lvl', { class: e.level }, LEVEL_NAMES[e.level]),
             h('span', null, FIELD_NAMES[e.field]),
-            h('span', null, `${e.minutes} min`),
-            h('span.diff', { title: `Difficulty ${e.difficulty} of 3`, 'aria-label': `Difficulty ${e.difficulty} of 3` }, '●'.repeat(e.difficulty) + '○'.repeat(3 - e.difficulty)))));
+            h('span', null, tr(`${e.minutes} min`, `${e.minutes} 分鐘`)),
+            h('span.diff', { title: tr(`Difficulty ${e.difficulty} of 3`, `難度 ${e.difficulty}（最高 3）`), 'aria-label': tr(`Difficulty ${e.difficulty} of 3`, `難度 ${e.difficulty}（最高 3）`) }, '●'.repeat(e.difficulty) + '○'.repeat(3 - e.difficulty)))));
       if (io) io.observe(cv);
       else requestAnimationFrame(() => renderThumb(cv, e));
       // a heading at the start of each level when several levels are listed together
       if (f.level === 'all' && e.level !== lastLevel) {
         lastLevel = e.level;
         const n = list.filter((x) => x.level === e.level).length;
-        return [h('h3.grid-head', null, LEVEL_LONG[e.level], h('small', null, `${n} experiment${n === 1 ? '' : 's'}`)), card];
+        return [h('h3.grid-head', null, LEVEL_LONG[e.level], h('small', null, tr(`${n} experiment${n === 1 ? '' : 's'}`, `${n} 個實驗`))), card];
       }
       return [card];
-    }) : h('p.empty', null, 'No experiment matches those filters. Clear the search or pick another level.'));
+    }) : h('p.empty', null, tr('No experiment matches those filters. Clear the search or pick another level.', '沒有符合這些條件的實驗。請清除搜尋文字，或改選其他程度。')));
   }
 
   renderFilters();

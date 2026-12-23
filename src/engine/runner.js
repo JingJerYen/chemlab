@@ -2,18 +2,18 @@
 // Runs one experiment: checks each student action against the current step, plays the declared
 // effects, keeps score and the notebook, and owns the hands-on widgets (titration, stopwatch).
 import { tr, sourcesOf } from '../lang.js';
-import { INDICATORS, phCurve, stopsAt } from './chem.js';
+import { INDICATORS, phCurve, stopsAt, zh } from './chem.js';
 import { clamp } from './color.js';
 import { sfx } from './audio.js';
 
 export const TOOL_NAMES = {
-  stirrer: 'Stirring rod', 'splint-lit': 'Burning splint', 'splint-glow': 'Glowing splint', lighter: 'Lighter',
-  loop: 'Nichrome loop', tongs: 'Tongs', 'litmus-red': 'Red litmus paper', 'litmus-blue': 'Blue litmus paper',
-  'ph-paper': 'pH paper', stopper: 'Stopper', spatula: 'Spatula', dropper: 'Dropper', pipette: 'Pipette',
-  'filter-paper': 'Filter paper', lid: 'Lid', ice: 'Ice', pencil: 'Pencil', 'uv-lamp': 'UV lamp', magnet: 'Magnet',
-  cloth: 'Cloth', sandpaper: 'Sandpaper', 'wash-bottle': 'Wash bottle', stopwatch: 'Stopwatch',
-  thermometer: 'Thermometer', hairdryer: 'Hair dryer', capillary: 'Capillary tube', 'glass-rod': 'Glass rod',
-  scissors: 'Scissors', funnel: 'Funnel', syringe: 'Syringe',
+  stirrer: tr('Stirring rod', '攪拌棒'), 'splint-lit': tr('Burning splint', '點燃的木條'), 'splint-glow': tr('Glowing splint', '餘燼木條'), lighter: tr('Lighter', '打火機'),
+  loop: tr('Nichrome loop', '鎳鉻絲'), tongs: tr('Tongs', '坩堝鉗'), 'litmus-red': tr('Red litmus paper', '紅色石蕊試紙'), 'litmus-blue': tr('Blue litmus paper', '藍色石蕊試紙'),
+  'ph-paper': tr('pH paper', 'pH 試紙'), stopper: tr('Stopper', '瓶塞'), spatula: tr('Spatula', '刮勺'), dropper: tr('Dropper', '滴管'), pipette: tr('Pipette', '吸量管'),
+  'filter-paper': tr('Filter paper', '濾紙'), lid: tr('Lid', '蓋子'), ice: tr('Ice', '冰塊'), pencil: tr('Pencil', '鉛筆'), 'uv-lamp': tr('UV lamp', '紫外燈'), magnet: tr('Magnet', '磁鐵'),
+  cloth: tr('Cloth', '布'), sandpaper: tr('Sandpaper', '砂紙'), 'wash-bottle': tr('Wash bottle', '洗瓶'), stopwatch: tr('Stopwatch', '碼錶'),
+  thermometer: tr('Thermometer', '溫度計'), hairdryer: tr('Hair dryer', '吹風機'), capillary: tr('Capillary tube', '毛細管'), 'glass-rod': tr('Glass rod', '玻璃棒'),
+  scissors: tr('Scissors', '剪刀'), funnel: tr('Funnel', '漏斗'), syringe: tr('Syringe', '針筒'),
 };
 
 /** Compact key for a performed action, used by WrongRule patterns. */
@@ -314,8 +314,8 @@ export class Runner {
     if (rule) text = rule.say;
     else {
       const idx = this.exp.steps.findIndex((s) => cands.some((c) => this.matches(s.action, c)));
-      if (idx > this.index) text = 'Not yet. That belongs to a later step of the procedure.';
-      else if (idx >= 0 && idx < this.index) text = 'You have already done that. Look at what the current step asks for.';
+      if (idx > this.index) text = tr('Not yet. That belongs to a later step of the procedure.', '還沒輪到這個動作，它是後面步驟才要做的。');
+      else if (idx >= 0 && idx < this.index) text = tr('You have already done that. Look at what the current step asks for.', '這個動作你已經做過了。看看目前的步驟要你做什麼。');
       else text = this.genericWrong(p);
     }
     this.mistakes++;
@@ -330,16 +330,16 @@ export class Runner {
     switch (p.type) {
       case 'add': {
         const r = this.reagents.get(p.reagent);
-        return `${r ? r.name : 'That reagent'} does not go into the ${sc.nameOf(p.to)} at this point.`;
+        return tr(`${r ? r.name : 'That reagent'} does not go into the ${sc.nameOf(p.to)} at this point.`, zh`現在不是把${r ? r.name : '這種藥品'}加進${sc.nameOf(p.to)}的時候。`);
       }
       case 'use': {
         const t = this.tools.get(p.tool);
-        return `The ${(t ? t.name : 'tool').toLowerCase()} is not needed on the ${sc.nameOf(p.on)} right now.`;
+        return tr(`The ${(t ? t.name : 'tool').toLowerCase()} is not needed on the ${sc.nameOf(p.on)} right now.`, zh`現在不需要對${sc.nameOf(p.on)}使用${t ? t.name : '這件工具'}。`);
       }
       case 'drag':
-        return `Moving the ${sc.nameOf(p.item)} to the ${sc.nameOf(p.to)} is not the next step.`;
+        return tr(`Moving the ${sc.nameOf(p.item)} to the ${sc.nameOf(p.to)} is not the next step.`, zh`下一步並不是把${sc.nameOf(p.item)}移到${sc.nameOf(p.to)}。`);
       default:
-        return `The ${sc.nameOf(p.item)} is not what you need to operate right now.`;
+        return tr(`The ${sc.nameOf(p.item)} is not what you need to operate right now.`, zh`現在要操作的不是${sc.nameOf(p.item)}。`);
     }
   }
 
@@ -380,42 +380,45 @@ export class Runner {
     switch (a.type) {
       case 'add': {
         const r = this.reagents.get(a.reagent);
-        return { text: `Drag ${b(r ? r.name : a.reagent)} from the shelf onto the ${b(sc.nameOf(a.to))}.`, items: [a.to], shelf: a.reagent };
+        return { text: tr(`Drag ${b(r ? r.name : a.reagent)} from the shelf onto the ${b(sc.nameOf(a.to))}.`, zh`把${b(r ? r.name : a.reagent)}從藥品架拖到${b(sc.nameOf(a.to))}上。`), items: [a.to], shelf: a.reagent };
       }
       case 'use': {
         const t = this.tools.get(a.tool);
-        return { text: `Drag the ${b((t ? t.name : a.tool).toLowerCase())} from the shelf onto the ${b(sc.nameOf(a.on))}.`, items: [a.on], shelf: a.tool };
+        return { text: tr(`Drag the ${b((t ? t.name : a.tool).toLowerCase())} from the shelf onto the ${b(sc.nameOf(a.on))}.`, zh`把${b(t ? t.name : a.tool)}從工具架拖到${b(sc.nameOf(a.on))}上。`), items: [a.on], shelf: a.tool };
       }
       case 'tap':
       case 'measure':
-        return { text: `Click the ${b(sc.nameOf(a.item))} on the bench.`, items: [a.item], shelf: null };
+        return { text: tr(`Click the ${b(sc.nameOf(a.item))} on the bench.`, zh`點一下實驗桌上的${b(sc.nameOf(a.item))}。`), items: [a.item], shelf: null };
       case 'pour':
-        return { text: `Drag the ${b(sc.nameOf(a.from))} onto the ${b(sc.nameOf(a.to))} to pour it in.`, items: [a.from, a.to], shelf: null };
+        return { text: tr(`Drag the ${b(sc.nameOf(a.from))} onto the ${b(sc.nameOf(a.to))} to pour it in.`, zh`把${b(sc.nameOf(a.from))}拖到${b(sc.nameOf(a.to))}上，把裡面的東西倒進去。`), items: [a.from, a.to], shelf: null };
       case 'place':
-        return { text: `Drag the ${b(sc.nameOf(a.item))} onto the ${b(sc.nameOf(a.at))}.`, items: [a.item, a.at], shelf: null };
+        return { text: tr(`Drag the ${b(sc.nameOf(a.item))} onto the ${b(sc.nameOf(a.at))}.`, zh`把${b(sc.nameOf(a.item))}拖到${b(sc.nameOf(a.at))}上。`), items: [a.item, a.at], shelf: null };
       case 'wait':
-        return { text: `Press the ${b(a.label)} button under the bench.`, items: [], shelf: null };
+        return { text: tr(`Press the ${b(a.label)} button under the bench.`, zh`按下實驗桌下方的${b(a.label)}按鈕。`), items: [], shelf: null };
       case 'choose':
-        return { text: `The answer is: ${b(a.options[a.answer])}`, items: [], shelf: null };
+        return { text: tr(`The answer is: ${b(a.options[a.answer])}`, `答案是：${b(a.options[a.answer])}`), items: [], shelf: null };
       case 'input':
         return { text: a.solution, items: [], shelf: null };
       case 'set': {
         const c = (this.exp.controls || []).find((x) => x.id === a.control);
-        return { text: `Move the ${b(c ? c.label : a.control)} slider to ${b(a.value + (c && c.unit ? ' ' + c.unit : ''))}.`, items: [], shelf: null };
+        return { text: tr(`Move the ${b(c ? c.label : a.control)} slider to ${b(a.value + (c && c.unit ? ' ' + c.unit : ''))}.`, zh`把${b(c ? c.label : a.control)}滑桿調到${b(a.value + (c && c.unit ? ' ' + c.unit : ''))}。`), items: [], shelf: null };
       }
       case 'titrate': {
         const s = /** @type {TitrationSession} */ (this.session);
         const tgt = s ? s.target : 0;
         return {
           text: s && s.mode === 'volume'
-            ? `Run in titrant until the burette has delivered ${b(tgt.toFixed(1) + ' mL')}.`
-            : `The colour change comes close to ${b(tgt.toFixed(1) + ' mL')} delivered. Run in quickly to about 2 mL before that, then add drop by drop, swirling, and record as soon as the change stays.`,
+            ? tr(`Run in titrant until the burette has delivered ${b(tgt.toFixed(1) + ' mL')}.`, zh`繼續加入滴定液，直到滴入的體積達到${b(tgt.toFixed(1) + ' mL')}。`)
+            : tr(
+                `The colour change comes close to ${b(tgt.toFixed(1) + ' mL')} delivered. Run in quickly to about 2 mL before that, then add drop by drop, swirling, and record as soon as the change stays.`,
+                zh`滴入大約${b(tgt.toFixed(1) + ' mL')}時會變色。先快速加到比這個體積少約 2 mL 的地方，再一滴一滴地加，邊加邊搖晃；顏色變了而且不再變回去時，立刻記錄。`,
+              ),
           items: [a.burette, a.flask],
           shelf: null,
         };
       }
       case 'timing':
-        return { text: `Press ${b('Start')}, watch the bench closely, and press ${b('Stop')} the moment it happens. ${a.prompt}`, items: [], shelf: null };
+        return { text: tr(`Press ${b('Start')}, watch the bench closely, and press ${b('Stop')} the moment it happens. ${a.prompt}`, `按下${b('開始')}，仔細觀察實驗桌，變化一出現就立刻按${b('停止')}。${a.prompt}`), items: [], shelf: null };
       default:
         return { text: '', items: [], shelf: null };
     }
@@ -450,7 +453,7 @@ export class Runner {
     this.mistakes++;
     this.penalise(5);
     sfx('error');
-    this.toast('bad', (a.feedback && a.feedback[i]) || 'Not quite. Think about what you observed and try again.');
+    this.toast('bad', (a.feedback && a.feedback[i]) || tr('Not quite. Think about what you observed and try again.', '不太對。想想你觀察到的現象，再試一次。'));
     this.emit('attempt', { wrong: i });
     return false;
   }
@@ -471,8 +474,8 @@ export class Runner {
     this.mistakes++;
     this.penalise(5);
     sfx('error');
-    const dir = Number.isFinite(value) && want !== 0 ? (Math.abs(value / want - 1) < 0.25 ? ' You are close: check your rounding and units.' : Math.abs(Math.log10(Math.abs(value / want || 1))) > 0.7 ? ' Check the powers of ten and unit conversions.' : '') : '';
-    this.toast('bad', `That is not the expected value.${dir}`);
+    const dir = Number.isFinite(value) && want !== 0 ? (Math.abs(value / want - 1) < 0.25 ? tr(' You are close: check your rounding and units.', '已經很接近了：檢查一下四捨五入和單位。') : Math.abs(Math.log10(Math.abs(value / want || 1))) > 0.7 ? tr(' Check the powers of ten and unit conversions.', '檢查一下 10 的次方和單位換算。') : '') : '';
+    this.toast('bad', tr(`That is not the expected value.${dir}`, `這不是正確的數值。${dir}`));
     this.emit('attempt', { wrong: value });
     return false;
   }
@@ -487,7 +490,7 @@ export class Runner {
     const a = st.action;
     if (this.busy || this.done || (a.type !== 'input' && a.type !== 'choose')) return;
     this.penalise(8);
-    await this.finishQuestion(st, { explain: a.type === 'input' ? a.solution : st.explain, note: 'Solution revealed.' });
+    await this.finishQuestion(st, { explain: a.type === 'input' ? a.solution : st.explain, note: tr('Solution revealed.', '已顯示詳解。') });
   }
 
   async finishQuestion(st, extra = {}) {
@@ -685,7 +688,7 @@ export class TitrationSession {
     if (this.y && a.graph) {
       this.r.graph = {
         title: a.graph.title,
-        xLabel: 'Volume of titrant added / mL',
+        xLabel: tr('Volume of titrant added / mL', '加入滴定液的體積 / mL'),
         yLabel: a.graph.yLabel,
         series: [{ points: this.points, mode: 'line' }],
         xRange: [0, Math.ceil(Math.max(this.veq * 1.4, this.target) / 5) * 5],
@@ -703,7 +706,7 @@ export class TitrationSession {
     this.v = Math.min(max, this.v + dv);
     if (this.v <= before) {
       this.flow(0);
-      if (this.mode !== 'volume') this.r.toast('warn', 'The burette is empty. Refill it and repeat the titration.');
+      if (this.mode !== 'volume') this.r.toast('warn', tr('The burette is empty. Refill it and repeat the titration.', '滴定管已經空了。重新裝滿後再滴定一次。'));
       return;
     }
     const flask = this.r.scene.item(this.a.flask);
@@ -765,19 +768,19 @@ export class TitrationSession {
     const d = this.v - this.target;
     if (this.mode === 'fraction') {
       const win = Math.max(this.tol, 0.07 * this.veq);
-      if (d < -win) return void this.soft(`Not far enough yet. Keep going until the solution is ${this.a.until?.label || 'the right shade'}.`);
-      if (this.v >= this.veq - 0.02) return void this.over(this.v - this.veq, 'You ran straight through the endpoint.');
-      return void this.complete(d > win ? 'A little further than ideal, but still short of the endpoint.' : '');
+      if (d < -win) return void this.soft(tr(`Not far enough yet. Keep going until the solution is ${this.a.until?.label || 'the right shade'}.`, zh`加得還不夠。繼續加，直到溶液變成${this.a.until?.label || '該有的顏色'}。`));
+      if (this.v >= this.veq - 0.02) return void this.over(this.v - this.veq, tr('You ran straight through the endpoint.', '你直接滴過終點了。'));
+      return void this.complete(d > win ? tr('A little further than ideal, but still short of the endpoint.', '比理想的位置多加了一點，但還沒到終點。') : '');
     }
-    if (d < -0.02) return void this.soft('No permanent colour change yet. Keep adding titrant, swirling as you go.');
+    if (d < -0.02) return void this.soft(tr('No permanent colour change yet. Keep adding titrant, swirling as you go.', '顏色還沒有持久的變化。繼續加入滴定液，邊加邊搖晃。'));
     if (d <= this.tol) {
-      r.toast('ok', `Endpoint judged within ${Math.max(0.01, d).toFixed(2)} mL. Excellent technique.`);
+      r.toast('ok', tr(`Endpoint judged within ${Math.max(0.01, d).toFixed(2)} mL. Excellent technique.`, `你判斷的終點誤差在 ${Math.max(0.01, d).toFixed(2)} mL 以內，技巧很好。`));
       return void this.complete('');
     }
     if (d <= this.tol * 3 + 0.25) {
       r.penalise(4);
-      r.toast('warn', `Slightly overshot, by about ${d.toFixed(2)} mL. Acceptable, but add single drops near the end next time.`);
-      return void this.complete(`Overshot by ${d.toFixed(2)} mL.`);
+      r.toast('warn', tr(`Slightly overshot, by about ${d.toFixed(2)} mL. Acceptable, but add single drops near the end next time.`, `稍微滴過頭了，大約多了 ${d.toFixed(2)} mL。還可以接受，但下次接近終點時要一滴一滴地加。`));
+      return void this.complete(tr(`Overshot by ${d.toFixed(2)} mL.`, `滴過頭 ${d.toFixed(2)} mL。`));
     }
     this.over(d, '');
   }
@@ -794,7 +797,7 @@ export class TitrationSession {
     this.r.mistakes++;
     this.r.penalise(8);
     sfx('error');
-    this.r.toast('bad', `${lead ? lead + ' ' : ''}Overshot by ${d.toFixed(2)} mL, so this titre is too large. In the lab you would refill and repeat.`);
+    this.r.toast('bad', tr(`${lead ? lead + ' ' : ''}Overshot by ${d.toFixed(2)} mL, so this titre is too large. In the lab you would refill and repeat.`, `${lead}滴過頭 ${d.toFixed(2)} mL，所以這次的滴定體積偏大。在實驗室裡，這時要重新裝滿滴定管再做一次。`));
     this.r.emit('titration', this);
   }
 
@@ -807,13 +810,13 @@ export class TitrationSession {
     const f = this.r.scene.item(this.a.flask);
     if (f) f.s.blush = 0;
     this.sync();
-    this.r.toast('info', 'Burette refilled and a fresh sample prepared. Go slowly near the endpoint.');
+    this.r.toast('info', tr('Burette refilled and a fresh sample prepared. Go slowly near the endpoint.', '滴定管已重新裝滿，也換上了新的待測溶液。接近終點時要放慢速度。'));
   }
 
   /** Keep the overshot result and move on. */
   accept() {
     if (this.state !== 'overshot') return;
-    this.complete(`Overshot by ${this.overshoot.toFixed(2)} mL; result kept.`);
+    this.complete(tr(`Overshot by ${this.overshoot.toFixed(2)} mL; result kept.`, `滴過頭 ${this.overshoot.toFixed(2)} mL；保留這次的結果。`));
   }
 
   writeRecords() {
@@ -906,8 +909,8 @@ export class TimingSession {
       if (a.auto && f >= 1) return void this.finish(a.seconds, '');
       if (!a.auto && f >= 1 + this.tol + 0.3) {
         this.r.penalise(3);
-        this.r.toast('warn', 'You missed the moment, so the recorded time is too long. Watch the bench, not the clock.');
-        return void this.finish(a.seconds * (1 + this.tol), 'Stopped late.');
+        this.r.toast('warn', tr('You missed the moment, so the recorded time is too long. Watch the bench, not the clock.', '你錯過了那一刻，所以記錄到的時間偏長。眼睛要看實驗桌，不是看碼錶。'));
+        return void this.finish(a.seconds * (1 + this.tol), tr('Stopped late.', '太晚按停。'));
       }
       sc.after(0.07, poll);
     };
@@ -930,12 +933,12 @@ export class TimingSession {
     const f = this.frac;
     if (f < 1 - this.tol) {
       this.r.penalise(2);
-      this.r.toast('warn', `Too early: it has not happened yet. ${this.a.prompt}`);
+      this.r.toast('warn', tr(`Too early: it has not happened yet. ${this.a.prompt}`, `太早了：變化還沒出現。${this.a.prompt}`));
       return;
     }
     const late = f > 1 + this.tol;
     if (late) this.r.penalise(2);
-    this.finish(this.a.seconds * Math.min(f, 1 + this.tol * 1.6), late ? 'Stopped a little late.' : '');
+    this.finish(this.a.seconds * Math.min(f, 1 + this.tol * 1.6), late ? tr('Stopped a little late.', '按停的時間稍微晚了一點。') : '');
   }
 
   finish(seconds, note) {

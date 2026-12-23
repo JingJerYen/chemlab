@@ -4,13 +4,14 @@ import { $, h, mount } from './dom.js';
 import { Scene } from '../engine/scene.js';
 import { Micro } from '../engine/micro.js';
 import { Runner } from '../engine/runner.js';
-import { fmtHTML, rich } from '../engine/chem.js';
+import { fmtHTML, rich, zh } from '../engine/chem.js';
 import { css } from '../engine/color.js';
 import { setMuted, sfx, unlock } from '../engine/audio.js';
 import { drawGraph } from './graph.js';
 import { hazardIcon, hazardName, icon, PPE_IDS, ppeIcon, ppeName, reagentIcon, toolIcon } from './icons.js';
 import { store } from './store.js';
 import { FIELD_NAMES, LEVEL_NAMES } from '../registry.js';
+import { tr } from '../lang.js';
 
 /**
  * @param {HTMLElement} root
@@ -34,14 +35,14 @@ export function openLab(root, exp, opts) {
   };
 
   /* ------------------------------------------------------------ skeleton */
-  const bench = /** @type {HTMLCanvasElement} */ (h('canvas.bench', { 'aria-label': 'Lab bench' }));
-  const microCv = /** @type {HTMLCanvasElement} */ (h('canvas.micro-cv', { 'aria-label': 'Particle view' }));
+  const bench = /** @type {HTMLCanvasElement} */ (h('canvas.bench', { 'aria-label': tr('Lab bench', '實驗桌') }));
+  const microCv = /** @type {HTMLCanvasElement} */ (h('canvas.micro-cv', { 'aria-label': tr('Particle view', '粒子示意圖') }));
   const graphCv = /** @type {HTMLCanvasElement} */ (h('canvas.graph-cv'));
   const el = {
     procHead: h('div.proc-head'),
     now: h('div.now'),
     coach: h('div.coach', { hidden: true }),
-    benchList: h('div.bench-list', { role: 'group', 'aria-label': 'Apparatus on the bench' }),
+    benchList: h('div.bench-list', { role: 'group', 'aria-label': tr('Apparatus on the bench', '實驗桌上的器材') }),
     steps: h('ol.steps'),
     toast: h('div.toast', { role: 'status', 'aria-live': 'polite' }),
     obs: h('div.obs'),
@@ -58,7 +59,7 @@ export function openLab(root, exp, opts) {
   };
 
   const top = h('header.topbar', null,
-    h('button.icon-btn.back', { type: 'button', title: 'Back to the catalog', 'aria-label': 'Back to the catalog', html: icon('back'), onclick: () => opts.onExit() }),
+    h('button.icon-btn.back', { type: 'button', title: tr('Back to the catalog', '返回實驗目錄'), 'aria-label': tr('Back to the catalog', '返回實驗目錄'), html: icon('back'), onclick: () => opts.onExit() }),
     h('div.crumb', null,
       h('span.tile.small', null, exp.symbol),
       h('div.crumb-text', null, h('strong', null, exp.title), h('span', null, `${LEVEL_NAMES[exp.level]} · ${FIELD_NAMES[exp.field]}`))),
@@ -66,8 +67,8 @@ export function openLab(root, exp, opts) {
       el.score,
       el.modeBtn,
       el.soundBtn,
-      h('button.icon-btn', { type: 'button', title: 'How the bench works', 'aria-label': 'How the bench works', html: icon('help'), onclick: () => showCoach() }),
-      h('button.btn.ghost', { type: 'button', html: icon('restart', 16) + '<span>Restart</span>', onclick: () => restart() })));
+      h('button.icon-btn', { type: 'button', title: tr('How the bench works', '實驗桌操作說明'), 'aria-label': tr('How the bench works', '實驗桌操作說明'), html: icon('help'), onclick: () => showCoach() }),
+      h('button.btn.ghost', { type: 'button', html: icon('restart', 16) + `<span>${tr('Restart', '重新開始')}</span>`, onclick: () => restart() })));
 
   const main = h('main.lab', null,
     h('aside.proc', null, el.procHead, el.steps),
@@ -78,7 +79,7 @@ export function openLab(root, exp, opts) {
       el.shelf),
     h('aside.side', null,
       h('section.micro', null,
-        h('div.panel-title', { html: icon('atom', 15) + '<span>Particle view</span>' }),
+        h('div.panel-title', { html: icon('atom', 15) + `<span>${tr('Particle view', '粒子示意圖')}</span>` }),
         microCv, el.legend, el.caption),
       h('section.book', null, el.tabs, el.tabBody)));
 
@@ -161,7 +162,7 @@ export function openLab(root, exp, opts) {
     renderBook();
     renderMode();
     renderSound();
-    el.caption.innerHTML = rich(exp.micro?.caption || 'Each dot is a particle. Watch what collides and what forms.');
+    el.caption.innerHTML = rich(exp.micro?.caption || tr('Each dot is a particle. Watch what collides and what forms.', '每個圓點代表一個粒子。觀察哪些粒子互相碰撞，又生成了什麼。'));
   }
 
   function restart() {
@@ -174,16 +175,16 @@ export function openLab(root, exp, opts) {
 
   /* ------------------------------------------------------------ top bar */
   function renderScore() {
-    el.score.innerHTML = `<span>Score</span><strong>${runner.score}</strong>`;
+    el.score.innerHTML = `<span>${tr('Score', '分數')}</span><strong>${runner.score}</strong>`;
     el.score.classList.toggle('low', runner.score < 70);
   }
 
   function renderMode() {
     mount(el.modeBtn,
-      ...[['practice', 'Practice'], ['exam', 'Exam']].map(([m, label]) =>
+      ...[['practice', tr('Practice', '練習')], ['exam', tr('Exam', '測驗')]].map(([m, label]) =>
         h('button', {
           type: 'button', class: ui.mode === m ? 'on' : '', 'aria-pressed': String(ui.mode === m),
-          title: m === 'exam' ? 'Exam mode hides the instructions: you decide what comes next' : 'Practice mode shows every instruction',
+          title: m === 'exam' ? tr('Exam mode hides the instructions: you decide what comes next', '測驗模式會隱藏步驟說明：下一步該做什麼，由你自己決定') : tr('Practice mode shows every instruction', '練習模式會顯示每一步的說明'),
           onclick: () => {
             ui.mode = /** @type {any} */ (m);
             store.mode = ui.mode;
@@ -197,7 +198,7 @@ export function openLab(root, exp, opts) {
   function renderSound() {
     setMuted(store.muted);
     el.soundBtn.innerHTML = icon(store.muted ? 'mute' : 'sound');
-    el.soundBtn.title = store.muted ? 'Sound is off' : 'Sound is on';
+    el.soundBtn.title = store.muted ? tr('Sound is off', '音效已關閉') : tr('Sound is on', '音效已開啟');
     el.soundBtn.setAttribute('aria-label', el.soundBtn.title);
     el.soundBtn.onclick = () => {
       store.muted = !store.muted;
@@ -221,7 +222,7 @@ export function openLab(root, exp, opts) {
     const total = steps.length;
     const doneAll = runner.done;
     mount(el.procHead,
-      h('div.proc-title', null, h('h2', null, 'Procedure'), h('span.count', null, doneAll ? 'Complete' : `Step ${i + 1} of ${total}`)),
+      h('div.proc-title', null, h('h2', null, tr('Procedure', '實驗步驟')), h('span.count', null, doneAll ? tr('Complete', '已完成') : tr(`Step ${i + 1} of ${total}`, `第 ${i + 1} 步，共 ${total} 步`))),
       h('div.progress', { role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(total), 'aria-valuenow': String(doneAll ? total : i) },
         h('i', { style: { width: `${((doneAll ? total : i) / total) * 100}%` } })));
     const items = [];
@@ -241,7 +242,7 @@ export function openLab(root, exp, opts) {
         const allShown = used > custom;
         const hintBtn = h('button.btn.hint', {
           type: 'button',
-          html: icon('bulb', 15) + `<span>${used === 0 ? 'Hint' : allShown ? 'Show me again' : 'Another hint'}</span>` + (allShown ? '' : `<em>−${used < custom ? 3 : 5}</em>`),
+          html: icon('bulb', 15) + `<span>${used === 0 ? tr('Hint', '提示') : allShown ? tr('Show me again', '再看一次') : tr('Another hint', '再給一個提示')}</span>` + (allShown ? '' : `<em>−${used < custom ? 3 : 5}</em>`),
           onclick: () => {
             unlock();
             runner.hint();
@@ -252,9 +253,9 @@ export function openLab(root, exp, opts) {
           h('div.step-main', null,
             hidden
               ? h('div.exam-box', null,
-                  h('div.step-title', null, 'What comes next?'),
-                  h('p.step-detail', null, 'Exam mode: carry out the next step from memory.'),
-                  h('button.btn.ghost.small', { type: 'button', html: icon('eye', 14) + '<span>Show instruction</span><em>−2</em>', onclick: () => { ui.revealed = true; runner.penalise(2); renderProcedure(); renderDock(); } }))
+                  h('div.step-title', null, tr('What comes next?', '下一步是什麼？')),
+                  h('p.step-detail', null, tr('Exam mode: carry out the next step from memory.', '測驗模式：憑記憶做出下一個步驟。')),
+                  h('button.btn.ghost.small', { type: 'button', html: icon('eye', 14) + `<span>${tr('Show instruction', '顯示步驟說明')}</span><em>−2</em>`, onclick: () => { ui.revealed = true; runner.penalise(2); renderProcedure(); renderDock(); } }))
               : [
                   h('div.step-title', { html: rich(st.title) }),
                   chipFor(a) ? h('span.amount', null, chipFor(a)) : null,
@@ -267,7 +268,7 @@ export function openLab(root, exp, opts) {
         items.push(h('li.step.todo', null, h('span.num', null, String(n + 1)), h('div.step-main', null, h('div.step-title', { html: rich(st.title) }))));
       }
     });
-    if (ui.mode === 'exam' && !doneAll && i < total - 1) items.push(h('li.step.todo.masked', null, h('span.num', null, '…'), h('div.step-main', null, h('div.step-title', null, `${total - i - 1} more steps, hidden in exam mode`))));
+    if (ui.mode === 'exam' && !doneAll && i < total - 1) items.push(h('li.step.todo.masked', null, h('span.num', null, '…'), h('div.step-main', null, h('div.step-title', null, tr(`${total - i - 1} more steps, hidden in exam mode`, `還有 ${total - i - 1} 個步驟，測驗模式下不顯示`)))));
     mount(el.steps, items);
     renderNow();
     const cur = $('.step.current', el.steps);
@@ -283,17 +284,17 @@ export function openLab(root, exp, opts) {
   function renderNow() {
     const st = exp.steps[runner.index];
     if (runner.done || !st) {
-      mount(el.now, h('div.now-text', null, h('span.count', null, 'Complete'), h('strong', null, 'All steps done')));
+      mount(el.now, h('div.now-text', null, h('span.count', null, tr('Complete', '已完成')), h('strong', null, tr('All steps done', '所有步驟都完成了'))));
       return;
     }
     const hidden = ui.mode === 'exam' && !ui.revealed;
     const last = ui.hints[ui.hints.length - 1];
     mount(el.now,
       h('div.now-text', null,
-        h('span.count', null, `Step ${runner.index + 1} of ${exp.steps.length}`),
-        h('strong', { html: hidden ? 'What comes next?' : rich(st.title) }),
+        h('span.count', null, tr(`Step ${runner.index + 1} of ${exp.steps.length}`, `第 ${runner.index + 1} 步，共 ${exp.steps.length} 步`)),
+        h('strong', { html: hidden ? tr('What comes next?', '下一步是什麼？') : rich(st.title) }),
         last ? h('span.now-hint', { html: rich(last.text) }) : null),
-      h('button.icon-btn', { type: 'button', title: 'Hint', 'aria-label': 'Hint', html: icon('bulb', 17), onclick: () => { unlock(); runner.hint(); } }));
+      h('button.icon-btn', { type: 'button', title: tr('Hint', '提示'), 'aria-label': tr('Hint', '提示'), html: icon('bulb', 17), onclick: () => { unlock(); runner.hint(); } }));
   }
 
   /* ------------------------------------------------------------ feedback */
@@ -318,7 +319,7 @@ export function openLab(root, exp, opts) {
   /* ------------------------------------------------------------ shelf */
   function renderShelf() {
     const chems = exp.reagents.map((r) =>
-      h('button.chip', { type: 'button', dataset: { chip: r.id, kind: 'add' }, title: `${r.name}${r.conc ? ', ' + r.conc : ''}` },
+      h('button.chip', { type: 'button', dataset: { chip: r.id, kind: 'add' }, title: tr(`${r.name}${r.conc ? ', ' + r.conc : ''}`, `${r.name}${r.conc ? '，' + r.conc : ''}`) },
         h('span.chip-icon', { html: reagentIcon(r.form, r.color) }),
         h('span.chip-text', null,
           h('strong', null, r.name),
@@ -329,8 +330,8 @@ export function openLab(root, exp, opts) {
         h('span.chip-icon', { html: toolIcon(t.icon) }),
         h('span.chip-text', null, h('strong', null, t.name))));
     mount(el.shelf,
-      h('div.shelf-group', null, h('h3', null, 'Chemicals'), h('div.chips', null, chems.length ? chems : h('span.none', null, 'None needed'))),
-      tools.length ? h('div.shelf-group', null, h('h3', null, 'Tools'), h('div.chips', null, tools)) : null);
+      h('div.shelf-group', null, h('h3', null, tr('Chemicals', '藥品')), h('div.chips', null, chems.length ? chems : h('span.none', null, tr('None needed', '不需要藥品')))),
+      tools.length ? h('div.shelf-group', null, h('h3', null, tr('Tools', '工具')), h('div.chips', null, tools)) : null);
     for (const chip of el.shelf.querySelectorAll('.chip')) bindChip(/** @type {HTMLElement} */ (chip));
   }
 
@@ -353,7 +354,7 @@ export function openLab(root, exp, opts) {
             else runner.perform(arm.kind === 'add' ? { type: 'add', reagent: arm.id, to: id } : { type: 'use', tool: arm.id, on: id });
           } else if (scene.item(id)?.kind.movable) {
             ui.armed = { kind: 'item', id };
-            toast('info', `Holding the ${scene.nameOf(id).toLowerCase()}. Choose where it goes, or choose it again to operate it.`);
+            toast('info', tr(`Holding the ${scene.nameOf(id).toLowerCase()}. Choose where it goes, or choose it again to operate it.`, zh`已拿起${scene.nameOf(id)}。選擇要把它放到哪裡，或再選一次來操作它。`));
           } else runner.perform({ type: 'tap', item: id });
         },
       }, scene.nameOf(id))));
@@ -420,7 +421,11 @@ export function openLab(root, exp, opts) {
       ui.armed = { kind, id };
       chip.classList.add('armed');
       root.classList.add('arming');
-      toast('info', `Now click the apparatus on the bench that should receive the ${chip.querySelector('strong')?.textContent || 'item'}.`);
+      const name = chip.querySelector('strong')?.textContent;
+      toast('info', tr(
+        `Now click the apparatus on the bench that should receive the ${name || 'item'}.`,
+        kind === 'add' ? zh`現在點一下實驗桌上要加入${name || '這種藥品'}的器材。` : zh`現在點一下實驗桌上要使用${name || '這件工具'}的器材。`,
+      ));
     };
     chip.addEventListener('pointerup', end);
     chip.addEventListener('pointercancel', end);
@@ -435,12 +440,12 @@ export function openLab(root, exp, opts) {
 
   /* ------------------------------------------------------------ dock */
   const TIPS = {
-    add: 'Drag a chemical from the shelf onto the apparatus. You can also click the bottle, then click the apparatus.',
-    use: 'Drag a tool from the shelf onto the apparatus.',
-    tap: 'Click a piece of apparatus on the bench to operate it.',
-    measure: 'Click an instrument on the bench to take its reading.',
-    pour: 'Drag one piece of glassware onto another to pour its contents in.',
-    place: 'Drag a piece of apparatus onto the place it should go.',
+    add: tr('Drag a chemical from the shelf onto the apparatus. You can also click the bottle, then click the apparatus.', '把藥品從架上拖到器材上。也可以先點藥品瓶，再點器材。'),
+    use: tr('Drag a tool from the shelf onto the apparatus.', '把工具從架上拖到器材上。'),
+    tap: tr('Click a piece of apparatus on the bench to operate it.', '點一下實驗桌上的器材來操作它。'),
+    measure: tr('Click an instrument on the bench to take its reading.', '點一下實驗桌上的儀器，讀取讀數。'),
+    pour: tr('Drag one piece of glassware onto another to pour its contents in.', '把一件玻璃器材拖到另一件上，把裡面的東西倒進去。'),
+    place: tr('Drag a piece of apparatus onto the place it should go.', '把器材拖到它該放的位置。'),
   };
 
   function controlsRow() {
@@ -473,7 +478,7 @@ export function openLab(root, exp, opts) {
 
   function renderDock() {
     if (runner.done) {
-      mount(el.dock, h('p.tip', null, 'Experiment complete.'));
+      mount(el.dock, h('p.tip', null, tr('Experiment complete.', '實驗完成。')));
       return;
     }
     const st = runner.step;
@@ -486,7 +491,7 @@ export function openLab(root, exp, opts) {
       case 'wait':
         parts.push(h('div.dock-row', null,
           h('button.btn.primary', { type: 'button', html: icon('clock', 16) + `<span>${a.label}</span>`, onclick: () => { unlock(); runner.doWait(); } }),
-          h('p.tip', null, 'Time-lapse: the wait is compressed to a couple of seconds.')));
+          h('p.tip', null, tr('Time-lapse: the wait is compressed to a couple of seconds.', '縮時：等待的時間會壓縮成幾秒鐘。'))));
         break;
       case 'choose':
         parts.push(h('div.question', null,
@@ -495,23 +500,25 @@ export function openLab(root, exp, opts) {
             h('button.btn.option', { type: 'button', html: `<b>${'ABCDEF'[i]}</b><span>${rich(o)}</span>`, onclick: (e) => { unlock(); runner.answer(i).then((ok) => { if (!ok) /** @type {HTMLElement} */ (e.currentTarget || e.target).closest('button')?.classList.add('wrong'); }); } })))));
         break;
       case 'input': {
-        const input = /** @type {HTMLInputElement} */ (h('input', { type: 'text', inputmode: 'decimal', id: 'answer-input', autocomplete: 'off', placeholder: 'Your answer', 'aria-label': 'Your answer' }));
+        const input = /** @type {HTMLInputElement} */ (h('input', { type: 'text', inputmode: 'decimal', id: 'answer-input', autocomplete: 'off', placeholder: tr('Your answer', '你的答案'), 'aria-label': tr('Your answer', '你的答案') }));
         const go = () => {
           unlock();
           const v = Number(input.value.replace(',', '.').replace(/[×x]\s*10\^?\s*(-?\d+)/i, 'e$1').replace(/\s/g, ''));
-          if (input.value.trim() === '' || !Number.isFinite(v)) return toast('warn', 'Enter a number. Use e for powers of ten, for example 1.2e-3.');
+          if (input.value.trim() === '' || !Number.isFinite(v)) return toast('warn', tr('Enter a number. Use e for powers of ten, for example 1.2e-3.', '請輸入數字。10 的次方用 e 表示，例如 1.2e-3。'));
           runner.submit(v);
         };
         parts.push(h('form.question', { onsubmit: (e) => { e.preventDefault(); go(); } },
           h('p.q-prompt', { html: rich(a.prompt) }),
           h('div.answer-row', null, input, a.unit ? h('span.unit', { html: fmtHTML(a.unit) }) : null,
-            h('button.btn.primary', { type: 'submit' }, 'Check'),
-            runner.attempts >= 2 ? h('button.btn.ghost', { type: 'button', html: '<span>Show worked solution</span><em>−8</em>', onclick: () => runner.reveal() }) : null)));
+            h('button.btn.primary', { type: 'submit' }, tr('Check', '檢查答案')),
+            runner.attempts >= 2 ? h('button.btn.ghost', { type: 'button', html: `<span>${tr('Show worked solution', '顯示詳解')}</span><em>−8</em>`, onclick: () => runner.reveal() }) : null)));
         break;
       }
       case 'set': {
         const c = (exp.controls || []).find((x) => x.id === a.control);
-        parts.push(h('p.tip', null, hidden ? 'Use the sliders.' : `Use the slider: set ${c ? c.label.toLowerCase() : a.control} to ${a.value}${c && c.unit ? ' ' + c.unit : ''}.`));
+        parts.push(h('p.tip', null, hidden
+          ? tr('Use the sliders.', '使用滑桿。')
+          : tr(`Use the slider: set ${c ? c.label.toLowerCase() : a.control} to ${a.value}${c && c.unit ? ' ' + c.unit : ''}.`, zh`使用滑桿：把${c ? c.label : a.control}調到 ${a.value}${c && c.unit ? ' ' + c.unit : ''}。`)));
         break;
       }
       case 'titrate': {
@@ -528,19 +535,19 @@ export function openLab(root, exp, opts) {
         const overshot = s.state === 'overshot';
         parts.push(h('div.titrate', null,
           h('div.readouts', null,
-            h('div.readout', null, h('span', null, 'Burette reading'), h('strong', { id: 'tr-reading' }, '0.00 mL')),
-            h('div.readout', null, h('span', null, 'Delivered'), h('strong', { id: 'tr-delivered' }, '0.00 mL')),
+            h('div.readout', null, h('span', null, tr('Burette reading', '滴定管讀數')), h('strong', { id: 'tr-reading' }, '0.00 mL')),
+            h('div.readout', null, h('span', null, tr('Delivered', '已滴入體積')), h('strong', { id: 'tr-delivered' }, '0.00 mL')),
             s.y && a.meter ? h('div.readout', null, h('span', null, scene.nameOf(a.meter)), h('strong', { id: 'tr-y' }, '–')) : null),
           overshot
             ? h('div.dock-row', null,
-                h('button.btn.primary', { type: 'button', onclick: () => { s.reset(); renderDock(); } }, 'Refill and repeat'),
-                h('button.btn.ghost', { type: 'button', onclick: () => s.accept() }, 'Keep this result'))
+                h('button.btn.primary', { type: 'button', onclick: () => { s.reset(); renderDock(); } }, tr('Refill and repeat', '重新裝滿再做一次')),
+                h('button.btn.ghost', { type: 'button', onclick: () => s.accept() }, tr('Keep this result', '保留這次結果')))
             : h('div.dock-row', null,
-                h('button.btn.tap', { type: 'button', title: 'Hold to run titrant in quickly', ...hold(2.6) }, 'Hold: fast'),
-                h('button.btn.tap', { type: 'button', title: 'Hold to run titrant in slowly', ...hold(0.45) }, 'Hold: slow'),
-                h('button.btn.tap', { type: 'button', onclick: () => { unlock(); s.drop(); } }, 'One drop'),
-                h('button.btn.ghost', { type: 'button', onclick: () => s.swirl() }, 'Swirl'),
-                s.mode === 'volume' ? null : h('button.btn.primary', { type: 'button', onclick: () => { s.judge(); if (s.state === 'overshot') renderDock(); } }, s.mode === 'fraction' ? 'Stop here' : 'Record endpoint'))));
+                h('button.btn.tap', { type: 'button', title: tr('Hold to run titrant in quickly', '按住不放，快速加入滴定液'), ...hold(2.6) }, tr('Hold: fast', '按住：快速')),
+                h('button.btn.tap', { type: 'button', title: tr('Hold to run titrant in slowly', '按住不放，慢慢加入滴定液'), ...hold(0.45) }, tr('Hold: slow', '按住：慢速')),
+                h('button.btn.tap', { type: 'button', onclick: () => { unlock(); s.drop(); } }, tr('One drop', '加一滴')),
+                h('button.btn.ghost', { type: 'button', onclick: () => s.swirl() }, tr('Swirl', '搖晃')),
+                s.mode === 'volume' ? null : h('button.btn.primary', { type: 'button', onclick: () => { s.judge(); if (s.state === 'overshot') renderDock(); } }, s.mode === 'fraction' ? tr('Stop here', '停在這裡') : tr('Record endpoint', '記錄終點')))));
         break;
       }
       case 'timing': {
@@ -549,17 +556,17 @@ export function openLab(root, exp, opts) {
         parts.push(h('div.timing', null,
           clock,
           s.state === 'idle'
-            ? h('button.btn.primary', { type: 'button', html: icon('play', 14) + `<span>${a.auto ? 'Start logging' : 'Start the stopwatch'}</span>`, onclick: () => { unlock(); s.start(); } })
+            ? h('button.btn.primary', { type: 'button', html: icon('play', 14) + `<span>${a.auto ? tr('Start logging', '開始記錄') : tr('Start the stopwatch', '開始計時')}</span>`, onclick: () => { unlock(); s.start(); } })
             : s.state === 'running' && !a.auto
-              ? h('button.btn.primary.stop', { type: 'button', html: icon('stop', 14) + '<span>Stop</span>', onclick: () => s.stop() })
-              : h('span.tip', null, s.state === 'running' ? 'Logging…' : 'Recorded.'),
+              ? h('button.btn.primary.stop', { type: 'button', html: icon('stop', 14) + `<span>${tr('Stop', '停止')}</span>`, onclick: () => s.stop() })
+              : h('span.tip', null, s.state === 'running' ? tr('Logging…', '記錄中…') : tr('Recorded.', '已記錄。')),
           h('p.tip', { html: hidden ? '' : rich(a.prompt) })));
         tickClock(s);
         break;
       }
       default:
         // in exam mode the tip must not give away what kind of step comes next
-        parts.push(h('p.tip', null, ui.mode === 'exam' && !ui.revealed ? 'Exam mode: carry out the next step on the bench from memory.' : TIPS[a.type] || ''));
+        parts.push(h('p.tip', null, ui.mode === 'exam' && !ui.revealed ? tr('Exam mode: carry out the next step on the bench from memory.', '測驗模式：憑記憶在實驗桌上做出下一個步驟。') : TIPS[a.type] || ''));
     }
     mount(el.dock, parts);
     if (a.type === 'titrate') updateTitration();
@@ -611,7 +618,7 @@ export function openLab(root, exp, opts) {
   }
 
   /* ------------------------------------------------------------ notebook */
-  const TABS = [['notebook', 'Notebook'], ['data', 'Data'], ['graph', 'Graph'], ['theory', 'Theory']];
+  const TABS = [['notebook', tr('Notebook', '筆記')], ['data', tr('Data', '數據')], ['graph', tr('Graph', '圖表')], ['theory', tr('Theory', '原理')]];
 
   function renderTabs() {
     mount(el.tabs, TABS.map(([id, label]) =>
@@ -630,24 +637,24 @@ export function openLab(root, exp, opts) {
               e.equations.map((q) => h('div.eq', { html: fmtHTML(q) })),
               e.explain ? h('p.log-why', { html: rich(e.explain) }) : null,
               e.note ? h('p.log-note', null, e.note) : null)))
-        : h('p.empty', null, 'Your observations and equations are written here as you work.'));
+        : h('p.empty', null, tr('Your observations and equations are written here as you work.', '做實驗時，你觀察到的現象和方程式會記在這裡。')));
     } else if (ui.tab === 'data') {
       mount(body, runner.data.length
         ? h('table.data', null,
-            h('thead', null, h('tr', null, h('th', null, 'Quantity'), h('th', null, 'Value'))),
+            h('thead', null, h('tr', null, h('th', null, tr('Quantity', '項目')), h('th', null, tr('Value', '數值')))),
             h('tbody', null, runner.data.map((d) => h('tr', null, h('td', { html: rich(d.label) }), h('td.num', { html: `${typeof d.value === 'number' ? d.value : rich(String(d.value))}${d.unit ? ' <span class="u">' + fmtHTML(d.unit) + '</span>' : ''}` })))))
-        : h('p.empty', null, 'Measurements you take are recorded in this table.'));
+        : h('p.empty', null, tr('Measurements you take are recorded in this table.', '你量到的數據會記錄在這張表裡。')));
     } else if (ui.tab === 'graph') {
       if (runner.graph) {
         mount(body, graphCv);
         requestAnimationFrame(() => drawGraph(graphCv, runner.graph));
-      } else mount(body, h('p.empty', null, 'A graph appears here when the experiment produces plotted data.'));
+      } else mount(body, h('p.empty', null, tr('A graph appears here when the experiment produces plotted data.', '實驗得到可以作圖的數據時，圖表會顯示在這裡。')));
     } else {
       mount(body, h('div.theory', null,
-        h('h4', null, 'Aim'), h('p', { html: rich(exp.objective) }),
-        h('h4', null, 'Background'), exp.theory.map((p) => h('p', { html: rich(p) })),
-        exp.equations && exp.equations.length ? [h('h4', null, 'Key equations'), exp.equations.map((q) => h('div.eq', { html: fmtHTML(q) }))] : null,
-        h('h4', null, 'Safety'), h('ul', null, exp.safety.map((s) => h('li', { html: rich(s) })))));
+        h('h4', null, tr('Aim', '實驗目的')), h('p', { html: rich(exp.objective) }),
+        h('h4', null, tr('Background', '背景知識')), exp.theory.map((p) => h('p', { html: rich(p) })),
+        exp.equations && exp.equations.length ? [h('h4', null, tr('Key equations', '重要方程式')), exp.equations.map((q) => h('div.eq', { html: fmtHTML(q) }))] : null,
+        h('h4', null, tr('Safety', '安全注意事項')), h('ul', null, exp.safety.map((s) => h('li', { html: rich(s) })))));
     }
   }
 
@@ -665,14 +672,14 @@ export function openLab(root, exp, opts) {
     };
     const tip = (ic, title, text) => h('li', null, h('span.coach-ic', { html: icon(ic, 18) }), h('div', null, h('strong', null, title), h('span', null, text)));
     mount(el.coach,
-      h('div.coach-card', { role: 'dialog', 'aria-label': 'How the bench works' },
-        h('h3', null, 'How the bench works'),
+      h('div.coach-card', { role: 'dialog', 'aria-label': tr('How the bench works', '實驗桌操作說明') },
+        h('h3', null, tr('How the bench works', '實驗桌操作說明')),
         h('ul', null,
-          tip('drop', 'Add a chemical or use a tool', 'Drag it from the shelf onto the apparatus. Or click it, then click the apparatus.'),
-          tip('hand', 'Work the apparatus', 'Click taps, burners, balances and meters. Drag glassware to move it or to pour from it.'),
-          tip('bulb', 'Stuck?', 'Ask for a hint: a pink ring shows where to look. Hints cost a few marks, mistakes cost more.'),
-          tip('atom', 'Watch the particles', 'The particle view shows what the atoms and ions are doing at each step.')),
-        h('button.btn.primary', { type: 'button', onclick: close }, 'Got it')));
+          tip('drop', tr('Add a chemical or use a tool', '加入藥品或使用工具'), tr('Drag it from the shelf onto the apparatus. Or click it, then click the apparatus.', '把它從架上拖到器材上。也可以先點它，再點器材。')),
+          tip('hand', tr('Work the apparatus', '操作器材'), tr('Click taps, burners, balances and meters. Drag glassware to move it or to pour from it.', '活栓、本生燈、天平和儀表，點一下就能操作。玻璃器材可以拖曳：移到別處，或把裡面的東西倒出來。')),
+          tip('bulb', tr('Stuck?', '卡住了嗎？'), tr('Ask for a hint: a pink ring shows where to look. Hints cost a few marks, mistakes cost more.', '可以要提示：粉紅色的框線會標出該看的地方。用提示會扣幾分，做錯扣得更多。')),
+          tip('atom', tr('Watch the particles', '觀察粒子'), tr('The particle view shows what the atoms and ions are doing at each step.', '粒子示意圖會顯示每個步驟中，原子和離子發生了什麼變化。'))),
+        h('button.btn.primary', { type: 'button', onclick: close }, tr('Got it', '知道了'))));
     el.coach.hidden = false;
     /** @type {HTMLElement | null} */ ($('button', el.coach))?.focus();
   }
@@ -697,7 +704,7 @@ export function openLab(root, exp, opts) {
       unlock();
       const missing = [...required].filter((p) => !chosen.has(p));
       if (missing.length) {
-        msg.textContent = `Not ready yet. This experiment also needs: ${missing.map((m) => ppeName(m).toLowerCase()).join(', ')}.`;
+        msg.textContent = tr(`Not ready yet. This experiment also needs: ${missing.map((m) => ppeName(m).toLowerCase()).join(', ')}.`, `還不能進實驗室。這個實驗還需要：${missing.map((m) => ppeName(m)).join('、')}。`);
         sfx('error');
         return;
       }
@@ -706,61 +713,65 @@ export function openLab(root, exp, opts) {
       if (!store.coached) showCoach();
     };
     const hazards = [...new Set(exp.reagents.flatMap((r) => r.hazards || []))];
-    mount(el.overlay, h('div.sheet.intro', { role: 'dialog', 'aria-modal': 'true', 'aria-label': `Pre-lab briefing: ${exp.title}` },
+    mount(el.overlay, h('div.sheet.intro', { role: 'dialog', 'aria-modal': 'true', 'aria-label': tr(`Pre-lab briefing: ${exp.title}`, `實驗前說明：${exp.title}`) },
       h('div.sheet-head', null,
         h('span.tile', null, exp.symbol),
-        h('div', null, h('p.eyebrow', null, `Pre-lab briefing · ${LEVEL_NAMES[exp.level]} · about ${exp.minutes} min in a real lab`), h('h1', null, exp.title))),
+        h('div', null, h('p.eyebrow', null, tr(`Pre-lab briefing · ${LEVEL_NAMES[exp.level]} · about ${exp.minutes} min in a real lab`, `實驗前說明 · ${LEVEL_NAMES[exp.level]} · 實作約 ${exp.minutes} 分鐘`)), h('h1', null, exp.title))),
       h('div.sheet-cols', null,
         h('div.sheet-col', null,
-          h('h3', null, 'Aim'), h('p', { html: rich(exp.objective) }),
-          h('h3', null, 'Background'), exp.theory.slice(0, 2).map((p) => h('p', { html: rich(p) })),
+          h('h3', null, tr('Aim', '實驗目的')), h('p', { html: rich(exp.objective) }),
+          h('h3', null, tr('Background', '背景知識')), exp.theory.slice(0, 2).map((p) => h('p', { html: rich(p) })),
           exp.equations && exp.equations.length ? h('div.eq', { html: fmtHTML(exp.equations[0]) }) : null,
-          h('h3', null, 'Chemicals'),
+          h('h3', null, tr('Chemicals', '藥品')),
           h('ul.chem-list', null, exp.reagents.map((r) =>
             h('li', null,
               h('span.chip-icon.tiny', { html: reagentIcon(r.form, r.color) }),
               h('span', { html: `<strong>${r.name}</strong>${r.conc ? ' · ' + r.conc : ''}` }),
               h('span.chip-haz', { html: (r.hazards || []).map(hazardIcon).join('') }))))),
         h('div.sheet-col', null,
-          h('h3', null, 'Safety'),
+          h('h3', null, tr('Safety', '安全注意事項')),
           h('ul.safety', null, exp.safety.map((s) => h('li', { html: rich(s) }))),
           hazards.length ? h('p.haz-key', { html: hazards.map((z) => `${hazardIcon(z)}<span>${hazardName(z)}</span>`).join('') }) : null,
-          h('h3', null, 'Put on your protective equipment'),
-          h('p.muted', null, 'Choose what this experiment needs before you go in.'),
+          h('h3', null, tr('Put on your protective equipment', '穿戴防護裝備')),
+          h('p.muted', null, tr('Choose what this experiment needs before you go in.', '進實驗室之前，先選出這個實驗需要的裝備。')),
           ppe, msg,
-          h('button.btn.primary.big', { type: 'button', onclick: enter }, 'Enter the lab')))));
+          h('button.btn.primary.big', { type: 'button', onclick: enter }, tr('Enter the lab', '進入實驗室'))))));
     el.overlay.hidden = false;
   }
 
   function showResults(res) {
     const next = opts.next;
-    const verdict = res.stars === 3 ? 'Ready for the real bench.' : res.stars === 2 ? 'Good run. A second pass will tighten it up.' : 'Worth repeating before the real lab.';
-    mount(el.overlay, h('div.sheet.results', { role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Results' },
+    const verdict = res.stars === 3
+      ? tr('Ready for the real bench.', '可以上真正的實驗桌了。')
+      : res.stars === 2
+        ? tr('Good run. A second pass will tighten it up.', '做得不錯。再練一次會更熟練。')
+        : tr('Worth repeating before the real lab.', '進實驗室之前，值得再練一次。');
+    mount(el.overlay, h('div.sheet.results', { role: 'dialog', 'aria-modal': 'true', 'aria-label': tr('Results', '實驗結果') },
       h('div.sheet-head', null,
         h('span.tile', null, exp.symbol),
-        h('div', null, h('p.eyebrow', null, 'Experiment complete'), h('h1', null, exp.title))),
+        h('div', null, h('p.eyebrow', null, tr('Experiment complete', '實驗完成')), h('h1', null, exp.title))),
       h('div.sheet-cols', null,
         h('div.sheet-col', null,
           h('div.score-big', null,
             h('strong', null, String(res.score)), h('span', null, '/ 100'),
-            h('div.stars', { 'aria-label': `${res.stars} of 3 stars`, html: [1, 2, 3].map((n) => `<i class="${n <= res.stars ? 'on' : ''}">${icon('star', 22)}</i>`).join('') })),
+            h('div.stars', { 'aria-label': tr(`${res.stars} of 3 stars`, `${res.stars} 顆星（最高 3 顆）`), html: [1, 2, 3].map((n) => `<i class="${n <= res.stars ? 'on' : ''}">${icon('star', 22)}</i>`).join('') })),
           h('p.verdict', null, verdict),
           h('dl.stats', null,
-            h('div', null, h('dt', null, 'Mistakes'), h('dd', null, String(res.mistakes))),
-            h('div', null, h('dt', null, 'Hints used'), h('dd', null, String(res.hints))),
-            h('div', null, h('dt', null, 'Time'), h('dd', null, `${Math.floor(res.seconds / 60)}:${String(res.seconds % 60).padStart(2, '0')}`))),
+            h('div', null, h('dt', null, tr('Mistakes', '錯誤次數')), h('dd', null, String(res.mistakes))),
+            h('div', null, h('dt', null, tr('Hints used', '使用提示')), h('dd', null, String(res.hints))),
+            h('div', null, h('dt', null, tr('Time', '時間')), h('dd', null, `${Math.floor(res.seconds / 60)}:${String(res.seconds % 60).padStart(2, '0')}`))),
           runner.data.length
             ? h('table.data', null, h('tbody', null, runner.data.map((d) => h('tr', null, h('td', { html: rich(d.label) }), h('td.num', { html: `${d.value}${d.unit ? ' <span class="u">' + fmtHTML(d.unit) + '</span>' : ''}` })))))
             : null),
         h('div.sheet-col', null,
-          h('h3', null, 'What to take into the lab'),
+          h('h3', null, tr('What to take into the lab', '帶進實驗室的重點')),
           h('ul.takeaways', null, exp.summary.map((s) => h('li', { html: rich(s) }))),
-          exp.equations && exp.equations.length ? [h('h3', null, 'Equations'), exp.equations.map((q) => h('div.eq', { html: fmtHTML(q) }))] : null,
+          exp.equations && exp.equations.length ? [h('h3', null, tr('Equations', '方程式')), exp.equations.map((q) => h('div.eq', { html: fmtHTML(q) }))] : null,
           h('div.sheet-actions', null,
-            next ? h('button.btn.primary', { type: 'button', onclick: () => opts.onOpen(next.id) }, `Next: ${next.title}`) : null,
-            h('button.btn.ghost', { type: 'button', onclick: () => restart() }, 'Run it again'),
-            h('button.btn.ghost', { type: 'button', onclick: () => hideOverlay() }, 'Review the bench'),
-            h('button.btn.ghost', { type: 'button', onclick: () => opts.onExit() }, 'Back to the catalog'))))));
+            next ? h('button.btn.primary', { type: 'button', onclick: () => opts.onOpen(next.id) }, tr(`Next: ${next.title}`, `下一個：${next.title}`)) : null,
+            h('button.btn.ghost', { type: 'button', onclick: () => restart() }, tr('Run it again', '再做一次')),
+            h('button.btn.ghost', { type: 'button', onclick: () => hideOverlay() }, tr('Review the bench', '回去看實驗桌')),
+            h('button.btn.ghost', { type: 'button', onclick: () => opts.onExit() }, tr('Back to the catalog', '返回實驗目錄')))))));
     el.overlay.hidden = false;
     renderProcedure();
     renderDock();

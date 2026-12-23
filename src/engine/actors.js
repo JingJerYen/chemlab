@@ -4,6 +4,21 @@ import { clamp, css, cssA, parseColor, shade } from './color.js';
 import { fmtText } from './chem.js';
 import { drawFlame, FONT, GLASS, glow, MONO, rr, tag } from './draw-util.js';
 import { portOf } from './kinds.js';
+import { tr } from '../lang.js';
+
+const WIDE = /[\u3000-\u303f\u3400-\u9fff\uff00-\uffef]/;
+/** The start of a label, cut to the room n Latin characters take. A Chinese character is nearly twice as wide. */
+function clip(text, n) {
+  if (!WIDE.test(text)) return text.slice(0, n);
+  let out = '';
+  let w = 0;
+  for (const ch of text) {
+    w += WIDE.test(ch) ? 1.8 : 1;
+    if (w > n) break;
+    out += ch;
+  }
+  return out;
+}
 
 const ease = (u) => (u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2);
 const ramp = (u, a, b) => clamp((u - a) / (b - a));
@@ -52,7 +67,7 @@ export function addActor(sc, targetId, reagent, mode) {
   const m = mouthOf(sc, targetId);
   const how = mode || { solution: 'pour', liquid: 'pour', drops: 'drops', powder: 'powder', solid: 'solid', gas: 'gas' }[reagent.form] || 'pour';
   const col = reagent.color;
-  const label = fmtText(reagent.formula || reagent.name).slice(0, 9);
+  const label = clip(fmtText(reagent.formula || reagent.name), 9);
   const depth = depthOf(m);
   const dur = how === 'drops' ? 1.25 : how === 'solid' ? 1.1 : 1.5;
   const grains = Array.from({ length: 26 }, (_, i) => ({ d: i / 26, x: (Math.random() - 0.5) * 12, s: 1 + Math.random() * 1.6 }));
@@ -675,10 +690,10 @@ export function clockActor(label, sc) {
       g.font = `600 13px ${FONT}`;
       g.textAlign = 'left';
       g.textBaseline = 'middle';
-      g.fillText('Time-lapse', x - 34, y - 9);
+      g.fillText(tr('Time-lapse', '縮時'), x - 34, y - 9);
       g.fillStyle = 'rgba(191,233,255,0.75)';
       g.font = `500 12px ${MONO}`;
-      g.fillText(String(label).slice(0, 22), x - 34, y + 10);
+      g.fillText(clip(String(label), 22), x - 34, y + 10);
       g.restore();
       void t;
     },
