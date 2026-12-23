@@ -10,6 +10,13 @@
 
 **線上示範：https://jingjeryen.github.io/chemlab/** （中文版：https://jingjeryen.github.io/chemlab/?lang=zh ）
 
+![實驗目錄](docs/screenshots/catalog-zh.png)
+
+![一步一步還原釩(V)](docs/screenshots/vanadium-zh.png)
+
+<img src="docs/screenshots/phone-zh.png" alt="手機上的能士特方程式實驗" width="300">
+
+
 ## 語言
 
 介面與全部實驗都有英文和繁體中文（台灣化學用語）兩種版本。第一次開啟時會依瀏覽器語言自動選擇，
