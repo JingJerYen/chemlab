@@ -142,7 +142,8 @@ export function openHome(root, exps, opts) {
       (f.field === 'all' || e.field === f.field) &&
       (!f.q || [e.title, e.subtitle, e.topics.join(' '), e.field, e.objective].join(' ').toLowerCase().includes(f.q)));
     count.textContent = list.length === exps.length ? `${exps.length} experiments` : `${list.length} of ${exps.length} experiments`;
-    mount(grid, list.length ? list.map((e) => {
+    let lastLevel = '';
+    mount(grid, list.length ? list.flatMap((e) => {
       const cv = /** @type {any} */ (h('canvas', { 'aria-hidden': 'true' }));
       cv._exp = e;
       const done = store.done[e.id];
@@ -159,7 +160,13 @@ export function openHome(root, exps, opts) {
             h('span.diff', { title: `Difficulty ${e.difficulty} of 3`, 'aria-label': `Difficulty ${e.difficulty} of 3` }, '●'.repeat(e.difficulty) + '○'.repeat(3 - e.difficulty)))));
       if (io) io.observe(cv);
       else requestAnimationFrame(() => renderThumb(cv, e));
-      return card;
+      // a heading at the start of each level when several levels are listed together
+      if (f.level === 'all' && e.level !== lastLevel) {
+        lastLevel = e.level;
+        const n = list.filter((x) => x.level === e.level).length;
+        return [h('h3.grid-head', null, LEVEL_LONG[e.level], h('small', null, `${n} experiment${n === 1 ? '' : 's'}`)), card];
+      }
+      return [card];
     }) : h('p.empty', null, 'No experiment matches those filters. Clear the search or pick another level.'));
   }
 

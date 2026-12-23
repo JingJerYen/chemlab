@@ -20,7 +20,7 @@ import { FIELD_NAMES, LEVEL_NAMES } from '../registry.js';
 export function openLab(root, exp, opts) {
   const ui = {
     mode: store.mode,
-    /** @type {{kind: 'add' | 'use', id: string} | null} */
+    /** @type {{kind: 'add' | 'use' | 'item', id: string} | null} */
     armed: null,
     tab: 'notebook',
     revealed: false,
@@ -39,6 +39,9 @@ export function openLab(root, exp, opts) {
   const graphCv = /** @type {HTMLCanvasElement} */ (h('canvas.graph-cv'));
   const el = {
     procHead: h('div.proc-head'),
+    now: h('div.now'),
+    coach: h('div.coach', { hidden: true }),
+    benchList: h('div.bench-list', { role: 'group', 'aria-label': 'Apparatus on the bench' }),
     steps: h('ol.steps'),
     toast: h('div.toast', { role: 'status', 'aria-live': 'polite' }),
     obs: h('div.obs'),
@@ -63,12 +66,14 @@ export function openLab(root, exp, opts) {
       el.score,
       el.modeBtn,
       el.soundBtn,
+      h('button.icon-btn', { type: 'button', title: 'How the bench works', 'aria-label': 'How the bench works', html: icon('help'), onclick: () => showCoach() }),
       h('button.btn.ghost', { type: 'button', html: icon('restart', 16) + '<span>Restart</span>', onclick: () => restart() })));
 
   const main = h('main.lab', null,
     h('aside.proc', null, el.procHead, el.steps),
     h('section.stage', null,
-      h('div.bench-wrap', null, bench, el.toast, el.obs),
+      el.now,
+      h('div.bench-wrap', null, bench, el.benchList, el.toast, el.obs, el.coach),
       el.dock,
       el.shelf),
     h('aside.side', null,
@@ -96,6 +101,7 @@ export function openLab(root, exp, opts) {
         clearPulse();
         renderProcedure();
         renderDock();
+        renderBenchList();
       })
       .on('stepdone', (entry) => {
         renderBook();
@@ -139,7 +145,8 @@ export function openLab(root, exp, opts) {
       if (a.type === 'tap' && ui.armed) {
         const arm = ui.armed;
         disarm();
-        runner.perform(arm.kind === 'add' ? { type: 'add', reagent: arm.id, to: a.item } : { type: 'use', tool: arm.id, on: a.item });
+        if (arm.kind === 'item') runner.perform(arm.id === a.item ? a : { type: 'drag', item: arm.id, to: a.item, also: a.also });
+        else runner.perform(arm.kind === 'add' ? { type: 'add', reagent: arm.id, to: a.item, also: a.also } : { type: 'use', tool: arm.id, on: a.item, also: a.also });
         return;
       }
       runner.perform(a);
@@ -262,12 +269,31 @@ export function openLab(root, exp, opts) {
     });
     if (ui.mode === 'exam' && !doneAll && i < total - 1) items.push(h('li.step.todo.masked', null, h('span.num', null, '…'), h('div.step-main', null, h('div.step-title', null, `${total - i - 1} more steps, hidden in exam mode`))));
     mount(el.steps, items);
+    renderNow();
     const cur = $('.step.current', el.steps);
     if (cur) {
       const box = el.steps;
       const topOff = cur.offsetTop - box.offsetTop;
       if (topOff < box.scrollTop || topOff + cur.offsetHeight > box.scrollTop + box.clientHeight) box.scrollTo({ top: Math.max(0, topOff - 60), behavior: 'smooth' });
     }
+  }
+
+  // Compact "what to do now" strip, shown above the bench on narrow screens where the
+  // procedure list sits below the fold.
+  function renderNow() {
+    const st = exp.steps[runner.index];
+    if (runner.done || !st) {
+      mount(el.now, h('div.now-text', null, h('span.count', null, 'Complete'), h('strong', null, 'All steps done')));
+      return;
+    }
+    const hidden = ui.mode === 'exam' && !ui.revealed;
+    const last = ui.hints[ui.hints.length - 1];
+    mount(el.now,
+      h('div.now-text', null,
+        h('span.count', null, `Step ${runner.index + 1} of ${exp.steps.length}`),
+        h('strong', { html: hidden ? 'What comes next?' : rich(st.title) }),
+        last ? h('span.now-hint', { html: rich(last.text) }) : null),
+      h('button.icon-btn', { type: 'button', title: 'Hint', 'aria-label': 'Hint', html: icon('bulb', 17), onclick: () => { unlock(); runner.hint(); } }));
   }
 
   /* ------------------------------------------------------------ feedback */
@@ -306,6 +332,31 @@ export function openLab(root, exp, opts) {
       h('div.shelf-group', null, h('h3', null, 'Chemicals'), h('div.chips', null, chems.length ? chems : h('span.none', null, 'None needed'))),
       tools.length ? h('div.shelf-group', null, h('h3', null, 'Tools'), h('div.chips', null, tools)) : null);
     for (const chip of el.shelf.querySelectorAll('.chip')) bindChip(/** @type {HTMLElement} */ (chip));
+  }
+
+  /**
+   * Keyboard route to the bench: one button per piece of apparatus, visible only while it has focus.
+   * Choose a chemical or tool on the shelf, then an item here. Choosing glassware first picks it up
+   * (choose where it goes next); choosing the same item twice operates it.
+   */
+  function renderBenchList() {
+    const ids = [...scene.items.values()].filter((it) => it.kind.role !== 'link' && it.s.visible >= 0.5).map((it) => it.id);
+    mount(el.benchList, ids.map((id) =>
+      h('button', {
+        type: 'button',
+        onclick: () => {
+          unlock();
+          if (ui.armed) {
+            const arm = ui.armed;
+            disarm();
+            if (arm.kind === 'item') runner.perform(arm.id === id ? { type: 'tap', item: id } : { type: 'drag', item: arm.id, to: id });
+            else runner.perform(arm.kind === 'add' ? { type: 'add', reagent: arm.id, to: id } : { type: 'use', tool: arm.id, on: id });
+          } else if (scene.item(id)?.kind.movable) {
+            ui.armed = { kind: 'item', id };
+            toast('info', `Holding the ${scene.nameOf(id).toLowerCase()}. Choose where it goes, or choose it again to operate it.`);
+          } else runner.perform({ type: 'tap', item: id });
+        },
+      }, scene.nameOf(id))));
   }
 
   function disarm() {
@@ -357,20 +408,29 @@ export function openLab(root, exp, opts) {
       if (d.ghost) d.ghost.remove();
       if (e.type === 'pointercancel') return;
       if (d.moved) {
-        const it = scene.itemAtClient(e.clientX, e.clientY);
-        if (it) runner.perform(kind === 'add' ? { type: 'add', reagent: id, to: it.id } : { type: 'use', tool: id, on: it.id });
-      } else if (ui.armed && ui.armed.id === id) {
-        disarm();
-      } else {
-        disarm();
-        ui.armed = { kind, id };
-        chip.classList.add('armed');
-        root.classList.add('arming');
-        toast('info', `Now click the apparatus on the bench that should receive the ${chip.querySelector('strong')?.textContent || 'item'}.`);
-      }
+        const [it, ...rest] = scene.itemsAtClient(e.clientX, e.clientY);
+        const also = rest.map((o) => o.id);
+        if (it) runner.perform(kind === 'add' ? { type: 'add', reagent: id, to: it.id, also } : { type: 'use', tool: id, on: it.id, also });
+      } else toggleArm();
+    };
+    const toggleArm = () => {
+      const was = ui.armed && ui.armed.id === id;
+      disarm();
+      if (was) return;
+      ui.armed = { kind, id };
+      chip.classList.add('armed');
+      root.classList.add('arming');
+      toast('info', `Now click the apparatus on the bench that should receive the ${chip.querySelector('strong')?.textContent || 'item'}.`);
     };
     chip.addEventListener('pointerup', end);
     chip.addEventListener('pointercancel', end);
+    // keyboard activation (Enter or Space) raises a click with no pointer events before it
+    chip.addEventListener('click', (e) => {
+      if (e.detail === 0) {
+        unlock();
+        toggleArm();
+      }
+    });
   }
 
   /* ------------------------------------------------------------ dock */
@@ -596,6 +656,26 @@ export function openLab(root, exp, opts) {
     mount(el.overlay);
   }
 
+  /** A short, dismissible guide to the gestures; shown on a student's first visit and from the ? button. */
+  function showCoach() {
+    const close = () => {
+      el.coach.hidden = true;
+      store.coached = true;
+    };
+    const tip = (ic, title, text) => h('li', null, h('span.coach-ic', { html: icon(ic, 18) }), h('div', null, h('strong', null, title), h('span', null, text)));
+    mount(el.coach,
+      h('div.coach-card', { role: 'dialog', 'aria-label': 'How the bench works' },
+        h('h3', null, 'How the bench works'),
+        h('ul', null,
+          tip('drop', 'Add a chemical or use a tool', 'Drag it from the shelf onto the apparatus. Or click it, then click the apparatus.'),
+          tip('hand', 'Work the apparatus', 'Click taps, burners, balances and meters. Drag glassware to move it or to pour from it.'),
+          tip('bulb', 'Stuck?', 'Ask for a hint: a pink ring shows where to look. Hints cost a few marks, mistakes cost more.'),
+          tip('atom', 'Watch the particles', 'The particle view shows what the atoms and ions are doing at each step.')),
+        h('button.btn.primary', { type: 'button', onclick: close }, 'Got it')));
+    el.coach.hidden = false;
+    /** @type {HTMLElement | null} */ ($('button', el.coach))?.focus();
+  }
+
   function showIntro() {
     const required = new Set(exp.ppe || ['goggles', 'coat']);
     const chosen = new Set();
@@ -622,6 +702,7 @@ export function openLab(root, exp, opts) {
       }
       hideOverlay();
       sfx('ding');
+      if (!store.coached) showCoach();
     };
     const hazards = [...new Set(exp.reagents.flatMap((r) => r.hazards || []))];
     mount(el.overlay, h('div.sheet.intro', { role: 'dialog', 'aria-modal': 'true', 'aria-label': `Pre-lab briefing: ${exp.title}` },

@@ -128,7 +128,10 @@ function check(exp, file) {
     }
     const known = (k, w) => { if (!sp[k]) err(`${where}: ${w} uses unknown species "${k}"`); };
     for (const k of Object.keys(m.init || {})) known(k, 'init');
-    for (const l of m.lattice || []) known(l.species, 'lattice');
+    for (const l of m.lattice || []) {
+      known(l.species, 'lattice');
+      if (l.alt) known(l.alt, 'lattice alt');
+    }
     for (const k of m.sink || []) known(k, 'sink');
     for (const k of m.rise || []) known(k, 'rise');
     for (const r of m.rules || []) {

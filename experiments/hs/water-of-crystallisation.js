@@ -45,7 +45,7 @@ export default defineExperiment({
       w: { label: 'H2O', color: '#dfefff', r: 8 },
     },
     init: {},
-    lattice: [{ species: 'cu', rows: 2, cols: 5 }, { species: 's', rows: 1, cols: 5 }],
+    lattice: [{ species: 'cu', alt: 's', rows: 2, cols: 6 }],
   },
   steps: [
     {
@@ -103,7 +103,7 @@ export default defineExperiment({
           w: { label: 'H2O', color: '#dfefff', r: 8 },
         },
         init: { w: 14 },
-        lattice: [{ species: 'cu', rows: 2, cols: 5 }, { species: 's', rows: 1, cols: 5 }],
+        lattice: [{ species: 'cu', alt: 's', rows: 2, cols: 6 }],
         rise: ['w'],
       },
     },

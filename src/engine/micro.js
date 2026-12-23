@@ -65,27 +65,30 @@ export class Micro {
     if ((def.medium || 'water') === 'water') {
       for (let i = 0; i < 46; i++) this.solvent.push({ x: Math.random() * BW, y: Math.random() * BH, ph: Math.random() * 6.28 });
     }
+    // Several lattices on the same side stack on top of each other instead of overlapping.
+    const stacked = { bottom: 0, left: 0, right: 0 };
     for (const L of def.lattice || []) {
       const sp = def.species[L.species];
       if (!sp) continue;
-      const r = sp.r || 12;
+      const alt = L.alt && def.species[L.alt] ? L.alt : null;
+      const r = Math.max(sp.r || 12, alt ? def.species[alt].r || 12 : 0);
       const rows = L.rows || 2;
       const at = L.at || 'bottom';
       const cols = L.cols || (at === 'bottom' ? Math.floor((BW - 20) / (r * 2)) : 3);
+      const pitch = at === 'bottom' ? r * 1.9 : r * 2;
+      const base = stacked[at] || 0;
       for (let i = 0; i < rows; i++) {
         for (let j = 0; j < cols; j++) {
           let x;
-          let y;
-          if (at === 'bottom') {
-            x = (BW - cols * r * 2) / 2 + r + j * r * 2;
-            y = BH - r - i * r * 1.9;
-          } else {
-            x = at === 'left' ? r + j * r * 1.9 : BW - r - j * r * 1.9;
-            y = BH - r - i * r * 2;
-          }
-          this.ps.push({ sp: L.species, x, y, vx: 0, vy: 0, r, fixed: true, cool: 0, born: 1 });
+          if (at === 'bottom') x = (BW - cols * r * 2) / 2 + r + j * r * 2;
+          else x = at === 'left' ? r + j * r * 1.9 : BW - r - j * r * 1.9;
+          const y = BH - base - r - i * pitch;
+          // `alt` gives a checkerboard of two species, as in an ionic lattice
+          const id = alt && (i + j) % 2 ? alt : L.species;
+          this.ps.push({ sp: id, x, y, vx: 0, vy: 0, r: def.species[id].r || 12, fixed: true, cool: 0, born: 1 });
         }
       }
+      stacked[at] = base + rows * pitch;
     }
     this.add(def.init || {}, true);
     this.emit();

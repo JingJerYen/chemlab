@@ -333,7 +333,7 @@ micro: {
     cu0: { label: 'Cu', color: '#c0703a', r: 12 },
   },
   init: { cu: 10 },                                   // free particles
-  lattice: [{ species: 'zn', rows: 2, cols: 7 }],     // a solid block (at: 'bottom' | 'left' | 'right')
+  lattice: [{ species: 'zn', rows: 2, cols: 7 }],     // a solid block (at: 'bottom' | 'left' | 'right'); add alt: 'cl' for an ionic checkerboard
   rules: [{ a: 'cu', b: 'zn', out: ['cu0', 'zn2'] }], // on collision; `also` consumes a third particle; `p` = probability
   sink: ['cu0'],                                      // species that settle (precipitates, deposits)
   rise: [],                                           // species that float away (gases)

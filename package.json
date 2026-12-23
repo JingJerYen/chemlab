@@ -11,7 +11,9 @@
     "check": "tsc -p tsconfig.json",
     "validate": "node scripts/validate.mjs",
     "playthrough": "node scripts/playthrough.mjs",
-    "test": "npm run index && npm run check && npm run validate && npm run playthrough"
+    "interact": "node scripts/interact.mjs",
+    "test": "npm run index && npm run check && npm run validate",
+    "e2e": "node scripts/playthrough.mjs && node scripts/interact.mjs"
   },
   "devDependencies": {
     "typescript": "^5.6.0"

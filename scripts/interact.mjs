@@ -1,0 +1,240 @@
+// End-to-end interaction test driven by real mouse gestures (the autoplay test in
+// playthrough.mjs calls the runner directly; this one goes through the UI the way a student does).
+//   node scripts/interact.mjs [--shots]
+import { createRequire } from 'node:module';
+import { mkdir } from 'node:fs/promises';
+import { resolve } from 'node:path';
+
+const require = createRequire(import.meta.url);
+const { chromium } = require('playwright');
+const shots = process.argv.includes('--shots');
+const out = resolve('shots/interact');
+if (shots) await mkdir(out, { recursive: true });
+
+process.env.PORT = '0';
+const { server, ready } = await import('./serve.mjs');
+const base = `http://localhost:${await ready}`;
+const browser = await chromium.launch();
+let failed = 0;
+const check = (name, ok, extra = '') => {
+  if (!ok) failed++;
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${extra ? '  ' + extra : ''}`);
+};
+
+/** @param {import('playwright').Page} page */
+function helpers(page) {
+  const state = () => page.evaluate(() => {
+    const r = /** @type {any} */ (window).chemlab.screen.runner;
+    return { index: r.index, score: r.score, done: r.done };
+  });
+  /** Centre of a bench item in page coordinates. */
+  const pos = (id) => page.evaluate((id) => {
+    const sc = /** @type {any} */ (window).chemlab.screen.scene;
+    const b = sc.bbox(sc.item(id));
+    const r = sc.cv.getBoundingClientRect();
+    const [x0, y0, x1, y1] = sc.view;
+    return { x: r.left + (((b[0] + b[2]) / 2 - x0) / (x1 - x0)) * r.width, y: r.top + (((b[1] + b[3]) / 2 - y0) / (y1 - y0)) * r.height };
+  }, id);
+  const settle = async (index, ms = 12000) => {
+    await page.waitForFunction((i) => /** @type {any} */ (window).chemlab.screen.runner.index >= i || /** @type {any} */ (window).chemlab.screen.runner.done, index, { timeout: ms });
+  };
+  const dragChip = async (chip, item) => {
+    const c = await page.locator(`[data-chip="${chip}"]`).boundingBox();
+    const p = await pos(item);
+    await page.mouse.move(c.x + 24, c.y + 18);
+    await page.mouse.down();
+    await page.mouse.move(c.x + 60, c.y - 40, { steps: 4 });
+    await page.mouse.move(p.x, p.y, { steps: 10 });
+    await page.waitForTimeout(80);
+    await page.mouse.up();
+  };
+  const dragItem = async (item, to) => {
+    const a = await pos(item);
+    const b = await pos(to);
+    await page.mouse.move(a.x, a.y);
+    await page.mouse.down();
+    await page.mouse.move(a.x + 10, a.y - 30, { steps: 4 });
+    await page.mouse.move(b.x, b.y, { steps: 12 });
+    await page.waitForTimeout(80);
+    await page.mouse.up();
+  };
+  const clickItem = async (item) => {
+    const p = await pos(item);
+    await page.mouse.click(p.x, p.y);
+  };
+  /** Puts on the protective equipment this experiment asks for, then enters the lab. */
+  const enter = async () => {
+    await page.waitForSelector('.sheet.intro');
+    const names = await page.evaluate(() => /** @type {any} */ (window).chemlab.screen.runner.exp.ppe || ['goggles', 'coat']);
+    const labels = { goggles: 'goggles', coat: 'coat', gloves: 'gloves', 'tie-hair': 'hair', 'fume-hood': 'fume' };
+    for (const n of names) await page.locator('.ppe-item', { hasText: new RegExp(labels[n] || n, 'i') }).first().click();
+    await page.click('text=Enter the lab');
+    await page.waitForSelector('.sheet.intro', { state: 'detached' });
+    // first visit: the "how the bench works" card
+    const coach = page.locator('.coach:not([hidden])');
+    const shown = (await coach.count()) === 1;
+    if (shown) await coach.locator('button').click();
+    return shown;
+  };
+  return { state, pos, settle, dragChip, dragItem, clickItem, enter };
+}
+
+async function open(id, viewport = { width: 1440, height: 900 }) {
+  const page = await browser.newPage({ viewport, deviceScaleFactor: 1 });
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(String(e.stack || e)));
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  await page.goto(`${base}/#${id}`);
+  return { page, errors, ...helpers(page) };
+}
+
+/* 1. Titration: shelf drag, wrong move, click-to-arm, hint, question, burette, calculation. */
+{
+  const t = await open('acid-base-titration');
+  const { page } = t;
+  await page.waitForSelector('.sheet.intro');
+  await page.click('text=Enter the lab');
+  check('PPE gate blocks entry without goggles', await page.locator('.sheet.intro').count() === 1 && /goggles|coat|protect|wear/i.test((await page.textContent('.ppe-msg')) || ''));
+  check('first visit shows the bench guide', await t.enter());
+
+  await t.dragChip('hcl', 'burette');
+  await page.waitForTimeout(400);
+  let s = await t.state();
+  check('wrong chemical is refused and costs marks', s.index === 0 && s.score === 95, `score ${s.score}`);
+
+  await t.dragChip('naoh', 'burette');
+  await t.settle(1);
+  check('dragging a bottle from the shelf fills the burette', (await t.state()).index === 1);
+
+  await page.click('[data-chip="hcl"]');
+  await t.clickItem('flask');
+  await t.settle(2);
+  check('click a chemical, then click the vessel', (await t.state()).index === 2);
+
+  await t.dragChip('phph', 'flask');
+  await t.settle(3);
+  const cost = Number(((await page.textContent('.btn.hint em')) || '').replace(/[^0-9]/g, ''));
+  await page.click('.btn.hint');
+  await page.waitForTimeout(150);
+  s = await t.state();
+  let want = 95 - cost;
+  check('hint appears and costs what the button says', cost > 0 && s.score === want && (await page.locator('.hint-text').count()) === 1, `score ${s.score}`);
+
+  const right = await page.evaluate(() => /** @type {any} */ (window).chemlab.screen.runner.step.action.answer);
+  await page.click(`.btn.option >> nth=${right === 0 ? 1 : 0}`);
+  await page.waitForTimeout(200);
+  await page.click(`.btn.option >> nth=${right}`);
+  await t.settle(4);
+  s = await t.state();
+  want -= 5;
+  check('multiple choice: wrong then right', s.index === 4 && s.score === want, `score ${s.score}`);
+
+  const fast = await page.locator('.dock button:has-text("Hold: fast")').boundingBox();
+  const slow = await page.locator('.dock button:has-text("Hold: slow")').boundingBox();
+  const sess = () => page.evaluate(() => { const x = /** @type {any} */ (window).chemlab.screen.runner.session; return { v: x.v, veq: x.veq }; });
+  await page.mouse.move(fast.x + 10, fast.y + 10);
+  await page.mouse.down();
+  await page.waitForFunction(() => { const x = /** @type {any} */ (window).chemlab.screen.runner.session; return x.v > x.veq - 4; }, null, { timeout: 30000 });
+  await page.mouse.up();
+  for (let i = 0; i < 200; i++) {
+    const { v, veq } = await sess();
+    if (v >= veq) break;
+    if (veq - v > 0.6) {
+      await page.mouse.move(slow.x + 10, slow.y + 10);
+      await page.mouse.down();
+      await page.waitForTimeout(250);
+      await page.mouse.up();
+    } else await page.click('.dock button:has-text("One drop")');
+  }
+  if (shots) await page.screenshot({ path: `${out}/titration-endpoint.png` });
+  const { v, veq } = await sess();
+  await page.click('text=Record endpoint');
+  await t.settle(5);
+  s = await t.state();
+  check('burette: hold to run, finish dropwise, endpoint accepted', s.index === 5 && s.score === want, `delivered ${v.toFixed(2)} mL, equivalence ${veq.toFixed(2)} mL`);
+
+  const answer = await page.evaluate(() => { const r = /** @type {any} */ (window).chemlab.screen.runner; return r.expected(r.step.action); });
+  await page.fill('#answer-input', String(answer.toFixed(4)));
+  await page.click('text=Check');
+  await page.waitForSelector('.sheet.results', { timeout: 12000 });
+  s = await t.state();
+  check('calculation accepted and results shown', s.done && s.score === want, `final score ${s.score}`);
+  if (shots) await page.screenshot({ path: `${out}/titration-results.png` });
+  check('no console errors (titration)', t.errors.length === 0, t.errors.join(' | '));
+  await page.close();
+}
+
+/* 2. Moving apparatus on the bench: drag an item, click an instrument, use a tool. */
+{
+  const t = await open('water-of-crystallisation');
+  const { page } = t;
+  await t.enter();
+  await t.dragItem('crucible', 'tripod');
+  await page.waitForTimeout(400);
+  let s = await t.state();
+  check('dragging apparatus to the wrong place is refused', s.index === 0 && s.score < 100, `score ${s.score}`);
+  const before = s.score;
+  await t.dragItem('crucible', 'balance');
+  await t.settle(1);
+  check('dragging the crucible onto the balance', (await t.state()).index === 1);
+  await t.clickItem('balance');
+  await t.settle(2);
+  check('clicking the balance records a mass', (await t.state()).index === 2);
+  await t.dragChip('hydrate', 'crucible');
+  await t.settle(3);
+  await t.clickItem('balance');
+  await t.settle(4);
+  await t.dragItem('crucible', 'tripod');
+  await t.settle(5);
+  await page.click('[data-chip="lighter"]');
+  await t.clickItem('burner');
+  await t.settle(6);
+  s = await t.state();
+  check('place on the tripod and light the burner with a tool', s.index === 6 && s.score === before, `score ${s.score}`);
+  if (shots) { await page.waitForTimeout(1200); await page.screenshot({ path: `${out}/hydrate-heating.png` }); }
+  check('no console errors (hydrate)', t.errors.length === 0, t.errors.join(' | '));
+  await page.close();
+}
+
+/* 3. Touch-sized layout: the same gestures on a phone-sized viewport. */
+{
+  const t = await open('acid-base-titration', { width: 390, height: 844 });
+  const { page } = t;
+  await t.enter();
+  await page.click('[data-chip="naoh"]');
+  await page.locator('canvas.bench').scrollIntoViewIfNeeded();
+  await t.clickItem('burette');
+  await t.settle(1);
+  check('phone layout: tap a chemical, tap the burette', (await t.state()).index === 1);
+  check('phone layout: the current step is shown above the bench', await page.locator('.now').isVisible());
+  check('no console errors (phone)', t.errors.length === 0, t.errors.join(' | '));
+  await page.close();
+}
+
+/* 4. Catalog: filter, search, open an experiment, go back. */
+{
+  const page = await browser.newPage({ viewport: { width: 1280, height: 860 }, deviceScaleFactor: 1 });
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(String(e.stack || e)));
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  await page.goto(`${base}/`);
+  await page.waitForSelector('.card');
+  const all = await page.locator('.card').count();
+  await page.fill('input[type="search"]', 'titration');
+  await page.waitForTimeout(250);
+  const found = await page.locator('.card').count();
+  check('catalog search narrows the list', found > 0 && found < all, `${found} of ${all}`);
+  await page.locator('.card').first().click();
+  await page.waitForSelector('.sheet.intro');
+  check('opening a card shows the pre-lab briefing', true);
+  await page.goBack();
+  await page.waitForSelector('.card');
+  check('back returns to the catalog', true);
+  check('no console errors (catalog)', errors.length === 0, errors.join(' | '));
+  await page.close();
+}
+
+await browser.close();
+server.close();
+console.log(failed ? `\n${failed} check(s) failed` : '\nAll interaction checks passed');
+process.exit(failed ? 1 : 0);

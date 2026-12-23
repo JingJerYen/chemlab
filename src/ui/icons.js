@@ -118,6 +118,8 @@ const UI = {
   search: `<circle cx="11" cy="11" r="6.500" ${line}/><path d="M16 16l4.500 4.500" ${line}/>`,
   atom: `<circle cx="12" cy="12" r="1.800" fill="currentColor"/><ellipse cx="12" cy="12" rx="9.500" ry="3.800" ${line}/><ellipse cx="12" cy="12" rx="9.500" ry="3.800" transform="rotate(60 12 12)" ${line}/><ellipse cx="12" cy="12" rx="9.500" ry="3.800" transform="rotate(120 12 12)" ${line}/>`,
   close: `<path d="M6 6l12 12M18 6L6 18" ${line}/>`,
+  help: `<circle cx="12" cy="12" r="8.500" ${line}/><path d="M9.600 9.400a2.500 2.500 0 1 1 3.600 2.300c-.800.500-1.200 1-1.200 1.900M12 16.600v.300" ${line}/>`,
+  hand: `<path d="M8 12V5.500a1.500 1.500 0 0 1 3 0V11V4.500a1.500 1.500 0 0 1 3 0V11V6a1.500 1.500 0 0 1 3 0v8c0 3.500-2 6-5.500 6-2.500 0-4-1-5.300-3.200L4.500 13.500a1.400 1.400 0 0 1 2.300-1.500z" ${line}/>`,
   drop: `<path d="M12 3.500c3.500 4.500 6 7.300 6 10.500a6 6 0 0 1-12 0c0-3.200 2.500-6 6-10.500z" ${line}/>`,
 };
 

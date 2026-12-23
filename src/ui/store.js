@@ -3,8 +3,8 @@
 
 const KEY = 'chemlab:v1';
 
-/** @type {{done: Record<string, {score: number, stars: number}>, muted: boolean, mode: 'practice' | 'exam'}} */
-let state = { done: {}, muted: false, mode: 'practice' };
+/** @type {{done: Record<string, {score: number, stars: number}>, muted: boolean, mode: 'practice' | 'exam', coached: boolean}} */
+let state = { done: {}, muted: false, mode: 'practice', coached: false };
 
 try {
   const raw = localStorage.getItem(KEY);
@@ -37,6 +37,14 @@ export const store = {
   },
   set mode(v) {
     state.mode = v;
+    save();
+  },
+  /** True once the "how the bench works" card has been dismissed. */
+  get coached() {
+    return state.coached;
+  },
+  set coached(v) {
+    state.coached = v;
     save();
   },
   /** Keep the best result for an experiment. */

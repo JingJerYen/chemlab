@@ -508,8 +508,11 @@ export interface MicroDef {
   species: Record<string, SpeciesDef>;
   /** Free-moving particles to start with. */
   init: Record<string, number>;
-  /** Solid blocks: particles that sit in a lattice until a rule consumes them. */
-  lattice?: { species: string; rows?: number; cols?: number; at?: 'bottom' | 'left' | 'right' }[];
+  /**
+   * Solid blocks: particles that sit in a lattice until a rule consumes them. `alt` alternates a second
+   * species in a checkerboard (an ionic lattice). Several blocks on the same side stack up.
+   */
+  lattice?: { species: string; alt?: string; rows?: number; cols?: number; at?: 'bottom' | 'left' | 'right' }[];
   rules?: MicroRule[];
   /** Species that settle and pile up (precipitates). */
   sink?: string[];

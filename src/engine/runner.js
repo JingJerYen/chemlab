@@ -141,14 +141,22 @@ export class Runner {
 
   /* ---------------------------------------------------------------- gestures */
 
-  /** A gesture may land on something inside the intended target; offer the ancestors too. */
+  /**
+   * A gesture may land on something inside the intended target, or on one of several stacked
+   * items (`also`); offer the ancestors and the other items under the pointer too.
+   */
   candidates(p) {
     const field = p.type === 'add' ? 'to' : p.type === 'use' ? 'on' : p.type === 'drag' ? 'to' : 'item';
-    const out = [p];
-    let it = this.scene.item(p[field]);
-    for (let i = 0; i < 4 && it && it.parent; i++) {
-      out.push({ ...p, [field]: it.parent });
-      it = this.scene.item(it.parent);
+    const { also = [], ...base } = p;
+    const seen = new Set();
+    const out = [];
+    for (const id of [base[field], ...also]) {
+      let cur = id;
+      for (let i = 0; i < 5 && cur && !seen.has(cur); i++) {
+        seen.add(cur);
+        out.push({ ...base, [field]: cur });
+        cur = this.scene.item(cur)?.parent;
+      }
     }
     return out;
   }
@@ -173,7 +181,7 @@ export class Runner {
       return true;
     }
     if (p.type === 'tap' && !cands.some((c) => this.tappable.has(c.item))) return false;
-    this.wrong(p, cands);
+    this.wrong(cands[0], cands);
     return false;
   }
 

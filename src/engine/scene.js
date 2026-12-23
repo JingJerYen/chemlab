@@ -630,27 +630,29 @@ export class Scene {
   }
 
   /**
-   * Smallest item whose box contains the point.
+   * Every item whose box contains the point, smallest first. Apparatus is often stacked
+   * (a crucible on a tripod over a burner), so one point can mean several things.
    * @param {number} x
    * @param {number} y
    * @param {string | null} [exclude]
    * @param {number} [pad]
    */
-  hit(x, y, exclude = null, pad = 6) {
-    let best = null;
-    let bestArea = Infinity;
+  hits(x, y, exclude = null, pad = 6) {
+    /** @type {{it: any, area: number}[]} */
+    const out = [];
     for (const it of this.items.values()) {
       if (it.kind.role === 'link' || it.s.visible < 0.5 || it.id === exclude) continue;
       if (exclude && this.isInside(it, exclude)) continue;
       const b = this.bbox(it, pad);
       if (x < b[0] || x > b[2] || y < b[1] || y > b[3]) continue;
-      const area = (b[2] - b[0]) * (b[3] - b[1]);
-      if (area < bestArea) {
-        best = it;
-        bestArea = area;
-      }
+      out.push({ it, area: (b[2] - b[0]) * (b[3] - b[1]) });
     }
-    return best;
+    return out.sort((a, b) => a.area - b.area).map((o) => o.it);
+  }
+
+  /** Smallest item whose box contains the point. */
+  hit(x, y, exclude = null, pad = 6) {
+    return this.hits(x, y, exclude, pad)[0] || null;
   }
 
   isInside(it, ancestorId) {
@@ -669,26 +671,32 @@ export class Scene {
     return { x: v[0] + ((clientX - r.left) / r.width) * (v[2] - v[0]), y: v[1] + ((clientY - r.top) / r.height) * (v[3] - v[1]) };
   }
 
-  /** Item under a client point, or null (used by shelf drags). */
-  itemAtClient(clientX, clientY, pad = 14) {
+  /** Items under a client point, smallest first (used by shelf drags). */
+  itemsAtClient(clientX, clientY, pad = 14) {
     const r = this.cv.getBoundingClientRect();
-    if (clientX < r.left || clientX > r.right || clientY < r.top || clientY > r.bottom) return null;
+    if (clientX < r.left || clientX > r.right || clientY < r.top || clientY > r.bottom) return [];
     const p = this.toBench(clientX, clientY);
-    return this.hit(p.x, p.y, null, pad);
+    return this.hits(p.x, p.y, null, pad);
+  }
+
+  /** Item under a client point, or null. */
+  itemAtClient(clientX, clientY, pad = 14) {
+    return this.itemsAtClient(clientX, clientY, pad)[0] || null;
   }
 
   /* ---------------------------------------------------------------- pointer */
 
   bind() {
     const cv = this.cv;
-    /** @type {{it: any, x: number, y: number, moved: boolean, id: number} | null} */
+    /** @type {{it: any, also: string[], x: number, y: number, moved: boolean, id: number} | null} */
     let press = null;
     const down = (e) => {
       if (this.locked) return;
       const p = this.toBench(e.clientX, e.clientY);
-      const it = this.hit(p.x, p.y);
+      const under = this.hits(p.x, p.y);
+      const it = under[0];
       if (!it) return;
-      press = { it, x: p.x, y: p.y, moved: false, id: e.pointerId };
+      press = { it, also: under.slice(1).map((o) => o.id), x: p.x, y: p.y, moved: false, id: e.pointerId };
       try { cv.setPointerCapture(e.pointerId); } catch { /* ignore */ }
     };
     const move = (e) => {
@@ -701,7 +709,14 @@ export class Scene {
       }
       const dx = p.x - press.x;
       const dy = p.y - press.y;
-      if (!press.moved && Math.hypot(dx, dy) > 7) press.moved = true;
+      if (!press.moved && Math.hypot(dx, dy) > 7) {
+        press.moved = true;
+        // dragging something fixed (a thermometer in a beaker): pick up the movable item under it instead
+        if (!press.it.kind.movable) {
+          const alt = press.also.map((id) => this.items.get(id)).find((o) => o && o.kind.movable);
+          if (alt) press.it = alt;
+        }
+      }
       if (press.moved && press.it.kind.movable) {
         press.it.drag = { x: dx, y: dy };
         const over = this.hit(p.x, p.y, press.it.id, 14);
@@ -717,16 +732,17 @@ export class Scene {
       const p = this.toBench(e.clientX, e.clientY);
       this.dropHover = null;
       if (pr.moved && pr.it.kind.movable) {
-        const over = this.hit(p.x, p.y, pr.it.id, 14);
+        const overs = this.hits(p.x, p.y, pr.it.id, 14);
+        const over = overs[0];
         const d = pr.it.drag || { x: 0, y: 0 };
         pr.it.drag = null;
         // glide back; the runner re-parents the item if the drop was a valid placement
         pr.it.mv = { x: d.x, y: d.y, t0: this.time, dur: 0.3 };
         pr.it.ax = d.x;
         pr.it.ay = d.y;
-        if (over && this.onAction) this.onAction({ type: 'drag', item: pr.it.id, to: over.id });
+        if (over && this.onAction) this.onAction({ type: 'drag', item: pr.it.id, to: over.id, also: overs.slice(1).map((o) => o.id) });
       } else if (!pr.moved && this.onAction) {
-        this.onAction({ type: 'tap', item: pr.it.id });
+        this.onAction({ type: 'tap', item: pr.it.id, also: pr.also });
       }
     };
     const leave = () => {

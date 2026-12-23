@@ -1,0 +1,108 @@
+# ChemLab
+
+A virtual chemistry lab that runs in the browser. Students rehearse a practical on an animated bench
+before they do it for real: they pick up the reagents, work the apparatus, read the instruments, answer
+the questions a demonstrator would ask and do the calculation, with hints when they are stuck.
+
+The catalog runs from first high-school practicals (flame tests, making salts, rates of reaction) through
+advanced courses (redox titrations, calorimetry, electrochemistry, organic preparations) to
+university lab courses (potentiometric and complexometric titrations, spectrophotometry, kinetics, synthesis
+and purification).
+
+<!-- DEMO -->
+
+## What a session looks like
+
+1. **Pre-lab briefing.** Aim, background, hazards and the protective equipment to put on. The student
+   cannot enter the lab without the right PPE.
+2. **At the bench.** Each step of the procedure is carried out by hand: drag a bottle onto a flask, light
+   the burner, run a burette into a flask one drop at a time, start and stop a stopwatch, weigh a crucible.
+   The bench responds the way the real chemistry does: colours change, precipitates form and settle, gases
+   bubble off, flames take the colour of the metal, crystals grow.
+3. **Particle view.** A second panel shows what the atoms, ions and molecules are doing at the same moment.
+4. **Hints and feedback.** Hints come in stages (a nudge, then the method, then exactly what to do) and
+   cost a few marks. A wrong move is refused with an explanation of why it is wrong in a real lab.
+5. **Lab notebook.** Observations, equations, recorded data and graphs build up as the student works.
+6. **Results.** A score out of 100, the key takeaways and a link to the next experiment.
+
+Two modes: **Practice** shows every instruction; **Exam** hides the procedure so the student has to work
+from memory.
+
+## Run it locally
+
+No build step. It is a static site made of ES modules.
+
+```bash
+npm install
+```
+
+```bash
+npm run dev
+```
+
+Then open http://localhost:5173. Any static file server pointed at the repository root works too.
+
+## Checks
+
+```bash
+npm test
+```
+
+This regenerates the experiment index, type-checks the code (`tsc --checkJs`) and validates every
+experiment file (references, state keys, colours, answers that can actually be computed).
+
+Two browser tests use Playwright (install it separately if you do not have it):
+
+```bash
+node scripts/playthrough.mjs
+```
+
+plays every experiment from start to finish in a headless browser and fails if a step cannot be completed,
+a perfect run does not score 100, or anything is logged to the console.
+
+```bash
+node scripts/interact.mjs
+```
+
+drives the interface with real mouse gestures (drag from the shelf, click to arm, hold the burette tap,
+type an answer) on desktop and phone-sized viewports.
+
+## Adding an experiment
+
+An experiment is one declarative file in `experiments/<level>/<id>.js`: the apparatus on the bench, the
+reagents on the shelf, and a list of steps with the visible effects of each. The engine handles drawing,
+animation, gestures, hints, scoring and the notebook.
+
+Read [docs/AUTHORING.md](docs/AUTHORING.md) for the full reference, then copy one of the reference
+experiments named there. After adding a file run `npm run index`.
+
+## Layout
+
+```
+index.html            entry page
+css/app.css           all styling (light and dark themes)
+src/main.js           router and boot
+src/registry.js       loads the experiment catalog
+src/define.js         helper used by experiment files
+src/types.d.ts        the experiment schema
+src/engine/           bench renderer, apparatus, particle view, step runner, chemistry helpers, sound
+src/ui/               catalog screen, lab screen, graphs, icons
+experiments/          the catalog: hs/ (high school), adv/ (advanced), uni/ (university)
+scripts/              dev server, index generator, validator, browser tests
+docs/AUTHORING.md     how to write an experiment
+```
+
+## Deploying
+
+The site is static, so any static host works. The included workflow
+(`.github/workflows/pages.yml`) runs the checks and publishes to GitHub Pages on every push to `main`
+(enable Pages with "GitHub Actions" as the source in the repository settings).
+
+## A note on safety
+
+ChemLab is a rehearsal tool. It does not replace a risk assessment, a teacher's or demonstrator's
+instructions, or the safety data sheets for the chemicals you will actually use.
+
+## Licence
+
+MIT. See [LICENSE](LICENSE).
