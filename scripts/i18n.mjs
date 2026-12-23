@@ -55,6 +55,29 @@ async function dump() {
   process.stdout.write(JSON.stringify({ exps: out, kept: keptTexts() }));
 }
 
+const NUMERALS = ['零', '一', '二兩', '三', '四', '五', '六', '七', '八', '九', '十'];
+
+/**
+ * A translation must carry the same formulae (the `...` spans) and the same numbers as the English. A
+ * small whole number may be written as a Chinese numeral ("Group 1" as 第一族).
+ */
+function lostInTranslation(en, zh) {
+  const spans = (s) => new Set(s.match(/`[^`]*`/g) || []);
+  const a = spans(en);
+  const b = spans(zh);
+  const formula = [...a].find((x) => !b.has(x)) || [...b].find((x) => !a.has(x));
+  if (formula) return `formula ${formula} is not in both languages`;
+  const plain = (s) => s.replace(/`[^`]*`/g, '');
+  const text = plain(zh);
+  for (const n of plain(en).match(/\d+(?:\.\d+)?/g) || []) {
+    if (text.includes(n)) continue;
+    const words = NUMERALS[Number(n)];
+    if (words && [...words].some((w) => text.includes(w))) continue;
+    return `number ${n} is missing from the Chinese`;
+  }
+  return '';
+}
+
 function run(lang) {
   const r = spawnSync(process.execPath, [self, '--dump', ...args], { env: { ...process.env, CHEMLAB_LANG: lang }, maxBuffer: 1 << 28, encoding: 'utf8' });
   if (r.status !== 0) {
@@ -101,6 +124,8 @@ else {
         done++;
         const m = SIMPLIFIED.exec(b[2]);
         if (m) errs.push(`${path}: Simplified character “${m[0]}” in ${JSON.stringify(b[2].slice(0, 60))}`);
+        const lost = lostInTranslation(value, b[2]);
+        if (lost) errs.push(`${path}: ${lost}: ${JSON.stringify(value.slice(0, 60))} / ${JSON.stringify(b[2].slice(0, 40))}`);
       } else if (kept.has(value)) done++;
       else errs.push(`${path}: not translated: ${JSON.stringify(value.slice(0, 70))}`);
     }

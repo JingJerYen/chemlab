@@ -116,6 +116,9 @@ node scripts/i18n.mjs <id> ...
 ```
 
 lists every text that still has no Chinese version, any Simplified character, and any data label collision.
+It also compares each translation with its English: the same `` `formula` `` spans must be in both, and
+every number in the English must be in the Chinese (a small whole number may be a Chinese numeral, as in
+第一族 for Group 1). A report here usually means a quantity was dropped or two translations were swapped.
 
 ```bash
 CHEMLAB_LANG=zh node scripts/validate.mjs <id> ...
