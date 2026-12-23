@@ -38,7 +38,7 @@ export default defineExperiment({
     "**Boyle's law**: for a fixed amount of gas at constant temperature, pressure is inversely proportional to volume, `pV = constant`.",
     'A plot of p against 1/V is therefore a straight line through the origin.',
   ],
-  equations: ['p1V1 -> p2V2'],
+  equations: ['p1V1 = p2V2'],
   safety: ['Do not exceed the maximum pressure marked on the apparatus.', 'Wear eye protection whenever a gas is under pressure.'],
   reagents: [],
   scene: [

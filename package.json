@@ -12,8 +12,9 @@
     "validate": "node scripts/validate.mjs",
     "playthrough": "node scripts/playthrough.mjs",
     "interact": "node scripts/interact.mjs",
-    "test": "npm run index && npm run check && npm run validate",
-    "e2e": "node scripts/playthrough.mjs && node scripts/interact.mjs"
+    "test": "npm run index && npm run check && npm run validate && npm run balance",
+    "e2e": "node scripts/playthrough.mjs && node scripts/interact.mjs",
+    "balance": "node scripts/balance.mjs"
   },
   "devDependencies": {
     "typescript": "^5.6.0"

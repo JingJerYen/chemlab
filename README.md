@@ -48,8 +48,9 @@ Then open http://localhost:5173. Any static file server pointed at the repositor
 npm test
 ```
 
-This regenerates the experiment index, type-checks the code (`tsc --checkJs`) and validates every
-experiment file (references, state keys, colours, answers that can actually be computed).
+This regenerates the experiment index, type-checks the code (`tsc --checkJs`), validates every
+experiment file (references, state keys, colours, answers that can actually be computed) and checks that
+every chemical equation in the catalog is balanced for atoms and charge.
 
 Two browser tests use Playwright (install it separately if you do not have it):
 
