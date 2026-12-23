@@ -74,7 +74,7 @@ export function openLab(root, exp, opts) {
     h('aside.proc', null, el.procHead, el.steps),
     h('section.stage', null,
       el.now,
-      h('div.bench-wrap', null, bench, el.benchList, el.toast, el.obs, el.coach),
+      h('div.bench-zone', null, h('div.bench-wrap', null, bench, el.benchList, el.toast, el.coach), el.obs),
       el.dock,
       el.shelf),
     h('aside.side', null,
@@ -169,7 +169,7 @@ export function openLab(root, exp, opts) {
     hideOverlay();
     ui.graphSeen = false;
     ui.tab = 'notebook';
-    el.obs.classList.remove('show');
+    el.obs.classList.remove('show', 'has');
     boot(0);
   }
 
@@ -191,6 +191,7 @@ export function openLab(root, exp, opts) {
             runner.mode = ui.mode;
             renderMode();
             renderProcedure();
+            renderDock(); // its tip names the kind of step, which exam mode must hide
           },
         }, label)));
   }
@@ -311,7 +312,7 @@ export function openLab(root, exp, opts) {
       (entry.observe ? `<div class="obs-line">${icon('eye', 15)}<span>${rich(entry.observe)}</span></div>` : '') +
       entry.equations.map((q) => `<div class="eq">${fmtHTML(q)}</div>`).join('') +
       (entry.explain ? `<div class="obs-why">${rich(entry.explain)}</div>` : '');
-    el.obs.classList.add('show');
+    el.obs.classList.add('show', 'has');
     clearTimeout(ui.obsTimer);
     ui.obsTimer = setTimeout(() => el.obs.classList.remove('show'), 9000);
   }

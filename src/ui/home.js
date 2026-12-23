@@ -145,7 +145,7 @@ export function openHome(root, exps, opts) {
     const list = exps.filter((e) =>
       (f.level === 'all' || e.level === f.level) &&
       (f.field === 'all' || e.field === f.field) &&
-      (!f.q || [e.title, e.subtitle, e.topics.join(' '), e.field, e.objective].join(' ').toLowerCase().includes(f.q)));
+      (!f.q || [e.title, e.subtitle, e.topics.join(' '), e.field, FIELD_NAMES[e.field], LEVEL_NAMES[e.level], e.objective].join(' ').toLowerCase().includes(f.q)));
     count.textContent = list.length === exps.length ? tr(`${exps.length} experiments`, `共 ${exps.length} 個實驗`) : tr(`${list.length} of ${exps.length} experiments`, `符合 ${list.length} 個，共 ${exps.length} 個實驗`);
     let lastLevel = '';
     mount(grid, list.length ? list.flatMap((e) => {
