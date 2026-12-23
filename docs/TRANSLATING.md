@@ -95,6 +95,11 @@ If a short label really is the same in both languages, say so, so the checker kn
 3. English-only grammar must not leak into the Chinese: lower-casing a name, adding a plural `s`,
    choosing `a` or `an`. Build the Chinese sentence separately.
 4. Do not change the structure of the experiment: same steps, same actions, same effects.
+5. A string that is both shown and used as a lookup key stays in English where it is the key. When a
+   helper builds a data label from a name (`` `pH of ${name}` ``, read back as `d['pH of vinegar']`), keep
+   `name` English and pass the Chinese name alongside it, to be used only in the Chinese half of the `tr`.
+6. The tool and the checker skip text with no lower-case word in it. A title in capitals that is drawn on
+   an instrument (`title: 'PRESSURE'`) has to be wrapped by hand.
 
 ## Style
 
@@ -317,3 +322,30 @@ Use these terms so the whole catalog reads as one book.
 | vanadium, ammonium vanadate(V) | 釩, 偏釩酸銨 |
 | Tollens' reagent, Fehling's solution | 多侖試劑, 斐林試劑 |
 | deionised water | 去離子水 |
+
+### Settled while translating the catalog
+
+| English | 中文 |
+|---|---|
+| ionic equation | 離子反應式 |
+| spectator ion | 旁觀離子 |
+| limiting reagent | 限量試劑 |
+| particle view | 粒子示意圖 |
+| click | 點一下 |
+| pipette filler | 安全吸球 |
+| meniscus | 彎月面 |
+| graduation mark | 標線 |
+| weighing by difference | 差重法 |
+| anti-bumping granules, bumping | 沸石, 突沸 |
+| receiver (distillation) | 接收瓶 |
+| to vent a separating funnel | 洩壓 |
+| cuvette | 比色槽 |
+| best-fit line, gradient | 最適直線, 斜率 |
+| halide ion | 鹵素離子 |
+| silver bromide's "cream" | 淡黃色 |
+| formula unit | 化學式單位 |
+| baseline (chromatography) | 起始線 |
+| e.m.f., electrode potential | 電動勢, 電極電位 |
+| Group 7, Group 2 | 第 17 族, 第 2 族 |
+| Henderson-Hasselbalch equation | 韓德森–哈塞巴赫方程式 |
+| Freundlich, Langmuir | kept in Latin letters |
