@@ -27,6 +27,8 @@ export function openLab(root, exp, opts) {
     mode: store.mode,
     /** @type {{kind: 'add' | 'use' | 'item', id: string, load?: string} | null} what is in the hand, and what that holds */
     armed: null,
+    /** the thing on a shelf that the next move is about */
+    next: '',
     /** @type {{tool: string, reagent: string} | null} a pipette being filled at the bench */
     drawing: null,
     /** @type {HTMLElement | null} the picked-up thing that follows a mouse */
@@ -110,6 +112,41 @@ export function openLab(root, exp, opts) {
   root.className = 'app lab-screen';
 
   /** Where the browser allows it (not on an iPhone), go full screen and hold the screen sideways. */
+  /**
+   * On a phone, going into the lab takes the whole screen: the browser's bars and the system's status bar
+   * go away, and where the browser allows it the screen is held sideways. Needs the tap it is called from.
+   */
+  function phoneFull() {
+    const de = document.documentElement;
+    const phone = matchMedia('(pointer: coarse)').matches && Math.min(window.screen.width, window.screen.height) <= 600;
+    const app = matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;
+    if (!phone || app || document.fullscreenElement || !de.requestFullscreen) return;
+    de.requestFullscreen({ navigationUI: 'hide' }).then(() => /** @type {any} */ (window.screen.orientation).lock('landscape')).catch(() => { /* not allowed here: the lab works in the browser's own frame */ });
+  }
+
+  /** Show, at each end of a shelf, whether there is more of it to scroll to. */
+  function railEdges(rail) {
+    const box = /** @type {HTMLElement | null} */ (rail.querySelector('.rail-items'));
+    if (!box) return;
+    const row = el.shelf.classList.contains('strips');
+    const at = row ? box.scrollLeft : box.scrollTop;
+    const room = row ? box.scrollWidth - box.clientWidth : box.scrollHeight - box.clientHeight;
+    rail.classList.toggle('more-before', at > 4);
+    rail.classList.toggle('more-after', at < room - 4);
+  }
+
+  /** Bring a thing on a shelf into view without moving anything else. */
+  function reveal(chip) {
+    const box = /** @type {HTMLElement | null} */ (chip && chip.parentElement);
+    if (!chip || !box) return;
+    const c = chip.getBoundingClientRect();
+    const b = box.getBoundingClientRect();
+    if (c.top < b.top) box.scrollTop -= b.top - c.top + 4;
+    else if (c.bottom > b.bottom) box.scrollTop += c.bottom - b.bottom + 4;
+    if (c.left < b.left) box.scrollLeft -= b.left - c.left + 4;
+    else if (c.right > b.right) box.scrollLeft += c.right - b.right + 4;
+  }
+
   async function goLandscape() {
     try {
       await document.documentElement.requestFullscreen();
@@ -140,6 +177,13 @@ export function openLab(root, exp, opts) {
   compact.addEventListener('change', placeNow);
 
   const scene = new Scene(bench);
+  // a short screen gives less of itself to the air above the apparatus, and more to the apparatus
+  const roomy = () => {
+    scene.headroom = compact.matches ? 84 : 118;
+    scene.resize();
+  };
+  roomy();
+  compact.addEventListener('change', roomy);
   const micro = new Micro(microCv);
   /** @type {Runner} */
   let runner;
@@ -187,6 +231,8 @@ export function openLab(root, exp, opts) {
         clearPulse();
         if (ex.shelf) $(`[data-chip="${ex.shelf}"]`, el.shelf)?.classList.add('pulse');
         if (ex.via) $(`[data-chip="${ex.via}"]`, el.shelf)?.classList.add('pulse');
+        // what the hint points at may be further along the shelf
+        reveal($(`[data-chip="${ex.via || ex.shelf}"]`, el.shelf));
       })
       .on('mistake', () => {
         bench.classList.remove('shake');
@@ -459,6 +505,7 @@ export function openLab(root, exp, opts) {
     el.railChem.hidden = !chems.length;
     el.railTool.hidden = !tools.length;
     for (const chip of el.shelf.querySelectorAll('.chip')) bindChip(/** @type {HTMLElement} */ (chip));
+    for (const rail of [el.railChem, el.railTool]) rail.querySelector('.rail-items')?.addEventListener('scroll', () => railEdges(rail), { passive: true });
     fitRails();
   }
 
@@ -479,7 +526,8 @@ export function openLab(root, exp, opts) {
       const sh = parseFloat(cs.getPropertyValue('--slot-h')) || 116;
       const count = (rail) => rail.querySelector('.rail-items')?.childElementCount || 0;
       const head = (rail) => /** @type {HTMLElement} */ (rail.firstElementChild).offsetHeight || 26;
-      const cols = (rail) => Math.min(3, Math.ceil(count(rail) / Math.max(1, Math.floor((H - head(rail) - 4) / sh))));
+      // beside the bench each is one narrow column that scrolls: the bench keeps the width
+      const cols = (_rail) => 1;
       const beside = Math.min((W - rails.reduce((a, r) => a + cols(r) * sw + 8, 0)) / BENCH_W, H / BENCH_H);
       const along = Math.min(W / BENCH_W, (H - rails.length * (sh + 6)) / BENCH_H);
       const strips = along > beside * 1.05;
@@ -492,6 +540,8 @@ export function openLab(root, exp, opts) {
       }
     }
     scene.resize();
+    if (ui.next) reveal($(`[data-chip="${ui.next}"]`, el.shelf));
+    for (const rail of [el.railChem, el.railTool]) railEdges(rail);
   }
 
   /**
@@ -606,6 +656,7 @@ export function openLab(root, exp, opts) {
     const a = /** @type {any} */ (runner && !runner.done && exp.steps[runner.index] ? exp.steps[runner.index].action : null);
     const show = !!a && a.type === 'add' && !(ui.mode === 'exam' && !ui.revealed) && !runner.session && !runner.busy;
     el.guide.hidden = !show;
+    ui.next = '';
     // over the bench on a phone, where there is nothing else; with the advice under the bench otherwise
     const wrap = /** @type {HTMLElement} */ (el.toast.parentElement);
     if (compact.matches) {
@@ -626,6 +677,10 @@ export function openLab(root, exp, opts) {
         tr(`Click the ${to.toLowerCase()}`, zh`點${to}`)]
       : [tr(`Take the ${rn} bottle`, zh`拿${rn}的瓶子`), tr(`Click the ${to.toLowerCase()}`, zh`點${to}`)];
     mount(el.guide, parts.map((p, i) => h('span', { class: i < at ? 'done' : i === at ? 'on' : '' }, h('b', null, String(i + 1)), p)));
+    // the thing the next move is about is scrolled into view on its shelf
+    const next = t ? (at === 0 ? t.id : at === 1 ? a.reagent : '') : at === 0 ? a.reagent : '';
+    ui.next = next;
+    if (next) reveal($(`[data-chip="${next}"]`, el.shelf));
   }
 
   function disarm() {
@@ -1044,7 +1099,7 @@ export function openLab(root, exp, opts) {
           h('h3', null, tr('Put on your protective equipment', '穿戴防護裝備')),
           h('p.muted', null, tr('Choose what this experiment needs before you go in.', '進實驗室之前，先選出這個實驗需要的裝備。')),
           ppe, msg,
-          h('button.btn.primary.big', { type: 'button', onclick: enter }, tr('Enter the lab', '進入實驗室'))))));
+          h('button.btn.primary.big', { type: 'button', onclick: () => { phoneFull(); enter(); } }, tr('Enter the lab', '進入實驗室'))))));
     el.overlay.hidden = false;
   }
 
@@ -1169,6 +1224,7 @@ export function openLab(root, exp, opts) {
       document.removeEventListener('keydown', onKey);
       document.removeEventListener('pointermove', onFollow);
       compact.removeEventListener('change', placeNow);
+      compact.removeEventListener('change', roomy);
       if (ui.follow) ui.follow.remove();
       roRail && roRail.disconnect();
       ro && ro.disconnect();

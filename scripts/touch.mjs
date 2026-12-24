@@ -49,6 +49,11 @@ const coach = page.locator('.coach:not([hidden])');
 if (await coach.count()) await coach.locator('button').tap();
 
 // 1. tap the bottle, then tap the apparatus
+{
+  const rails = await page.evaluate(() => [...document.querySelectorAll('.rail')].filter((r) => r.offsetParent).map((r) => ({ w: r.getBoundingClientRect().width, cols: getComputedStyle(r.querySelector('.rail-items')).gridTemplateColumns.split(' ').length, pan: getComputedStyle(r.querySelector('.chip')).touchAction })));
+  const benchW = await page.evaluate(() => document.querySelector('canvas.bench').getBoundingClientRect().width / innerWidth);
+  check('each shelf is one narrow column that scrolls, and the bench keeps the width', rails.length > 0 && rails.every((r) => r.w <= 80 && r.cols === 1 && r.pan === 'pan-y') && benchW > 0.75, `${JSON.stringify(rails)} bench ${Math.round(benchW * 100)}%`);
+}
 await tapChip('naoh');
 await tapItem('burette');
 await settle(1);
@@ -135,6 +140,9 @@ check('answer a question by tapping', (await state()).index === 4);
   await page.locator('.drawer-btn').first().tap();
   await page.waitForTimeout(350);
   check('and slides away again', await page.evaluate(() => document.querySelector('.proc').getBoundingClientRect().right <= 1));
+  check('going into the lab on a phone took the whole screen', await page.evaluate(() => !!document.fullscreenElement));
+  await page.evaluate(() => document.exitFullscreen().catch(() => {}));
+  await page.waitForTimeout(200);
   // upright, the phone only asks to be turned
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(200);

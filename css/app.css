@@ -404,6 +404,15 @@ canvas.meniscus { flex: none; width: 200px; height: 132px; border-radius: 10px; 
 .bench-row > .bench-wrap { flex: 1 1 0; min-width: 0; }
 .rail { --slot-w: 94px; --slot-h: 116px; --art-h: 66px; flex: none; min-height: 0; display: flex; flex-direction: column; background: #16212b; color: #e7eef2; }
 .rail[hidden] { display: none; }
+.rail { position: relative; }
+/* more of a shelf than fits: it scrolls, and each end says so */
+.rail::before, .rail::after { content: ''; position: absolute; left: 0; right: 0; height: 30px; pointer-events: none; opacity: 0; transition: opacity 0.15s; z-index: 2; background-repeat: no-repeat; background-position: center; background-size: 14px 8px; }
+.rail::after { bottom: 0; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 8'%3E%3Cpath d='M1 1l6 6 6-6' fill='none' stroke='%23ffffff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"), linear-gradient(rgba(22, 33, 43, 0), #16212b 70%); background-size: 14px 8px, 100% 100%; background-position: center 16px, center; }
+.rail::before { top: 26px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 8'%3E%3Cpath d='M1 7l6-6 6 6' fill='none' stroke='%23ffffff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"), linear-gradient(#16212b 30%, rgba(22, 33, 43, 0)); background-size: 14px 8px, 100% 100%; background-position: center 6px, center; }
+.rail.more-after::after, .rail.more-before::before { opacity: 1; }
+.strips .rail::before, .strips .rail::after { display: none; }
+.bench-row:not(.strips) .chip { touch-action: pan-y; }
+.strips .chip { touch-action: pan-x; }
 .rail-chem { border-right: 1px solid #2c3d4b; }
 .rail-tool { border-left: 1px solid #2c3d4b; }
 .rail h3 { flex: none; margin: 0; padding: 9px 6px 6px; text-align: center; white-space: nowrap; font: 500 10.5px/1 var(--f-mono); text-transform: uppercase; letter-spacing: 0.08em; color: #9fb0bc; }
@@ -652,6 +661,7 @@ table.data { width: 100%; border-collapse: collapse; font-size: 13.5px; backgrou
   .bench-wrap { height: auto; }
   .rail { --slot-w: 68px; --slot-h: 76px; --art-h: 40px; }
   .rail h3 { padding: 6px 4px 3px; font-size: 10px; }
+  .rail::before { top: 19px; }
   .chip { padding: 3px 2px 2px; gap: 2px; }
   .chip .chip-text strong { font-size: 10.5px; line-height: 1.1; }
   .chip .chip-text small { display: none; }

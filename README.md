@@ -37,7 +37,7 @@ carried to the flask and run in, leaning in from the side when the flask stands 
 which one comes next.
 
 On a phone the bench is worked sideways and is the whole screen: nothing scrolls. The shelf is on the left,
-the rack on the right, the current step in the top bar, and the step list and the notebook slide in over the
+the rack on the right, each one narrow column that scrolls up and down so that the bench keeps the width, the current step in the top bar, and the step list and the notebook slide in over the
 bench when asked for. When something has to be controlled by hand, its controls stand where the shelf and
 the rack were, under the thumb. Held upright, a phone only asks to be turned (a browser that allows it can
 be sent full screen and locked sideways from there; an iPhone has to be turned by hand). Drag a bottle onto
@@ -55,7 +55,8 @@ connection.
 - **Chrome or Edge on a computer:** the **Install app** button in the catalog, or the install icon at the
   end of the address bar.
 - **Android:** the **Install app** button, or the browser menu, then *Add to Home screen*. The installed app
-  always opens sideways.
+  always opens sideways and full screen, with no status bar. In the browser, going into a lab on a phone
+  takes the whole screen too.
 - **iPhone or iPad:** in Safari, the Share button, then *Add to Home Screen*. (The **Install app** button
   shows these directions; Safari has no install dialog, and cannot be locked sideways.)
 

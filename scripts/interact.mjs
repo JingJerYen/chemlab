@@ -312,7 +312,7 @@ async function open(id, viewport = { width: 1440, height: 900 }) {
     const icons = await Promise.all(m.icons.map(async (i) => (await fetch(new URL(i.src, l.href))).ok));
     return { name: m.short_name, display: m.display, start: m.start_url, sizes: m.icons.map((i) => i.sizes).join(), maskable: m.icons.some((i) => i.purpose === 'maskable'), icons: icons.every(Boolean), touch: !!document.querySelector('link[rel=apple-touch-icon]') };
   });
-  check('the page has an app manifest with icons a launcher can use', man.name === 'ChemLab' && man.display === 'standalone' && man.start === './' && /192x192/.test(man.sizes) && /512x512/.test(man.sizes) && man.maskable && man.icons && man.touch, JSON.stringify(man));
+  check('the page has an app manifest with icons a launcher can use', man.name === 'ChemLab' && man.display === 'fullscreen' && man.start === './' && /192x192/.test(man.sizes) && /512x512/.test(man.sizes) && man.maskable && man.icons && man.touch, JSON.stringify(man));
   check('no install button until the browser offers to install', await page.locator('.install-btn').isHidden());
   const asked = await page.evaluate(async () => {
     const e = /** @type {any} */ (new Event('beforeinstallprompt', { cancelable: true }));
