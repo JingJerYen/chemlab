@@ -815,10 +815,11 @@ export function openLab(root, exp, opts) {
       runner.outcomes.map((o) => {
         const u = o.unit ? ` <span class="u">${fmtHTML(o.unit)}</span>` : '';
         const d = o.yours - o.ref;
-        const same = Math.abs(d) < 0.5 * Math.pow(10, -o.digits);
+        // judged on the figures as they are shown, so two equal numbers are never called different
+        const same = o.yours.toFixed(o.digits) === o.ref.toFixed(o.digits);
         const pct = o.ref ? Math.abs(d / o.ref) * 100 : 0;
         const how = same
-          ? tr('no difference', '沒有差別')
+          ? tr('no measurable difference', '沒有可測得的差別')
           : tr(`${pct.toFixed(1)}% too ${Math.abs(o.yours) > Math.abs(o.ref) ? 'large' : 'small'}`, `${Math.abs(o.yours) > Math.abs(o.ref) ? '偏大' : '偏小'} ${pct.toFixed(1)}%`);
         return h('div.outcome-row', { class: same ? 'great' : pct < 1 ? 'ok' : 'bad' },
           h('strong', { html: rich(o.label) }),

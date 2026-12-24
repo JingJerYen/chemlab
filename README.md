@@ -76,6 +76,12 @@ handle it is graded and has consequences:
 Each operation is rated in the results. The hand button in the top bar switches to **guided** steps, where
 one click does the operation.
 
+What was really measured carries through the experiment. Weigh 2.44 g instead of 2.7 g and the balance, the
+moles and the concentration all follow. Leave a pipette above its mark and the endpoint of the titration
+comes later. Splash alkali out of a calorimeter, or pour it slowly, and the highest temperature is lower.
+The results screen puts the student's result next to what it should have been and says which operations
+moved it. This is done for all the titrations, the calorimetry experiments and the standard solution.
+
 Sound follows the bench: liquid running and glugging, drops, splashes, a flame, boiling, fizzing, the
 squeaky pop of hydrogen, and the bang when potassium meets water.
 

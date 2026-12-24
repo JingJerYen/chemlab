@@ -276,6 +276,74 @@ read (`'1 strip'`, `'excess'`, `'2 × 10 mL'`) falls back to the one-click anima
 
 `node scripts/skills.mjs` drives these controls with a real mouse and a real touch screen.
 
+A `use` step that tops a volumetric flask up with a dropper gets the meniscus view with
+`action: { type: 'use', tool: 'dropper', on: 'vflask', skill: 'mark' }`.
+
+### Letting the measurement carry through
+
+What the student really delivered can drive everything after it: the balance reading, the highest
+temperature, the numbers in the worked solutions, the final result.
+
+1. Name the measurement on the step: `action: { type: 'add', …, amount: '25.0 mL', as: 'acid' }`.
+   What is kept under that name depends on the operation:
+
+   | Operation | Value kept |
+   |---|---|
+   | pouring a volume, a pipette | mL actually delivered |
+   | weighing | g on the balance |
+   | drops, spatula measures | how many |
+   | filling to a mark (`to the mark`, `skill: 'mark'`) | mm above the mark (negative below) |
+   | `pour` between vessels | fraction that arrived (1 when nothing was splashed); `<name>Time` is the seconds it took |
+
+   Until the step is done by hand (and always in guided mode and in the automatic playthrough) the value is
+   the nominal one read from `amount`.
+
+2. Give the experiment a `model`: a function from those measurements to the numbers the experiment shows.
+
+   ```js
+   model: (m) => {
+     const Tmax = r1(T0 + (Math.min(m.acid, m.alkali * m.mix) / 1000) * Q_MOL / ((m.acid + m.alkali * m.mix) * 4.18));
+     return { Tmax, dT: r1(Tmax - T0) };
+   },
+   ```
+
+   At the nominal amounts it must give exactly the numbers the texts used to quote. `npm run validate` calls
+   it with them.
+
+3. Use the values. In an effect or a record write a function of them; in a text write `{{name}}` or
+   `{{name:1}}` (one decimal place). Both languages keep the same placeholders.
+
+   ```js
+   effects: [{ on: 'cup', set: { temp: (v) => v.Tmax }, over: 1.4 }],
+   record: [{ label: tr('Maximum temperature', '最高溫度'), value: (v) => v.Tmax, unit: '°C' }],
+   observe: tr('The reading levels off at {{Tmax:1}} °C.', '讀數在 {{Tmax:1}} °C 停住。'),
+   ```
+
+   A record's function also receives the data recorded so far: `value: (v, d) => d['Mass before'] - d['Mass after']`.
+   Calculation steps should already take their answer from the recorded data (`answer: (d) => …`).
+
+4. Say what the experiment was for with `result`. The results screen then puts the student's number next
+   to the reference and lists what moved it.
+
+   ```js
+   result: {
+     label: tr('Enthalpy of neutralisation', '中和熱'), unit: 'kJ mol^-1', digits: 1,
+     yours: (d) => -50 * 4.18 * d['Temperature rise'] / 1000 / 0.025,
+     ref: -56.0,                      // or (v) => …, with refLabel: tr('really in the flask', '…')
+     causes: (v) => [v.mix < 1 && tr(`About ${Math.round((1 - v.mix) * 100)}% of the alkali was splashed out.`, '…')],
+   },
+   ```
+
+Only let a measurement change what it changes in a real laboratory. Zinc in excess, acid in excess, an
+indicator: their exact amount makes no difference, and the experiment should say so by not reacting to it.
+
+Titrations need none of this. The engine already moves the endpoint with the volume that was really
+pipetted into the flask, adds 0.01 mL for every drop of indicator beyond what the step asked for, starts
+the burette reading where the meniscus was left, and reports the titre against the exact endpoint.
+
+Reference experiments: `adv/enthalpy-of-neutralisation` (volumes, a pour), `adv/standard-solution`
+(weighing, transfer losses, a mark), `hs/exothermic-endothermic` (four cups).
+
 ### Mistakes
 
 When the student does something that does not match the current step they lose 5 points and see a message.

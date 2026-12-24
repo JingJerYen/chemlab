@@ -90,6 +90,8 @@ export class Runner {
     this.done = false;
     this.busy = false;
     this.lastTitre = 0;
+    /** Burette reading at the start of the titration in progress. */
+    this.lastStart = 0;
     /** @type {any} TitrationSession, TimingSession or one of the skills */
     this.session = null;
     this.startedAt = Date.now();
@@ -836,6 +838,9 @@ export class TitrationSession {
     // a burette does not have to start at zero, as long as the reading is taken where the meniscus is
     const filled = runner.lastMeasure((x) => x.fill && x.to === a.burette);
     if (filled && filled.h < -0.3 && !a.continued) this.startReading += Math.round(-filled.h * 9) / 100;
+    // a titration that carries on from an earlier step reads the same burette
+    if (a.continued) this.startReading = runner.lastStart;
+    else runner.lastStart = this.startReading;
     this.v = a.continued ? runner.lastTitre : 0;
     this.v0 = this.v;
     this.tol = a.tolerance ?? 0.15;
@@ -1024,7 +1029,7 @@ export class TitrationSession {
       r.record({ label: tr('Final burette reading', '滴定管終讀數'), value: Number(this.reading.toFixed(2)), unit: 'mL' }, true);
     }
     if (this.mode === 'endpoint' || a.recordAs) r.record({ label: a.recordAs || tr('Titre', '滴定體積'), value: Number(this.v.toFixed(2)), unit: 'mL' }, true);
-    if (this.mode === 'endpoint' && !a.continued) {
+    if (this.mode === 'endpoint') {
       const label = a.recordAs || tr('Titre', '滴定體積');
       const parts = [
         { label: tr('aliquot not exactly on the pipette mark', '吸量管沒有對準刻度線'), d: this.shifts.aliquot },

@@ -333,6 +333,88 @@ for (const phone of [false, true]) {
   await t.ctx.close();
 }
 
+/* ------------------------------------------------------------------ what was measured carries through */
+const finishOff = async (t) => {
+  await t.page.evaluate(() => /** @type {any} */ (window).chemlab.screen.runner.autoplay(10));
+  await t.page.waitForSelector('.sheet.results', { timeout: 120000 });
+  return t.page.evaluate(() => {
+    const r = /** @type {any} */ (window).chemlab.screen.runner;
+    const d = {};
+    for (const x of r.data) d[x.label] = x.value;
+    return { d, got: r.got, values: r.values, outcomes: r.outcomes, report: /** @type {HTMLElement | null} */ (document.querySelector('.outcome'))?.innerText || '', braces: document.body.innerText.includes('{{') };
+  });
+};
+{
+  // a pipette left a little above its mark carries more acid, so the endpoint really comes later
+  const t = await open('acid-base-titration');
+  await t.until('meniscus');
+  await t.page.evaluate(() => skill().auto());
+  await t.until('meniscus');
+  await t.hold('draw up', () => skill().h > 3);
+  await t.hold('let out', () => skill().h < 1.6);
+  const h = (await t.S()).h;
+  await t.tap('on the mark');
+  await t.settle(2);
+  const s = await t.S();
+  check('a pipette left above the mark is accepted with a warning', s.tech[1] === 'ok' && h > 0.6 && h <= 1.8, `h = ${h.toFixed(2)} mm`);
+  const r = await finishOff(t);
+  const o = r.outcomes[0];
+  const part = o && o.parts.find((p) => /pipette/.test(p.label));
+  check('the endpoint moves with the volume that was really pipetted', !!o && o.yours > o.ref && !!part && Math.abs(part.d - o.ref * 0.0008 * h) < 0.006, o ? `titre ${o.yours} mL against ${o.ref} mL, pipette +${part ? part.d.toFixed(3) : '?'} mL` : 'no outcome');
+  check('the results say what the technique did to the titre', /too large/.test(r.report) && /pipette/.test(r.report));
+  check('titration: no console errors', t.errors.length === 0, t.errors.join(' | ').slice(0, 300));
+  await t.shot('desktop-outcome-titration');
+  await t.ctx.close();
+}
+{
+  // the balance shows the mass that was really weighed, and everything after it follows
+  const t = await open('standard-solution');
+  await t.until('weigh');
+  await t.hold('tip the spatula', () => skill().m > skill().target * 0.88);
+  await t.tap('Record this mass');
+  await t.settle(1);
+  const solid = await t.page.evaluate(() => /** @type {any} */ (window).chemlab.screen.runner.got.solid);
+  check('weighing a little short is accepted and remembered', solid > 2.2 && solid < 2.6, `${solid} g`);
+  // topping up to the mark by hand: one drop too many
+  const found = await t.until('meniscus');
+  check('making up to the mark is done by hand, and cannot be undone', found && !(await t.S()).lower);
+  await t.hold('pour in', () => skill().h > -3);
+  for (let i = 0; i < 60 && (await t.S()).h < 0.8; i++) await t.tap('one drop');
+  const at = await t.S();
+  const h = at.h;
+  await t.tap('on the mark');
+  await t.settle(at.index + 1);
+  const r = await finishOff(t);
+  const full = r.d['Mass of bottle + Na2CO3'];
+  check('the balance reading follows the mass weighed', Math.abs(full - (12.782 + solid)) < 0.0006, `${full} g for ${solid} g of solid`);
+  const conc = (full - 12.826) / 106 / 0.25;
+  check('the concentration is worked out from the student\'s own mass', Math.abs(r.d['Concentration of Na2CO3'] - conc) < 0.00006, `${r.d['Concentration of Na2CO3']} mol/dm3`);
+  const o = r.outcomes[0];
+  check('past the mark: the flask really holds a weaker solution than its label', h > 0.6 && !!o && o.ref < o.yours && /above the mark/.test(r.report), `h = ${h.toFixed(2)} mm, ${o ? o.yours.toFixed(5) + ' against ' + o.ref.toFixed(5) : ''}`);
+  check('no unfilled {{values}} on the page', !r.braces);
+  check('standard solution: no console errors', t.errors.length === 0, t.errors.join(' | ').slice(0, 300));
+  await t.shot('desktop-outcome-standard');
+  await t.ctx.close();
+}
+for (const phone of [false, true]) {
+  // calorimetry: alkali splashed out of the cup never reacts, so the temperature rise is smaller
+  const tag = phone ? 'phone' : 'desktop';
+  const t = await open('enthalpy-of-neutralisation', { phone });
+  await t.until('transfer');
+  await t.tilt(1, () => skill().slips > 0);
+  const at = await t.S();
+  await t.tilt(0.6, () => !skill() || skill().p >= 1);
+  await t.settle(at.index + 1);
+  const r = await finishOff(t);
+  const o = r.outcomes[0];
+  check(`${tag}: a splashed pour gives a lower highest temperature`, r.got.mix < 1 && r.d['Maximum temperature'] < 27.9, `mix ${r.got.mix}, highest ${r.d['Maximum temperature']} °C`);
+  check(`${tag}: the enthalpy comes out too small, and the results say why`, !!o && Math.abs(o.yours) < 56 && /too small/.test(r.report) && /splashed/.test(r.report), o ? `${o.yours.toFixed(1)} kJ/mol` : '');
+  check(`${tag}: no unfilled {{values}} on the page`, !r.braces);
+  check(`${tag}: calorimetry: no console errors`, t.errors.length === 0, t.errors.join(' | ').slice(0, 300));
+  await t.shot(`${tag}-outcome-neutralisation`);
+  await t.ctx.close();
+}
+
 await browser.close();
 server.close();
 console.log(failed ? `\n${failed} check(s) failed` : '\nAll hands-on checks passed');
