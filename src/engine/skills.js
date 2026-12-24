@@ -103,6 +103,7 @@ class Skill {
     /** What the notebook says about how it went. */
     this.note = '';
     this.fired = false;
+    this.perfect = false;
   }
 
   /** Called once the dock is on screen. */
@@ -180,6 +181,8 @@ class Skill {
 
   /** What a perfect student would do. Used by tests and demos. */
   async auto() {
+    // played for the student: exactly the amount the method asks for
+    this.perfect = true;
     this.finish({ grade: 'great', say: '', actual: this.targetText });
     const idx = this.r.index;
     for (let i = 0; i < 300 && this.r.index === idx && !this.r.done; i++) await this.r.scene.wait(0.1);

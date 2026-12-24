@@ -819,11 +819,12 @@ export function openLab(root, exp, opts) {
         const pct = o.ref ? Math.abs(d / o.ref) * 100 : 0;
         const how = same
           ? tr('no difference', '沒有差別')
-          : tr(`${pct.toFixed(1)}% ${d > 0 ? 'higher' : 'lower'}`, `${d > 0 ? '偏高' : '偏低'} ${pct.toFixed(1)}%`);
+          : tr(`${pct.toFixed(1)}% too ${Math.abs(o.yours) > Math.abs(o.ref) ? 'large' : 'small'}`, `${Math.abs(o.yours) > Math.abs(o.ref) ? '偏大' : '偏小'} ${pct.toFixed(1)}%`);
         return h('div.outcome-row', { class: same ? 'great' : pct < 1 ? 'ok' : 'bad' },
           h('strong', { html: rich(o.label) }),
           h('p', { html: `${tr('Yours', '你的')}: <b>${o.yours.toFixed(o.digits).replace('-', '−')}</b>${u} · ${rich(o.refLabel || tr('with clean technique', '操作完全到位時'))}: <b>${o.ref.toFixed(o.digits).replace('-', '−')}</b>${u} <em>${how}</em>` }),
-          o.parts && o.parts.length ? h('ul.tech-list', null, o.parts.map((p) => h('li', null, h('span', null, `${signed(p.d, o.digits)} ${o.unit}: ${p.label}`)))) : null);
+          o.parts && o.parts.length ? h('ul.tech-list', null, o.parts.map((p) => h('li', null, h('span', null, `${signed(p.d, o.digits)} ${o.unit}: ${p.label}`)))) : null,
+          o.causes && o.causes.length ? h('ul.tech-list', null, o.causes.map((c) => h('li', null, h('span', { html: rich(c) })))) : null);
       }));
   }
 

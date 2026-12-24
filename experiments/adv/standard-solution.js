@@ -2,8 +2,9 @@
 import { defineExperiment, C, tr } from '../../src/define.js';
 
 const M_R = 106.0; // molar mass of Na2CO3 in g/mol
-const FULL = 15.482; // weighing bottle + solid, g
+const BOTTLE = 12.782; // empty weighing bottle, g
 const AFTER = 12.826; // weighing bottle + the few grains left behind, g
+const r3 = (x) => Number(x.toFixed(3));
 
 const SPECIES = {
   u: { label: 'Na2CO3', color: '#e9e6da', r: 20 },
@@ -58,7 +59,7 @@ export default defineExperiment({
       title: tr('Put about 2.7 g of anhydrous sodium carbonate in the weighing bottle', '在秤量瓶中放入約 2.7 g 無水碳酸鈉'),
       detail: tr('You need about 0.0250 mol, which is 0.0250 × 106.0 = 2.65 g. Aim near that figure: the exact mass is found on the balance, not by adding and removing grains.', '你需要約 0.0250 mol，也就是 0.0250 × 106.0 = 2.65 g。取量接近這個數值即可：準確的質量由天平讀出，不必一粒一粒地增減。'),
       hints: [tr('A primary standard must have a composition you can trust. Which of the two solids has a fixed, known formula?', '一級標準品的組成必須可靠。這兩種固體中，哪一種的化學式是固定且已知的？')],
-      action: { type: 'add', reagent: 'na2co3', to: 'bottle', amount: tr('about 2.7 g', '約 2.7 g') },
+      action: { type: 'add', reagent: 'na2co3', to: 'bottle', amount: tr('about 2.7 g', '約 2.7 g'), as: 'solid' },
       effects: [{ on: 'bottle', set: { solid: 0.75, solidKind: 'powder', solidColor: C.white }, over: 0.8 }],
       observe: tr('A fine white powder.', '白色的細粉末。'),
       wrong: [{ if: 'add:hydrate>bottle', say: tr('Washing soda crystals lose water of crystallisation in air, so their formula is uncertain. Use the anhydrous salt.', '洗滌鹼晶體在空氣中會失去結晶水，化學式並不確定。請使用無水碳酸鈉。') }],
@@ -67,21 +68,21 @@ export default defineExperiment({
       title: tr('Stand the weighing bottle on the balance', '把秤量瓶放到天平上'),
       detail: tr('Check that the balance reads 0.000 g first and that the pan is clean.', '先確認天平讀數為 0.000 g，而且秤盤是乾淨的。'),
       action: { type: 'place', item: 'bottle', at: 'balance', how: 'on' },
-      effects: [{ on: 'balance', set: { reading: FULL.toFixed(3) }, over: 0.3 }],
-      observe: tr('The reading settles at 15.482 g.', '讀數穩定在 15.482 g。'),
+      effects: [{ on: 'balance', set: { reading: (v) => v.FULL.toFixed(3) }, over: 0.3 }],
+      observe: tr('The reading settles at {{FULL:3}} g.', '讀數穩定在 {{FULL:3}} g。'),
     },
     {
       title: tr('Record the mass of the bottle and solid', '記錄秤量瓶與固體的總質量'),
       detail: tr('Click the balance to read it. Record all three decimal places.', '點一下天平讀取數值。小數點後三位都要記錄。'),
       action: { type: 'measure', item: 'balance' },
-      record: [{ label: tr('Mass of bottle + Na2CO3', '秤量瓶 + Na2CO3 的質量'), value: FULL, unit: 'g' }],
-      observe: tr('Bottle and sodium carbonate: 15.482 g.', '秤量瓶與碳酸鈉：15.482 g。'),
+      record: [{ label: tr('Mass of bottle + Na2CO3', '秤量瓶 + Na2CO3 的質量'), value: (v) => v.FULL, unit: 'g' }],
+      observe: tr('Bottle and sodium carbonate: {{FULL:3}} g.', '秤量瓶與碳酸鈉：{{FULL:3}} g。'),
     },
     {
       title: tr('Tip the solid into the beaker', '把固體倒入燒杯'),
       detail: tr('Tip and tap, but do not scrape or rinse the bottle. A few grains always stay behind, and that does not matter.', '傾倒並輕敲瓶身，但不要刮，也不要沖洗秤量瓶。瓶中總會留下幾粒固體，這沒有關係。'),
       hints: [tr('The solid is dissolved in a beaker first, never in the volumetric flask itself.', '固體要先在燒杯中溶解，絕對不可以直接在容量瓶裡溶解。')],
-      action: { type: 'pour', from: 'bottle', to: 'beaker' },
+      action: { type: 'pour', from: 'bottle', to: 'beaker', as: 'tip' },
       effects: [
         { on: 'balance', set: { reading: '0.000' }, over: 0.1 },
         { on: 'bottle', set: { solid: 0.04 }, over: 0.6 },
@@ -127,9 +128,9 @@ export default defineExperiment({
         answer: (d) => d['Mass of bottle + Na2CO3'] - d['Mass of bottle after tipping'],
         tolerance: 0.002,
         unit: 'g',
-        solution: tr('Mass transferred = 15.482 − 12.826 = 2.656 g.', '轉移的質量 = 15.482 − 12.826 = 2.656 g。'),
+        solution: tr('Mass transferred = {{FULL:3}} − 12.826 = {{mass:3}} g.', '轉移的質量 = {{FULL:3}} − 12.826 = {{mass:3}} g。'),
       },
-      record: [{ label: tr('Mass of Na2CO3 transferred', '轉移的 Na2CO3 質量'), value: Number((FULL - AFTER).toFixed(3)), unit: 'g' }],
+      record: [{ label: tr('Mass of Na2CO3 transferred', '轉移的 Na2CO3 質量'), value: (v) => v.mass, unit: 'g' }],
     },
     {
       title: tr('Add about 100 mL of deionised water to the beaker', '在燒杯中加入約 100 mL 去離子水'),
@@ -161,7 +162,7 @@ export default defineExperiment({
     {
       title: tr('Pour the solution into the 250 mL volumetric flask', '把溶液倒入 250 mL 容量瓶'),
       detail: tr('In the lab, pour down the glass rod through a funnel in the neck of the flask so that nothing runs down the outside of the beaker.', '在實驗室裡，要在瓶口放漏斗，讓溶液沿著玻璃棒流入，才不會沿著燒杯外壁流掉。'),
-      action: { type: 'pour', from: 'beaker', to: 'vflask' },
+      action: { type: 'pour', from: 'beaker', to: 'vflask', as: 'main' },
       effects: [
         { on: 'beaker', set: { level: 0.03 }, over: 0.9 },
         { on: 'vflask', set: { level: 0.34, color: C.water }, over: 0.9 },
@@ -180,7 +181,7 @@ export default defineExperiment({
     {
       title: tr('Pour the rinsings into the flask', '把洗液倒入容量瓶'),
       detail: tr('In the lab you rinse and transfer three times, then rinse the funnel too.', '在實驗室裡要沖洗並轉移三次，最後連漏斗也要沖洗。'),
-      action: { type: 'pour', from: 'beaker', to: 'vflask' },
+      action: { type: 'pour', from: 'beaker', to: 'vflask', as: 'wash' },
       effects: [
         { on: 'beaker', set: { level: 0 }, over: 0.8 },
         { on: 'vflask', set: { level: 0.46 }, over: 0.8 },
@@ -226,7 +227,7 @@ export default defineExperiment({
     {
       title: tr('Add the last drops with the dropper', '用滴管加入最後幾滴'),
       detail: tr('Go one drop at a time. If the meniscus passes the mark the solution is too dilute by an unknown amount, and the only cure is to start again.', '一次只加一滴。彎月面一旦超過標線，溶液就被稀釋了，而且不知道稀釋了多少，唯一的補救方法是重新配製。'),
-      action: { type: 'use', tool: 'dropper', on: 'vflask' },
+      action: { type: 'use', tool: 'dropper', on: 'vflask', skill: 'mark', as: 'mark' },
       effects: [{ on: 'vflask', set: { level: 1 }, over: 0.7 }],
       observe: tr('The bottom of the meniscus rests exactly on the mark.', '彎月面的最低點恰好落在標線上。'),
       wrong: [{ if: 'add:water>vflask', say: tr('Pouring from the bottle now would overshoot the mark. Add the last drops with the dropper.', '現在直接從瓶子倒水會超過標線。最後幾滴要用滴管加。') }],
@@ -252,9 +253,9 @@ export default defineExperiment({
         answer: (d) => (d['Mass of bottle + Na2CO3'] - d['Mass of bottle after tipping']) / M_R / 0.25,
         tolerance: 0.01,
         unit: 'mol dm^-3',
-        solution: tr('Mass = 15.482 − 12.826 = 2.656 g. Moles = 2.656 ÷ 106.0 = 0.02506 mol. Concentration = 0.02506 ÷ 0.2500 dm³ = 0.1002 mol dm⁻³.', '質量 = 15.482 − 12.826 = 2.656 g。莫耳數 = 2.656 ÷ 106.0 = 0.02506 mol。濃度 = 0.02506 ÷ 0.2500 dm³ = 0.1002 mol dm⁻³。'),
+        solution: tr('Mass = {{FULL:3}} − 12.826 = {{mass:3}} g. Moles = {{mass:3}} ÷ 106.0 = {{mol:5}} mol. Concentration = {{mol:5}} ÷ 0.2500 dm³ = {{conc:4}} mol dm⁻³.', '質量 = {{FULL:3}} − 12.826 = {{mass:3}} g。莫耳數 = {{mass:3}} ÷ 106.0 = {{mol:5}} mol。濃度 = {{mol:5}} ÷ 0.2500 dm³ = {{conc:4}} mol dm⁻³。'),
       },
-      record: [{ label: tr('Concentration of Na2CO3', 'Na2CO3 的濃度'), value: 0.1002, unit: 'mol dm^-3' }],
+      record: [{ label: tr('Concentration of Na2CO3', 'Na2CO3 的濃度'), value: (v) => Number(v.conc.toFixed(4)), unit: 'mol dm^-3' }],
     },
     {
       title: tr('Think about errors', '思考誤差'),
@@ -275,7 +276,7 @@ export default defineExperiment({
           null,
         ],
       },
-      explain: tr('The calculation assumes all 2.656 g is in the flask. Solution left in the beaker makes the real concentration lower than the label says.', '計算時假設 2.656 g 全部都在容量瓶中。溶液留在燒杯裡，實際濃度就會比標示的低。'),
+      explain: tr('The calculation assumes all {{mass:3}} g is in the flask. Solution left in the beaker makes the real concentration lower than the label says.', '計算時假設 {{mass:3}} g 全部都在容量瓶中。溶液留在燒杯裡，實際濃度就會比標示的低。'),
     },
   ],
   wrong: [
@@ -289,7 +290,31 @@ export default defineExperiment({
     tr('Dissolve in a beaker, then transfer **with all the rinsings** to the volumetric flask.', '先在燒杯中溶解，再**連同所有洗液**一起轉移到容量瓶。'),
     tr('Make up to the mark dropwise, with the bottom of the meniscus on the line at eye level. Overshoot means starting again.', '逐滴加水至標線，平視時彎月面的最低點要落在標線上。超過標線就得重做。'),
     tr('Stopper and invert several times: an unmixed flask is not a standard solution.', '塞上瓶塞並倒轉數次：沒有混合均勻就不算標準溶液。'),
-    tr('Concentration = (mass ÷ molar mass) ÷ volume in dm³, here 2.656 ÷ 106.0 ÷ 0.2500 = 0.1002 mol dm⁻³.', '濃度 =（質量 ÷ 莫耳質量）÷ 體積（dm³），本實驗為 2.656 ÷ 106.0 ÷ 0.2500 = 0.1002 mol dm⁻³。'),
+    tr('Concentration = (mass ÷ molar mass) ÷ volume in dm³, here {{mass:3}} ÷ 106.0 ÷ 0.2500 = {{conc:4}} mol dm⁻³.', '濃度 =（質量 ÷ 莫耳質量）÷ 體積（dm³），本實驗為 {{mass:3}} ÷ 106.0 ÷ 0.2500 = {{conc:4}} mol dm⁻³。'),
   ],
+  // The balance reads whatever was really put in the bottle. What the calculation cannot see is solid or
+  // solution that never reached the flask, and a meniscus that is not on the mark.
+  model: (m) => {
+    const FULL = r3(BOTTLE + m.solid);
+    const mass = r3(FULL - AFTER);
+    const mol = mass / M_R;
+    // almost all of the solute crosses in the first pour, the rest with the washings
+    const arrived = m.tip * (0.97 * m.main + 0.03 * m.wash);
+    const volume = 250 + 0.13 * m.mark; // mL: each mm of the neck holds about 0.13 mL
+    return { FULL, mass, mol, conc: mol / 0.25, real: (mol * arrived) / (volume / 1000), lost: 1 - arrived };
+  },
+  result: {
+    label: tr('Concentration of the solution', '溶液的濃度'),
+    unit: 'mol dm^-3',
+    digits: 4,
+    yours: (d) => (d['Mass of bottle + Na2CO3'] - d['Mass of bottle after tipping']) / M_R / 0.25,
+    ref: (v) => v.real,
+    refLabel: tr('really in the flask', '容量瓶裡實際的濃度'),
+    causes: (v) => [
+      v.lost > 0.001 && tr(`About ${(v.lost * 100).toFixed(0)}% of the sodium carbonate was spilled on the way to the flask. The balance cannot know that, so the label on your flask is too high.`, `約有 ${(v.lost * 100).toFixed(0)}% 的碳酸鈉在轉移到容量瓶的途中灑掉了。天平不會知道這件事，所以你標示的濃度偏高。`),
+      v.mark > 0.6 && tr(`The meniscus finished ${v.mark.toFixed(1)} mm above the mark: about ${(0.13 * v.mark).toFixed(2)} mL too much water.`, `彎月面最後高於刻度線 ${v.mark.toFixed(1)} mm：大約多加了 ${(0.13 * v.mark).toFixed(2)} mL 的水。`),
+      v.mark < -0.6 && tr(`The meniscus finished ${(-v.mark).toFixed(1)} mm below the mark: about ${(-0.13 * v.mark).toFixed(2)} mL too little water.`, `彎月面最後低於刻度線 ${(-v.mark).toFixed(1)} mm：大約少加了 ${(-0.13 * v.mark).toFixed(2)} mL 的水。`),
+    ],
+  },
   cover: 7,
 });

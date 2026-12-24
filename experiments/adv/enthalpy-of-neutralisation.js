@@ -3,8 +3,10 @@ import { defineExperiment, C, tr } from '../../src/define.js';
 
 const T_ACID = 21.0;
 const T_ALKALI = 21.4;
-const T_MAX = 27.9;
 const C_WATER = 4.18; // J g^-1 K^-1
+/** Heat that reaches the solution per mole of water formed, in J: the cup lets a little of the 57.1 kJ go. */
+const Q_MOL = 56010;
+const r1 = (x) => Number(x.toFixed(1));
 
 export default defineExperiment({
   id: 'enthalpy-of-neutralisation',
@@ -58,7 +60,7 @@ export default defineExperiment({
     {
       title: tr('Pipette 25.0 mL of hydrochloric acid into the polystyrene cup', '用吸量管取 25.0 mL 鹽酸放入保麗龍杯'),
       detail: tr('The volume must be accurate, because it fixes the number of moles that react. Use a pipette and filler, never a beaker.', '體積必須準確，因為它決定了參與反應的莫耳數。要用吸量管和安全吸球量取，絕對不可用燒杯。'),
-      action: { type: 'add', reagent: 'hcl', to: 'cup', amount: '25.0 mL', mode: 'pipette' },
+      action: { type: 'add', reagent: 'hcl', to: 'cup', amount: '25.0 mL', mode: 'pipette', as: 'acid' },
       effects: [{ on: 'cup', set: { level: 0.3, color: C.acid, temp: T_ACID }, over: 1.2 }],
       observe: tr('The cup holds 25.0 mL of colourless acid.', '杯中有 25.0 mL 無色的酸液。'),
       microAdd: { h: 8, cl: 8 },
@@ -67,7 +69,7 @@ export default defineExperiment({
     {
       title: tr('Pipette 25.0 mL of sodium hydroxide solution into the small beaker', '用吸量管取 25.0 mL 氫氧化鈉溶液放入小燒杯'),
       detail: tr('Use a second, clean pipette. A trace of acid left in the first one would start the reaction early.', '要換一支乾淨的吸量管。第一支裡殘留的微量酸液會讓反應提前開始。'),
-      action: { type: 'add', reagent: 'naoh', to: 'alk', amount: '25.0 mL', mode: 'pipette' },
+      action: { type: 'add', reagent: 'naoh', to: 'alk', amount: '25.0 mL', mode: 'pipette', as: 'alkali' },
       effects: [{ on: 'alk', set: { level: 0.42, color: C.base, temp: T_ALKALI }, over: 1.2 }],
       observe: tr('The beaker holds 25.0 mL of colourless alkali.', '燒杯中有 25.0 mL 無色的鹼液。'),
       wrong: [{ if: 'add:hcl>alk', say: tr('The acid is already in the cup. The small beaker is for the sodium hydroxide.', '酸液已經在保麗龍杯裡了。小燒杯是用來裝氫氧化鈉的。') }],
@@ -110,11 +112,11 @@ export default defineExperiment({
     {
       title: tr('Pour the sodium hydroxide into the acid', '將氫氧化鈉倒入酸液中'),
       detail: tr('Add it quickly and all at once, so the reaction is over before much heat can escape.', '要迅速地一次倒完，讓反應在熱大量散失之前就完成。'),
-      action: { type: 'pour', from: 'alk', to: 'cup' },
+      action: { type: 'pour', from: 'alk', to: 'cup', as: 'mix' },
       effects: [
         { on: 'alk', set: { level: 0 }, over: 0.6 },
         { on: 'cup', set: { level: 0.6, stir: 0.6 }, over: 0.6 },
-        { on: 'cup', set: { temp: 26.6 }, over: 1.6, delay: 0.3, ease: 'out' },
+        { on: 'cup', set: { temp: (v) => v.T1 }, over: 1.6, delay: 0.3, ease: 'out' },
         { on: 'cup', set: { stir: 0 }, over: 0.8, delay: 1.4 },
       ],
       observe: tr('The thermometer in the cup starts to climb at once. Nothing else is visible: the mixture stays colourless.', '杯中溫度計的讀數立刻開始上升。除此之外看不出任何變化：混合液仍然無色。'),
@@ -126,22 +128,22 @@ export default defineExperiment({
       title: tr('Fit the lid on the cup', '替保麗龍杯蓋上蓋子'),
       detail: tr('The lid has a hole for the thermometer. It cuts down heat loss by evaporation and convection from the surface.', '蓋子上有一個孔可以插溫度計。蓋上蓋子能減少液面因蒸發和對流而散失的熱。'),
       action: { type: 'use', tool: 'lid', on: 'cup' },
-      effects: [{ on: 'cup', set: { lid: 1 }, over: 0.2 }, { on: 'cup', set: { temp: 27.5 }, over: 1.2, ease: 'out' }],
+      effects: [{ on: 'cup', set: { lid: 1 }, over: 0.2 }, { on: 'cup', set: { temp: (v) => v.T2 }, over: 1.2, ease: 'out' }],
       observe: tr('With the lid on, the temperature is still rising.', '蓋上蓋子後，溫度仍在上升。'),
     },
     {
       title: tr('Stir the mixture gently', '輕輕攪拌混合液'),
       detail: tr('Stirring makes sure all the acid meets all the alkali and that the whole solution is at one temperature. Keep watching the thermometer.', '攪拌能讓酸和鹼完全接觸，也讓整杯溶液的溫度一致。要持續觀察溫度計。'),
       action: { type: 'use', tool: 'stirrer', on: 'cup' },
-      effects: [{ on: 'cup', set: { temp: T_MAX }, over: 1.4, ease: 'out' }],
-      observe: tr('The reading levels off at 27.9 °C and then begins to creep down very slowly.', '讀數在 27.9 °C 停住，然後開始非常緩慢地下降。'),
+      effects: [{ on: 'cup', set: { temp: (v) => v.Tmax }, over: 1.4, ease: 'out' }],
+      observe: tr('The reading levels off at {{Tmax:1}} °C and then begins to creep down very slowly.', '讀數在 {{Tmax:1}} °C 停住，然後開始非常緩慢地下降。'),
       explain: tr('The highest temperature is reached when the reaction is complete. After that the cup can only lose heat.', '反應完成時達到最高溫度。之後杯中的溶液只會散失熱量。'),
     },
     {
       title: tr('Record the highest temperature reached', '記錄達到的最高溫度'),
       action: { type: 'measure', item: 'thermoA' },
-      record: [{ label: tr('Maximum temperature', '最高溫度'), value: T_MAX, unit: '°C' }],
-      observe: tr('Maximum temperature: 27.9 °C.', '最高溫度：27.9 °C。'),
+      record: [{ label: tr('Maximum temperature', '最高溫度'), value: (v) => v.Tmax, unit: '°C' }],
+      observe: tr('Maximum temperature: {{Tmax:1}} °C.', '最高溫度：{{Tmax:1}} °C。'),
     },
     {
       title: tr('Calculate the temperature rise', '計算上升的溫度'),
@@ -152,9 +154,9 @@ export default defineExperiment({
         answer: (d) => d['Maximum temperature'] - (d['Temperature of acid'] + d['Temperature of alkali']) / 2,
         tolerance: 0.02,
         unit: '°C',
-        solution: tr('Mean starting temperature = (21.0 + 21.4) ÷ 2 = 21.2 °C. ΔT = 27.9 − 21.2 = 6.7 °C.', '平均初始溫度 = (21.0 + 21.4) ÷ 2 = 21.2 °C。ΔT = 27.9 − 21.2 = 6.7 °C。'),
+        solution: tr('Mean starting temperature = (21.0 + 21.4) ÷ 2 = 21.2 °C. ΔT = {{Tmax:1}} − 21.2 = {{dT:1}} °C.', '平均初始溫度 = (21.0 + 21.4) ÷ 2 = 21.2 °C。ΔT = {{Tmax:1}} − 21.2 = {{dT:1}} °C。'),
       },
-      record: [{ label: tr('Temperature rise', '上升的溫度'), value: 6.7, unit: '°C' }],
+      record: [{ label: tr('Temperature rise', '上升的溫度'), value: (v) => v.dT, unit: '°C' }],
     },
     {
       title: tr('Choose the mass for q = mcΔT', '選出 q = mcΔT 中要用的質量'),
@@ -185,7 +187,7 @@ export default defineExperiment({
         answer: (d) => 50 * C_WATER * d['Temperature rise'],
         tolerance: 0.02,
         unit: 'J',
-        solution: tr('q = mcΔT = 50.0 × 4.18 × 6.7 = 1400 J (1.40 kJ).', 'q = mcΔT = 50.0 × 4.18 × 6.7 = 1400 J（1.40 kJ）。'),
+        solution: tr('q = mcΔT = 50.0 × 4.18 × {{dT:1}} = {{q:0}} J ({{qkJ:2}} kJ).', 'q = mcΔT = 50.0 × 4.18 × {{dT:1}} = {{q:0}} J（{{qkJ:2}} kJ）。'),
       },
     },
     {
@@ -209,7 +211,7 @@ export default defineExperiment({
         answer: (d) => (-50 * C_WATER * d['Temperature rise']) / 1000 / 0.025,
         tolerance: 0.02,
         unit: 'kJ mol^-1',
-        solution: tr('ΔH = −q ÷ n = −1.40 kJ ÷ 0.0250 mol = −56.0 kJ mol⁻¹. The sign is negative because heat was given out.', 'ΔH = −q ÷ n = −1.40 kJ ÷ 0.0250 mol = −56.0 kJ mol⁻¹。因為反應放熱，所以是負號。'),
+        solution: tr('ΔH = −q ÷ n = −{{qkJ:2}} kJ ÷ 0.0250 mol = {{dH:1}} kJ mol⁻¹. The sign is negative because heat was given out.', 'ΔH = −q ÷ n = −{{qkJ:2}} kJ ÷ 0.0250 mol = {{dH:1}} kJ mol⁻¹。因為反應放熱，所以是負號。'),
       },
     },
     {
@@ -241,9 +243,33 @@ export default defineExperiment({
   ],
   summary: [
     tr('Heat released: `q = mcΔT`, with m the total mass of solution and c = 4.18 J g⁻¹ K⁻¹.', '放出的熱量：`q = mcΔT`，其中 m 是溶液的總質量，c = 4.18 J g⁻¹ K⁻¹。'),
-    tr('ΔH = −q ÷ moles of water formed. Here −1.40 kJ ÷ 0.0250 mol = −56 kJ mol⁻¹.', 'ΔH = −q ÷ 生成的水的莫耳數。本實驗為 −1.40 kJ ÷ 0.0250 mol = −56 kJ mol⁻¹。'),
+    tr('ΔH = −q ÷ moles of water formed. Here −{{qkJ:2}} kJ ÷ 0.0250 mol = {{dH:0}} kJ mol⁻¹.', 'ΔH = −q ÷ 生成的水的莫耳數。本實驗為 −{{qkJ:2}} kJ ÷ 0.0250 mol = {{dH:0}} kJ mol⁻¹。'),
     tr('All strong acid and strong alkali pairs give about −57 kJ mol⁻¹, because the reaction is always `H^+ + OH^- -> H2O`.', '所有強酸與強鹼的組合都約為 −57 kJ mol⁻¹，因為反應都是 `H^+ + OH^- -> H2O`。'),
     tr('Heat loss makes the measured value less exothermic: insulate, use a lid, mix quickly and record the highest temperature.', '熱的散失會使測得的放熱量偏小：要做好隔熱、加蓋、迅速混合，並記錄最高溫度。'),
   ],
+  // The pipettes fix how many moles react; how the alkali is poured decides how much of it arrives and
+  // how much heat gets away before the highest temperature is read.
+  model: (m) => {
+    const va = m.acid;
+    const vb = m.alkali * m.mix;
+    const mass = va + vb;
+    const t0 = (va * T_ACID + vb * T_ALKALI) / mass;
+    const slow = Math.min(1.2, Math.max(0, m.mixTime - 4) * 0.12);
+    const Tmax = r1(t0 + ((Math.min(va, vb) / 1000) * Q_MOL) / (mass * C_WATER) - slow);
+    const dT = r1(Tmax - (T_ACID + T_ALKALI) / 2);
+    const q = 50 * C_WATER * dT;
+    return { Tmax, T1: r1(t0 + (Tmax - t0) * 0.8), T2: r1(t0 + (Tmax - t0) * 0.94), dT, q, qkJ: q / 1000, dH: -q / 1000 / 0.025 };
+  },
+  result: {
+    label: tr('Enthalpy of neutralisation', '中和熱'),
+    unit: 'kJ mol^-1',
+    digits: 1,
+    yours: (d) => (-50 * C_WATER * d['Temperature rise']) / 1000 / 0.025,
+    ref: -56.0,
+    causes: (v) => [
+      v.mix < 1 && tr(`About ${Math.round((1 - v.mix) * 100)}% of the alkali was splashed out as you poured, so fewer moles reacted than the 0.0250 mol the calculation assumes.`, `倒入時約有 ${Math.round((1 - v.mix) * 100)}% 的鹼液濺出，實際反應的莫耳數比計算時假設的 0.0250 mol 少。`),
+      v.mixTime > 4 && tr(`The pour took ${v.mixTime.toFixed(0)} s. Heat was escaping all that time, so the highest temperature came out low.`, `倒入花了 ${v.mixTime.toFixed(0)} 秒。這段時間熱一直在散失，所以最高溫度偏低。`),
+    ],
+  },
   cover: 7,
 });

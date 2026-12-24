@@ -75,6 +75,8 @@ export interface Experiment {
     ref: number | ((v: Record<string, any>, d: Record<string, number>) => number);
     /** How the reference is described. Default: 'with clean technique'. */
     refLabel?: string;
+    /** One sentence for each thing the student did that moved the result (empty entries are dropped). */
+    causes?: (v: Record<string, any>, d: Record<string, number>) => (string | false | null | undefined)[];
   };
   /** Key takeaways for the results screen. */
   summary: string[];

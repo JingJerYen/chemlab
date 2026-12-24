@@ -70,7 +70,7 @@ export class Runner {
     /** @type {Record<string, any> | null} */
     this.cache = null;
     /** What the technique did to the result: shown with the score. */
-    /** @type {{label: string, yours: number, ref: number, unit: string, digits: number, refLabel: string, parts?: {label: string, d: number}[]}[]} */
+    /** @type {{label: string, yours: number, ref: number, unit: string, digits: number, refLabel: string, parts?: {label: string, d: number}[], causes?: string[]}[]} */
     this.outcomes = [];
     scene.values = () => this.values;
     /** @type {Record<string, Function[]>} */
@@ -127,7 +127,7 @@ export class Runner {
 
   /** @param {any} s a finished skill */
   measure(s) {
-    const m = s.measured;
+    const m = s.perfect ? null : s.measured;
     if (!m) return;
     const a = s.a;
     this.measures.push({ step: this.index, kind: s.kind, as: a.as, to: a.to || a.on, ...m });
@@ -467,7 +467,8 @@ export class Runner {
     if (res) {
       const yours = res.yours(this.dataMap, this.values);
       const ref = typeof res.ref === 'function' ? res.ref(this.values, this.dataMap) : res.ref;
-      if (Number.isFinite(yours) && Number.isFinite(ref)) this.outcomes.push({ label: res.label, yours, ref, unit: res.unit || '', digits: res.digits ?? 2, refLabel: res.refLabel || '' });
+      const causes = res.causes ? res.causes(this.values, this.dataMap).filter(Boolean) : [];
+      if (Number.isFinite(yours) && Number.isFinite(ref)) this.outcomes.push({ label: res.label, yours, ref, unit: res.unit || '', digits: res.digits ?? 2, refLabel: res.refLabel || '', causes });
     }
     this.emit('done', { score: this.score, stars, mistakes: this.mistakes, hints: this.hintsUsed, seconds: Math.round((Date.now() - this.startedAt) / 1000) });
   }

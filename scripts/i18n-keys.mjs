@@ -1,6 +1,6 @@
 // Property names whose values are identifiers, formulae or drawing data, never prose.
 // Shared by the translation checker (i18n.mjs) and the translator's tool (tr-tool.mjs).
-export const SKIP_KEYS = new Set([
+export const SKIP_KEYS = new Set(['as', 'skill', 
   // identity and classification
   'id', 'kind', 'level', 'field', 'topics', 'symbol', 'hazards', 'ppe', 'form', 'type', 'mode', 'role', 'next', 'related',
   // chemistry written in symbols
