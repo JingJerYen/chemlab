@@ -450,6 +450,18 @@ canvas.meniscus { flex: none; width: 200px; height: 132px; border-radius: 10px; 
 
 .inhand { position: absolute; right: 10px; top: 10px; z-index: 5; display: flex; align-items: center; gap: 8px; padding: 5px 6px 5px 8px; border-radius: 10px; border: 1px solid #ff6fb3; background: rgba(14, 23, 30, 0.92); color: #e7eef2; }
 .inhand[hidden] { display: none; }
+.guide { position: absolute; left: 10px; bottom: 8px; z-index: 4; display: flex; flex-wrap: wrap; gap: 4px 6px; max-width: calc(100% - 20px); pointer-events: none; }
+.guide[hidden] { display: none; }
+.guide:not([hidden]) ~ .toast { bottom: 46px; }
+.guide span { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 4px; border-radius: 999px; background: rgba(14, 23, 30, 0.88); border: 1px solid #33485a; color: #9fb0bc; font: 500 12.5px/1.2 var(--f-body); }
+.guide b { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: #33485a; color: #e7eef2; font: 600 11px/1 var(--f-mono); }
+.guide span.on { border-color: #ff6fb3; color: #fff; }
+.guide span.on b { background: #c2185b; }
+.guide span.done { opacity: 0.6; text-decoration: line-through; }
+.chip { position: relative; }
+.chip .dip { position: absolute; left: 50%; top: -34px; width: 48px; margin-left: -24px; pointer-events: none; animation: dip 0.7s ease-in-out both; }
+.chip .dip svg { width: 34px; height: 46px; display: block; margin: 0 auto; }
+@keyframes dip { 0% { transform: translateY(-14px); opacity: 0; } 30% { transform: translateY(12px); opacity: 1; } 70% { transform: translateY(12px); opacity: 1; } 100% { transform: translateY(-14px); opacity: 0; } }
 .hand-art svg { display: block; width: auto; height: 34px; color: #e7eef2; }
 .hand-text { display: flex; flex-direction: column; line-height: 1.2; min-width: 0; }
 .hand-text small { font: 500 10.5px/1.2 var(--f-mono); color: #ff8fc4; }
@@ -645,6 +657,10 @@ table.data { width: 100%; border-collapse: collapse; font-size: 13.5px; backgrou
   .dock.big canvas.meniscus { width: 170px; height: 112px; }
   .dock.big .stir-pad { width: 124px; height: 124px; align-self: center; }
   .dock.big .btn { min-height: 40px; }
+  .guide { left: 6px; bottom: 4px; gap: 3px 4px; }
+  .arming .obs { display: none; }
+  .guide span { font-size: 11px; padding: 2px 7px 2px 2px; }
+  .guide b { width: 16px; height: 16px; }
   .dock.big .readouts { flex-wrap: wrap; }
   .dock.big .readout { flex: 1 1 96px; min-width: 0; }
   .dock.big .options { grid-template-columns: minmax(0, 1fr); }

@@ -235,7 +235,9 @@ export class PourSkill extends Rising {
     this.tilt = 0;
     this.fast = 0;
     this.glug = 0;
-    this.hold(liveAdd(runner.scene, this.a.to, /** @type {any} */ (runner.reagents.get(this.a.reagent)), 'pour'));
+    /** what it is being added from: the bottle, a measuring cylinder, or a dropper */
+    this.how = runner.howOf(this.a);
+    this.hold(liveAdd(runner.scene, this.a.to, /** @type {any} */ (runner.reagents.get(this.a.reagent)), this.how));
   }
 
   /** Tilt of the bottle, 0 (upright) to 1. */

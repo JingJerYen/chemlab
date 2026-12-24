@@ -6,7 +6,7 @@ import { INDICATORS, phCurve, stopsAt, zh } from './chem.js';
 import { clamp, mix } from './color.js';
 import { hush, sfx } from './audio.js';
 import { makeSkill, skillFor } from './skills.js';
-import { fill, valuesOf } from './live.js';
+import { fill, parseAmount, valuesOf } from './live.js';
 
 export const TOOL_NAMES = {
   stirrer: tr('Stirring rod', '攪拌棒'), 'splint-lit': tr('Burning splint', '點燃的木條'), 'splint-glow': tr('Glowing splint', '餘燼木條'), lighter: tr('Lighter', '打火機'),
@@ -16,7 +16,36 @@ export const TOOL_NAMES = {
   cloth: tr('Cloth', '擦拭布'), sandpaper: tr('Sandpaper', '砂紙'), 'wash-bottle': tr('Wash bottle', '洗瓶'), stopwatch: tr('Stopwatch', '碼錶'),
   thermometer: tr('Thermometer', '溫度計'), hairdryer: tr('Hair dryer', '吹風機'), capillary: tr('Capillary tube', '毛細管'), 'glass-rod': tr('Glass rod', '玻璃棒'),
   scissors: tr('Scissors', '剪刀'), funnel: tr('Funnel', '漏斗'), syringe: tr('Syringe', '針筒'),
+  cylinder: tr('Measuring cylinder', '量筒'), tweezers: tr('Tweezers', '鑷子'),
 };
+
+/** Glassware too narrow to pour a reagent bottle into. */
+const SMALL = new Set(['testTube', 'boilingTube', 'vial', 'cuvette', 'watchGlass', 'paper', 'dish', 'petri', 'crucible', 'column', 'tube']);
+
+/**
+ * What a reagent travels in between its bottle and the apparatus. Nothing on a bench is tipped out of a
+ * stock bottle when a dropper, a pipette, a measuring cylinder or a spatula is the way to take it.
+ * @param {any} a an add action
+ * @param {{form: string}} r
+ * @param {string} [kind] the kind of apparatus it goes into
+ * @returns {'bottle' | 'dropper' | 'pipette' | 'cylinder' | 'spatula' | 'tweezers'}
+ */
+export function viaFor(a, r, kind) {
+  const how = a.mode || r.form;
+  const amt = parseAmount(a.amount);
+  if (how === 'gas') return 'bottle';
+  if (how === 'powder') return 'spatula';
+  if (how === 'solid') return amt && (amt.type === 'scoops' || amt.type === 'mass') ? 'spatula' : 'tweezers';
+  if (how === 'pipette') return 'pipette';
+  if (how === 'drops' || (amt && amt.type === 'drops')) return 'dropper';
+  if (amt && amt.type === 'volume') return amt.decimals > 0 ? 'pipette' : amt.value <= 5 ? 'dropper' : 'cylinder';
+  if (amt && amt.type === 'fill') return 'bottle';
+  if (amt && amt.type === 'mass') return 'dropper';
+  return kind && SMALL.has(kind) ? 'dropper' : 'bottle';
+}
+
+/** What each of them can pick up. */
+export const CARRIES = { dropper: 'wet', pipette: 'wet', cylinder: 'wet', spatula: 'dry', tweezers: 'dry' };
 
 /** Compact key for a performed action, used by WrongRule patterns. */
 export function actionKey(p) {
@@ -105,6 +134,14 @@ export class Runner {
     for (const t of exp.tools || []) {
       if (typeof t === 'string') this.tools.set(t, { id: t, name: TOOL_NAMES[t] || t, icon: t });
       else this.tools.set(t.id, { id: t.id, name: t.name, icon: t.icon || t.id });
+    }
+    // whatever the reagents have to be taken with hangs on the rack with the other tools
+    for (const st of exp.steps) {
+      const a = /** @type {any} */ (st.action);
+      const r = a.type === 'add' && this.reagents.get(a.reagent);
+      if (!r) continue;
+      const via = viaFor(a, r, this.kindOf(a.to));
+      if (via !== 'bottle' && ![...this.tools.values()].some((t) => t.icon === via)) this.tools.set(via, { id: via, name: TOOL_NAMES[via], icon: via });
     }
     this.tappable = new Set(exp.steps.filter((s) => s.action.type === 'tap' || s.action.type === 'measure').map((s) => /** @type {any} */ (s.action).item));
   }
@@ -259,9 +296,9 @@ export class Runner {
       case 'add': {
         const r = this.reagents.get(a.reagent);
         if (r) {
-          const how = a.mode || r.form;
+          const how = this.howOf(a);
           sfx(how === 'drops' ? 'drop' : how === 'powder' || how === 'solid' ? 'click' : how === 'gas' ? 'whoosh' : 'pour');
-          await sc.actAdd(r, a.to, a.mode, fire);
+          await sc.actAdd(r, a.to, how, fire);
         }
         break;
       }
@@ -358,7 +395,7 @@ export class Runner {
       const r = this.reagents.get(a.reagent);
       if (r) {
         sfx('pour');
-        await sc.actAdd(r, a.to, a.mode, fire);
+        await sc.actAdd(r, a.to, this.howOf(a), fire);
       }
     }
     fire();
@@ -554,6 +591,35 @@ export class Runner {
     return h;
   }
 
+  /** @param {string} id the kind of a piece of apparatus, from the experiment as written */
+  kindOf(id) {
+    const it = this.scene && this.scene.item(id);
+    if (it) return it.def.kind;
+    const d = (this.exp.scene || []).find((x) => x.id === id);
+    return d ? d.kind : '';
+  }
+
+  /** What the reagent of an add step is taken with. @param {any} a */
+  viaOf(a) {
+    const r = this.reagents.get(a.reagent);
+    return r ? viaFor(a, r, this.kindOf(a.to)) : 'bottle';
+  }
+
+  /** The tool on the rack that does that, if it is not the bottle itself. @param {any} a */
+  carrierOf(a) {
+    const via = this.viaOf(a);
+    return via === 'bottle' ? null : [...this.tools.values()].find((t) => t.icon === via) || null;
+  }
+
+  /** How the reagent is seen going in. @param {any} a */
+  howOf(a) {
+    const r = this.reagents.get(a.reagent);
+    const how = a.mode || (r ? r.form : 'pour');
+    if (how !== 'solution' && how !== 'liquid' && how !== 'pour') return how;
+    const via = this.viaOf(a);
+    return via === 'dropper' ? 'drops' : via === 'cylinder' ? 'cylinder' : via === 'pipette' ? 'pipette' : 'pour';
+  }
+
   explicitHint(st) {
     const a = st.action;
     const sc = this.scene;
@@ -561,6 +627,9 @@ export class Runner {
     switch (a.type) {
       case 'add': {
         const r = this.reagents.get(a.reagent);
+        const t = this.carrierOf(a);
+        const rn = b(r ? r.name : a.reagent);
+        if (t) return { text: tr(`Take the ${b(t.name.toLowerCase())} from the rack, click the ${rn} bottle to take some, then click the ${b(sc.nameOf(a.to))}.`, zh`從工具架拿${b(t.name)}，點${rn}的瓶子取用，再點${b(sc.nameOf(a.to))}。`), items: [a.to], shelf: a.reagent, via: t.id };
         return { text: tr(`Drag ${b(r ? r.name : a.reagent)} from the shelf onto the ${b(sc.nameOf(a.to))}.`, zh`把${b(r ? r.name : a.reagent)}從藥品架拖到${b(sc.nameOf(a.to))}上。`), items: [a.to], shelf: a.reagent };
       }
       case 'use': {

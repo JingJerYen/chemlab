@@ -246,12 +246,16 @@ export function skillDock(s) {
     case 'pour':
       return h('div.skill', null,
         h('div.skill-top', null,
-          h('div.readouts', null, readout(tr('Poured', '已倒入'), 'sk-v', s.fmt(0)), readout(tr('Target', '目標'), 'sk-t', target)),
+          h('div.readouts', null, readout(s.how === 'drops' ? tr('Added', '已加入') : tr('Poured', '已倒入'), 'sk-v', s.fmt(0)), readout(tr('Target', '目標'), 'sk-t', target)),
           gauge('sk-g', (1 - s.great) / 1.6, (1 + s.great) / 1.6, tr('Amount poured against the target', '已倒入的量與目標的比較'))),
-        tiltPad((x) => s.setTilt(x), tr('Tilt of the bottle', '瓶子的傾斜程度')),
+        tiltPad((x) => s.setTilt(x), s.how === 'drops' ? tr('Squeeze on the dropper', '擠壓滴管的力道') : tr('Tilt of the container', '容器的傾斜程度')),
         h('div.dock-row', null,
-          h('button.btn.primary', { type: 'button', onclick: () => s.judge() }, tr('That is enough', '倒夠了')),
-          h('p.tip', null, tr('Drag the lever to tilt the bottle: the further it tilts, the faster it pours. Let go to stand it upright.', '拖曳拉桿讓瓶子傾斜：傾斜越多，倒得越快。放開就會把瓶子扶正。'))));
+          h('button.btn.primary', { type: 'button', onclick: () => s.judge() }, s.how === 'drops' ? tr('That is enough', '加夠了') : tr('That is enough', '倒夠了')),
+          h('p.tip', null, s.how === 'drops'
+            ? tr('Drag the lever to squeeze the dropper: the harder the squeeze, the faster it runs. Let go to stop.', '拖曳拉桿擠壓滴管：擠得越用力，流得越快。放開就停。')
+            : s.how === 'cylinder'
+              ? tr('Drag the lever to tilt the measuring cylinder: the further it tilts, the faster it pours. Let go to stand it upright.', '拖曳拉桿讓量筒傾斜：傾斜越多，倒得越快。放開就會扶正。')
+              : tr('Drag the lever to tilt the bottle: the further it tilts, the faster it pours. Let go to stand it upright.', '拖曳拉桿讓瓶子傾斜：傾斜越多，倒得越快。放開就會把瓶子扶正。'))));
     case 'transfer':
       return h('div.skill', null,
         h('div.skill-top', null,

@@ -26,6 +26,14 @@ beside the bench, drawn as what they are; click one and it is in your hand until
 apparatus or put it back. A wide bench has the shelf and the rack at its sides, a tall one along its top and
 bottom, whichever leaves the apparatus larger.
 
+Nothing is tipped out of a stock bottle when it should be measured. A few drops or a few millilitres are
+taken with the dropper, an exact volume with the pipette, a rough one with the measuring cylinder, a powder
+with the spatula and a lump with the tweezers: take the tool from the rack, click the bottle to fill it, then
+click the apparatus. Going straight from the bottle is refused with the reason, and so is dipping a full
+dropper into a second bottle, which would contaminate the stock. Only filling a burette or topping up to a
+mark is done from the bottle itself. On the bench, a short guide shows the moves of the current step and
+which one comes next.
+
 On a phone the bench is worked sideways and is the whole screen: nothing scrolls. The shelf is on the left,
 the rack on the right, the current step in the top bar, and the step list and the notebook slide in over the
 bench when asked for. When something has to be controlled by hand, its controls stand where the shelf and

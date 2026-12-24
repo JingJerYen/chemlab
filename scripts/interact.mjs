@@ -108,12 +108,39 @@ async function open(id, viewport = { width: 1440, height: 900 }) {
   await t.settle(1);
   check('dragging a bottle from the shelf fills the burette', (await t.state()).index === 1);
 
+  // a measured volume does not come out of the stock bottle: the pipette on the rack takes it
+  const hand = () => page.evaluate(() => (document.querySelector('.inhand')?.hasAttribute('hidden') ? '' : document.querySelector('.inhand strong')?.textContent));
+  const said = () => page.evaluate(() => document.querySelector('.toast')?.textContent || '');
+  const guide = () => page.evaluate(() => [...document.querySelectorAll('.guide span')].map((x) => `${x.className || 'todo'} ${x.textContent}`).join(' / '));
+  check('the bench says what to take, from where, into what', /on 1Take the pipette \/ todo 2Click the Hydrochloric acid bottle \/ todo 3Click the conical flask/i.test(await guide()), await guide());
   await page.click('[data-chip="hcl"]');
   await t.clickItem('flask');
+  await page.waitForTimeout(250);
+  s = await t.state();
+  check('tipping the stock bottle into the flask is refused, at no cost', s.index === 1 && s.score === 95 && /pipette/i.test(await said()), await said());
+  await page.keyboard.press('Escape');
+  await page.click('[data-chip="pipette"]');
+  check('the pipette is on the rack and comes to hand', (await hand()) === 'Pipette');
+  await page.click('[data-chip="hcl"]');
+  check('clicking the bottle fills it', (await hand()) === 'Pipette · Hydrochloric acid' && /on 3Click/.test(await guide()), `${await hand()} | ${await guide()}`);
+  await page.click('[data-chip="naoh"]');
+  check('a full pipette is not dipped into another bottle', /contaminate/.test(await said()) && (await hand()) === 'Pipette · Hydrochloric acid', await said());
+  await t.clickItem('flask');
   await t.settle(2);
-  check('click a chemical, then click the vessel', (await t.state()).index === 2);
+  check('take the tool, fill it at the bottle, deliver it to the vessel', (await t.state()).index === 2);
 
-  await t.dragChip('phph', 'flask');
+  // by dragging: the dropper onto the bottle, then onto the flask
+  {
+    const a = await page.locator('[data-chip="dropper"]').boundingBox();
+    const b = await page.locator('[data-chip="phph"]').boundingBox();
+    await page.mouse.move(a.x + 24, a.y + 18);
+    await page.mouse.down();
+    await page.mouse.move(a.x + 60, a.y - 40, { steps: 4 });
+    await page.mouse.move(b.x + b.width / 2, b.y + 30, { steps: 10 });
+    await page.mouse.up();
+    check('dragging the dropper onto a bottle fills it', (await hand()) === 'Dropper · Phenolphthalein', String(await hand()));
+  }
+  await t.dragChip('dropper', 'flask');
   await t.settle(3);
   const cost = Number(((await page.textContent('.btn.hint em')) || '').replace(/[^0-9]/g, ''));
   await page.click('.btn.hint');
@@ -182,7 +209,9 @@ async function open(id, viewport = { width: 1440, height: 900 }) {
   await t.clickItem('balance');
   await t.settle(2);
   check('clicking the balance records a mass', (await t.state()).index === 2);
-  await t.dragChip('hydrate', 'crucible');
+  await page.click('[data-chip="spatula"]');
+  await page.click('[data-chip="hydrate"]');
+  await t.clickItem('crucible');
   await t.settle(3);
   await t.clickItem('balance');
   await t.settle(4);
@@ -224,7 +253,7 @@ async function open(id, viewport = { width: 1440, height: 900 }) {
     return { strips: row.classList.contains('strips'), chems: document.querySelectorAll('.rail-chem .chip-art svg').length, tools: document.querySelectorAll('.rail-tool .chip-art svg').length, bench: [Math.round(cv.width), Math.round(cv.height)], page: document.documentElement.scrollHeight - innerHeight };
   });
   let s = await shape();
-  check('every reagent and tool is drawn as an object beside the bench', s.chems === 4 && s.tools === 6, `${s.chems} reagents, ${s.tools} tools`);
+  check('every reagent and tool is drawn as an object beside the bench', s.chems === 4 && s.tools === 9, `${s.chems} reagents, ${s.tools} tools`);
   check('the bench keeps a usable size between them', s.bench[0] >= 560 && s.bench[1] >= 380 && s.page <= 0, `bench ${s.bench.join(' x ')}`);
   const c = await page.locator('[data-chip="lighter"]').boundingBox();
   await page.mouse.click(c.x + c.width / 2, c.y + 24);

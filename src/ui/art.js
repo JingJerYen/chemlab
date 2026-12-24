@@ -60,6 +60,8 @@ const TOOLS = {
   'splint-glow': stick('#c9a06a', 4) + `<circle cx="34" cy="14" r="8" fill="#ff6b4a" opacity=".3"/><circle cx="34" cy="14" r="4" fill="#ff7a52"/>`,
   stopper: `<path d="M13 22h22l-4 28H17z" fill="#8a4a32"/><ellipse cx="24" cy="22" rx="11" ry="3.500" fill="#a86244"/>`,
   lid: `<path d="M6 44c5-17 31-17 36 0z" fill="#cbd5e1"/><rect x="20" y="22" width="8" height="8" rx="2" fill="#9fb0bc"/>`,
+  cylinder: `<path ${G} stroke-width="1.6" d="M17 6l2 3v46h10V6M12 57h24"/><path d="M25 16h4M26 22h3M25 28h4M26 34h3M25 40h4M26 46h3" stroke="#9fb0bc" stroke-width="1"/>`,
+  tweezers: `<path ${G} stroke-width="2" d="M22 6c-3 14-4 30 1 52M26 6c3 14 4 30-1 52"/><path d="M21 6h6" stroke="#e7eef2" stroke-width="3" stroke-linecap="round"/>`,
   tongs: `<path ${G} stroke-width="2.200" d="M12 60l7-30 13-24M20 60l5-28 13-22"/><circle cx="17" cy="38" r="2" fill="#e7eef2"/>`,
   loop: `<path d="M24 60V32" stroke="#9fb0bc" stroke-width="4.500" stroke-linecap="round"/><path ${G} stroke-width="1.300" d="M24 32V15"/><circle ${G} stroke-width="1.300" cx="24" cy="10" r="5"/>`,
   'litmus-red': strip('#ef8a8a'),
@@ -75,6 +77,23 @@ const TOOLS = {
 };
 
 /** A tool as it looks lying on the rack. @param {string} [icon] */
-export function toolArt(icon) {
-  return icon && TOOLS[icon] ? svg(TOOLS[icon]) : toolIcon(icon || '');
+/** What a tool looks like with something in it. */
+const LOADS = {
+  dropper: (c) => `<path d="M22 32h4v11l-1.400 13h-1.200L22 43z" fill="${c}"/>`,
+  pipette: (c) => `<path d="M23 29c-2.400 1.800-3.200 4-3.200 6.500v5c0 2.500 1 4.800 3.200 6.500v12h2V47c2.200-1.700 3.200-4 3.200-6.500v-5c0-2.500-.800-4.700-3.200-6.500z" fill="${c}"/>`,
+  cylinder: (c) => `<path d="M20 24h8v30h-8z" fill="${c}"/>`,
+  spatula: (c) => `<path d="M29.500 17l5.500-11.500 4.500 2.200-5.600 11.600z" fill="${c}"/>`,
+  tweezers: (c) => `<rect x="20" y="54" width="8" height="6" rx="1.500" fill="${c}"/>`,
+};
+
+/**
+ * @param {string} [icon]
+ * @param {string | number[]} [load] the colour of what it has picked up
+ */
+export function toolArt(icon, load) {
+  if (!icon || !TOOLS[icon]) return toolIcon(icon || '');
+  if (!load || !LOADS[icon]) return svg(TOOLS[icon]);
+  const c = parseColor(/** @type {any} */ (load));
+  const wet = icon !== 'spatula' && icon !== 'tweezers';
+  return svg(LOADS[icon](wet ? cssA(c, Math.max(0.55, c[3])) : cssA(c, 1)) + TOOLS[icon]);
 }

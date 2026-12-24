@@ -65,7 +65,8 @@ function stream(g, x0, y0, x1, y1, color, width, t) {
  */
 export function addActor(sc, targetId, reagent, mode) {
   const m = mouthOf(sc, targetId);
-  const how = mode || { solution: 'pour', liquid: 'pour', drops: 'drops', powder: 'powder', solid: 'solid', gas: 'gas' }[reagent.form] || 'pour';
+  const from = mode === 'cylinder' ? cylinder : bottle;
+  const how = (mode === 'cylinder' ? 'pour' : mode) || { solution: 'pour', liquid: 'pour', drops: 'drops', powder: 'powder', solid: 'solid', gas: 'gas' }[reagent.form] || 'pour';
   const col = reagent.color;
   const label = clip(fmtText(reagent.formula || reagent.name), 9);
   const depth = depthOf(m);
@@ -86,7 +87,7 @@ export function addActor(sc, targetId, reagent, mode) {
         if (u > 0.24 && u < 0.78) stream(g, lipX - 2, lipY + 2, m.x, m.y + depth, col, 4.2, t);
         g.translate(lipX, lipY);
         g.rotate(-0.25 - tilt * 1.55);
-        bottle(g, col, label);
+        from(g, col, label);
       } else if (how === 'pipette') {
         const down = ease(Math.min(ramp(u, 0, 0.2), 1 - ramp(u, 0.82, 1)));
         const tipY = m.y - 26 + down * 20;
@@ -213,6 +214,39 @@ function bottle(g, col, label) {
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   g.fillText(label, 0, 46.5);
+  g.restore();
+}
+
+/** Measuring cylinder holding what was measured out, origin at the lip. @param {CanvasRenderingContext2D} g */
+function cylinder(g, col) {
+  g.save();
+  g.fillStyle = 'rgba(170,210,235,0.16)';
+  g.strokeStyle = GLASS;
+  g.lineWidth = 1.5;
+  g.beginPath();
+  g.moveTo(-9, 0);
+  g.lineTo(-7, 3);
+  g.lineTo(-7, 62);
+  g.lineTo(7, 62);
+  g.lineTo(7, 0);
+  g.closePath();
+  g.fill();
+  const c = parseColor(col);
+  g.fillStyle = cssA(c, Math.max(0.5, c[3]));
+  g.fillRect(-6, 22, 12, 39);
+  g.stroke();
+  g.beginPath();
+  for (let y = 12; y < 58; y += 6) {
+    g.moveTo(1, y);
+    g.lineTo(y % 12 ? 5 : 7, y);
+  }
+  g.lineWidth = 0.8;
+  g.stroke();
+  g.lineWidth = 2;
+  g.beginPath();
+  g.moveTo(-13, 63);
+  g.lineTo(13, 63);
+  g.stroke();
   g.restore();
 }
 
@@ -708,9 +742,11 @@ export function clockActor(label, sc) {
  * @param {any} sc
  * @param {string} targetId
  * @param {import('../types').ReagentDef} reagent
- * @param {'pour' | 'pipette' | 'drops' | 'powder'} how
+ * @param {'pour' | 'pipette' | 'drops' | 'powder' | 'cylinder'} how
  */
 export function liveAdd(sc, targetId, reagent, how) {
+  const from = how === 'cylinder' ? cylinder : bottle;
+  if (how === 'cylinder') how = 'pour';
   const col = reagent.color;
   const label = clip(fmtText(reagent.formula || reagent.name), 9);
   const born = sc.time;
@@ -747,7 +783,7 @@ export function liveAdd(sc, targetId, reagent, how) {
         if (this.flow > 0.01) stream(g, lipX - 2, lipY + 2, m.x, m.y + depth, col, 1.6 + this.flow * 4.4, t);
         g.translate(lipX, lipY);
         g.rotate(-0.25 - this.tilt * 1.5);
-        bottle(g, col, label);
+        from(g, col, label);
       } else if (how === 'pipette') {
         const tipY = m.y - 10;
         if (this.flow > 0.01) stream(g, m.x, tipY, m.x, m.y + depth, col, 2.2, t);

@@ -3,7 +3,7 @@
 import { $, h, mount } from './dom.js';
 import { Scene } from '../engine/scene.js';
 import { Micro } from '../engine/micro.js';
-import { Runner } from '../engine/runner.js';
+import { CARRIES, Runner } from '../engine/runner.js';
 import { fmtHTML, rich, zh } from '../engine/chem.js';
 import { css } from '../engine/color.js';
 import { hush, setMuted, sfx, unlock } from '../engine/audio.js';
@@ -25,7 +25,7 @@ import { setLive } from '../engine/live.js';
 export function openLab(root, exp, opts) {
   const ui = {
     mode: store.mode,
-    /** @type {{kind: 'add' | 'use' | 'item', id: string} | null} */
+    /** @type {{kind: 'add' | 'use' | 'item', id: string, load?: string} | null} what is in the hand, and what that holds */
     armed: null,
     /** @type {HTMLElement | null} the picked-up thing that follows a mouse */
     follow: null,
@@ -57,6 +57,7 @@ export function openLab(root, exp, opts) {
     railChem: h('div.rail.rail-chem', { role: 'group', 'aria-label': tr('Reagent shelf', '試劑架') }),
     railTool: h('div.rail.rail-tool', { role: 'group', 'aria-label': tr('Tool rack', '工具架') }),
     hand: h('div.inhand', { hidden: true }),
+    guide: h('div.guide', { hidden: true, 'aria-live': 'polite' }),
     legend: h('div.legend'),
     caption: h('p.micro-caption'),
     tabs: h('div.tabs', { role: 'tablist' }),
@@ -87,7 +88,7 @@ export function openLab(root, exp, opts) {
     h('aside.proc', null, el.procHead, el.steps),
     h('section.stage', null,
       el.now,
-      h('div.bench-zone', null, mount(el.shelf, el.railChem, h('div.bench-wrap', null, bench, el.benchList, el.obs, el.hand, el.toast, el.coach), el.railTool)),
+      h('div.bench-zone', null, mount(el.shelf, el.railChem, h('div.bench-wrap', null, bench, el.benchList, el.obs, el.hand, el.guide, el.toast, el.coach), el.railTool)),
       el.dock),
     h('aside.side', null,
       h('section.micro', null,
@@ -179,6 +180,7 @@ export function openLab(root, exp, opts) {
       .on('pulse', (ex) => {
         clearPulse();
         if (ex.shelf) $(`[data-chip="${ex.shelf}"]`, el.shelf)?.classList.add('pulse');
+        if (ex.via) $(`[data-chip="${ex.via}"]`, el.shelf)?.classList.add('pulse');
       })
       .on('mistake', () => {
         bench.classList.remove('shake');
@@ -212,7 +214,9 @@ export function openLab(root, exp, opts) {
         const arm = ui.armed;
         disarm();
         if (arm.kind === 'item') runner.perform(arm.id === a.item ? a : { type: 'drag', item: arm.id, to: a.item, also: a.also });
-        else runner.perform(arm.kind === 'add' ? { type: 'add', reagent: arm.id, to: a.item, also: a.also } : { type: 'use', tool: arm.id, on: a.item, also: a.also });
+        else if (arm.kind === 'add') deliver(arm.id, a.item, 'bottle', a.also);
+        else if (arm.load) deliver(arm.load, a.item, runner.tools.get(arm.id)?.icon || '', a.also);
+        else runner.perform({ type: 'use', tool: arm.id, on: a.item, also: a.also });
         return;
       }
       runner.perform(a);
@@ -448,12 +452,13 @@ export function openLab(root, exp, opts) {
     const W = el.shelf.clientWidth;
     const H = el.shelf.clientHeight;
     if (rails.length && W && H) {
+      for (const rail of rails) rail.style.removeProperty('--slot-w');
       const cs = getComputedStyle(rails[0]);
       const sw = parseFloat(cs.getPropertyValue('--slot-w')) || 94;
       const sh = parseFloat(cs.getPropertyValue('--slot-h')) || 116;
       const count = (rail) => rail.querySelector('.rail-items')?.childElementCount || 0;
       const head = (rail) => /** @type {HTMLElement} */ (rail.firstElementChild).offsetHeight || 26;
-      const cols = (rail) => Math.min(2, Math.ceil(count(rail) / Math.max(1, Math.floor((H - head(rail) - 4) / sh))));
+      const cols = (rail) => Math.min(3, Math.ceil(count(rail) / Math.max(1, Math.floor((H - head(rail) - 4) / sh))));
       const beside = Math.min((W - rails.reduce((a, r) => a + cols(r) * sw + 8, 0)) / BENCH_W, H / BENCH_H);
       const along = Math.min(W / BENCH_W, (H - rails.length * (sh + 6)) / BENCH_H);
       const strips = along > beside * 1.05;
@@ -461,6 +466,8 @@ export function openLab(root, exp, opts) {
       for (const rail of rails) {
         const box = /** @type {HTMLElement} */ (rail.querySelector('.rail-items'));
         box.style.gridTemplateColumns = strips ? '' : `repeat(${cols(rail)}, var(--slot-w))`;
+        // along the top or bottom, a long row of things closes up until all of it shows
+        if (strips) rail.style.setProperty('--slot-w', `${Math.max(56, Math.min(sw, Math.floor((W - 40) / Math.max(1, count(rail)))))}px`);
       }
     }
     scene.resize();
@@ -482,7 +489,9 @@ export function openLab(root, exp, opts) {
             const arm = ui.armed;
             disarm();
             if (arm.kind === 'item') runner.perform(arm.id === id ? { type: 'tap', item: id } : { type: 'drag', item: arm.id, to: id });
-            else runner.perform(arm.kind === 'add' ? { type: 'add', reagent: arm.id, to: id } : { type: 'use', tool: arm.id, on: id });
+            else if (arm.kind === 'add') deliver(arm.id, id, 'bottle');
+            else if (arm.load) deliver(arm.load, id, runner.tools.get(arm.id)?.icon || '');
+            else runner.perform({ type: 'use', tool: arm.id, on: id });
           } else if (scene.item(id)?.kind.movable) {
             ui.armed = { kind: 'item', id };
             toast('info', tr(`Holding the ${scene.nameOf(id).toLowerCase()}. Choose where it goes, or choose it again to operate it.`, zh`已拿起${scene.nameOf(id)}。選擇要把它放到哪裡，或再選一次來操作它。`));
@@ -491,8 +500,102 @@ export function openLab(root, exp, opts) {
       }, scene.nameOf(id))));
   }
 
+  /**
+   * Put a reagent into a piece of apparatus with whatever it was taken in. The right reagent in the right
+   * place by the wrong means is stopped here, and told why; everything else is the runner's to judge.
+   * @param {string} reagent
+   * @param {string} to
+   * @param {string} used 'bottle', or the icon of the tool that carried it
+   * @param {string[]} [also]
+   */
+  function deliver(reagent, to, used, also) {
+    const a = /** @type {any} */ (!runner.done && exp.steps[runner.index] ? exp.steps[runner.index].action : null);
+    if (a && a.type === 'add' && a.reagent === reagent && a.to === to && !runner.busy) {
+      const need = runner.viaOf(a);
+      if (need !== used) {
+        const r = runner.reagents.get(reagent);
+        const t = runner.carrierOf(a);
+        const name = r ? r.name : reagent;
+        const tool = t ? t.name : '';
+        const mine = [...runner.tools.values()].find((x) => x.icon === used)?.name || '';
+        sfx('click');
+        toast('warn', need === 'bottle'
+          ? tr(`This much goes in straight from the bottle. Put the ${mine.toLowerCase()} back and take the bottle itself.`, zh`這個量要直接從瓶子倒進去。把${mine}放回去，直接拿試劑瓶。`)
+          : used === 'bottle'
+            ? tr(`Not straight from the stock bottle. Take the ${tool.toLowerCase()} from the rack, click the ${name} bottle to take some, then add it.`, zh`不要拿整瓶直接倒。先從工具架拿${tool}，點${name}的瓶子取用，再加進去。`)
+            : tr(`The ${mine.toLowerCase()} is the wrong tool for this amount. Use the ${tool.toLowerCase()}.`, zh`這個量不適合用${mine}，改用${tool}。`));
+        return;
+      }
+    }
+    runner.perform({ type: 'add', reagent, to, also });
+  }
+
+  /** Fill the tool in the hand from a bottle on the shelf. */
+  function load(tool, reagentId, chip) {
+    const arm = ui.armed;
+    const r = runner.reagents.get(reagentId);
+    if (!arm || !r) return;
+    if (arm.load) {
+      const had = runner.reagents.get(arm.load);
+      return void toast('warn', arm.load === reagentId
+        ? tr(`The ${tool.name.toLowerCase()} is already full. Click the apparatus it goes into.`, zh`${tool.name}已經取好了。點一下要加入的器材。`)
+        : tr(`The ${tool.name.toLowerCase()} still has ${had ? had.name : 'something'} in it. Dipping it in another bottle would contaminate the stock: use it or put it back first.`, zh`${tool.name}裡還有${had ? had.name : '別的藥品'}，再伸進另一瓶會污染整瓶試劑。先用掉或放回去。`));
+    }
+    const wet = r.form !== 'powder' && r.form !== 'solid';
+    if ((CARRIES[tool.icon] === 'wet') !== wet) {
+      return void toast('warn', wet
+        ? tr(`A ${tool.name.toLowerCase()} cannot pick up a liquid.`, zh`${tool.name}不能用來取液體。`)
+        : tr(`A ${tool.name.toLowerCase()} cannot pick up a solid.`, zh`${tool.name}不能用來取固體。`));
+    }
+    arm.load = reagentId;
+    sfx(wet ? 'drop' : 'click');
+    const dip = h('span.dip', { html: toolArt(tool.icon) });
+    chip.append(dip);
+    setTimeout(() => dip.remove(), 720);
+    showHand();
+    renderGuide();
+    toast('info', tr(`${r.name} is in the ${tool.name.toLowerCase()}. Now click the apparatus it goes into.`, zh`${tool.name}取了${r.name}。現在點一下要加入的器材。`));
+  }
+
+  /** What is in the hand, and what is in that. */
+  function showHand() {
+    const arm = ui.armed;
+    if (!arm) return;
+    const tool = arm.kind === 'use' ? runner.tools.get(arm.id) : null;
+    const r = runner.reagents.get(arm.kind === 'add' ? arm.id : arm.load || '');
+    const art = tool ? toolArt(tool.icon, arm.load && r ? r.color : undefined) : r ? reagentArt(r) : '';
+    const name = tool ? (arm.load && r ? `${tool.name} · ${r.name}` : tool.name) : r ? r.name : '';
+    mount(el.hand,
+      h('span.hand-art', { html: art }),
+      h('span.hand-text', null, h('small', null, tr('In hand', '手上')), h('strong', null, name)),
+      h('button', { type: 'button', title: tr('Put it back', '放回去'), 'aria-label': tr('Put it back', '放回去'), onclick: () => disarm() }, '×'));
+    el.hand.hidden = false;
+    if (ui.follow) mount(ui.follow, h('span.chip-art', { html: art }));
+  }
+
+  /** Under the bench picture: the moves that make up adding a reagent, and which one comes next. */
+  function renderGuide() {
+    const a = /** @type {any} */ (runner && !runner.done && exp.steps[runner.index] ? exp.steps[runner.index].action : null);
+    const show = !!a && a.type === 'add' && !(ui.mode === 'exam' && !ui.revealed) && !runner.session && !runner.busy;
+    el.guide.hidden = !show;
+    if (!show) return;
+    const t = runner.carrierOf(a);
+    const r = runner.reagents.get(a.reagent);
+    const rn = r ? r.name : a.reagent;
+    const to = scene.nameOf(a.to);
+    const arm = ui.armed;
+    const at = t
+      ? (arm && arm.kind === 'use' && arm.id === t.id ? (arm.load === a.reagent ? 2 : 1) : 0)
+      : (arm && arm.kind === 'add' && arm.id === a.reagent ? 1 : 0);
+    const parts = t
+      ? [tr(`Take the ${t.name.toLowerCase()}`, zh`拿${t.name}`), tr(`Click the ${rn} bottle`, zh`點${rn}的瓶子`), tr(`Click the ${to.toLowerCase()}`, zh`點${to}`)]
+      : [tr(`Take the ${rn} bottle`, zh`拿${rn}的瓶子`), tr(`Click the ${to.toLowerCase()}`, zh`點${to}`)];
+    mount(el.guide, parts.map((p, i) => h('span', { class: i < at ? 'done' : i === at ? 'on' : '' }, h('b', null, String(i + 1)), p)));
+  }
+
   function disarm() {
     ui.armed = null;
+    renderGuide();
     el.hand.hidden = true;
     if (ui.follow) ui.follow.remove();
     ui.follow = null;
@@ -509,7 +612,7 @@ export function openLab(root, exp, opts) {
   function bindChip(chip) {
     const kind = /** @type {'add' | 'use'} */ (chip.dataset.kind);
     const id = /** @type {string} */ (chip.dataset.chip);
-    /** @type {{x: number, y: number, ghost: HTMLElement | null, moved: boolean} | null} */
+    /** @type {{x: number, y: number, ghost: HTMLElement | null, moved: boolean, load?: string | null} | null} */
     let drag = null;
     chip.addEventListener('pointerdown', (e) => {
       if (e.button) return;
@@ -521,6 +624,7 @@ export function openLab(root, exp, opts) {
       if (!drag) return;
       if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 7) {
         drag.moved = true;
+        drag.load = ui.armed && ui.armed.kind === 'use' && ui.armed.id === id ? ui.armed.load || null : null;
         disarm();
         drag.ghost = /** @type {HTMLElement} */ (chip.cloneNode(true));
         drag.ghost.classList.add('ghost');
@@ -546,11 +650,22 @@ export function openLab(root, exp, opts) {
       if (d.moved) {
         const [it, ...rest] = scene.itemsAtClient(e.clientX, e.clientY);
         const also = rest.map((o) => o.id);
-        if (it) runner.perform(kind === 'add' ? { type: 'add', reagent: id, to: it.id, also } : { type: 'use', tool: id, on: it.id, also });
+        const tool = kind === 'use' ? runner.tools.get(id) : null;
+        const bottle = /** @type {HTMLElement | null} */ (!it && tool && CARRIES[tool.icon] ? document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-kind="add"]') : null);
+        if (bottle) {
+          // dropped on a bottle: it is in the hand, and full
+          toggleArm();
+          load(tool, bottle.dataset.chip || '', bottle);
+        } else if (it && kind === 'add') deliver(id, it.id, 'bottle', also);
+        else if (it && d.load && tool) deliver(d.load, it.id, tool.icon, also);
+        else if (it) runner.perform({ type: 'use', tool: id, on: it.id, also });
       } else toggleArm(e);
     };
     /** @param {PointerEvent} [e] */
     const toggleArm = (e) => {
+      const held = ui.armed && ui.armed.kind === 'use' ? runner.tools.get(ui.armed.id) : null;
+      // with a dropper, a pipette, a cylinder or a spatula in the hand, a bottle is where it gets filled
+      if (kind === 'add' && held && CARRIES[held.icon]) return void load(held, id, chip);
       const was = ui.armed && ui.armed.id === id;
       disarm();
       if (was) return;
@@ -558,22 +673,21 @@ export function openLab(root, exp, opts) {
       chip.classList.add('armed');
       root.classList.add('arming');
       const name = chip.querySelector('strong')?.textContent;
-      const art = chip.querySelector('.chip-art')?.innerHTML || '';
-      mount(el.hand,
-        h('span.hand-art', { html: art }),
-        h('span.hand-text', null, h('small', null, tr('In hand', '手上')), h('strong', null, name || '')),
-        h('button', { type: 'button', title: tr('Put it back', '放回去'), 'aria-label': tr('Put it back', '放回去'), onclick: () => disarm() }, '×'));
-      el.hand.hidden = false;
       if (e && e.pointerType === 'mouse') {
         // with a mouse the thing itself travels with the pointer until it is used or put back
-        ui.follow = h('div.chip.ghost', null, h('span.chip-art', { html: art }));
+        ui.follow = h('div.chip.ghost');
         ui.follow.style.transform = `translate(${e.clientX - 24}px, ${e.clientY - 36}px)`;
         document.body.append(ui.follow);
       }
-      toast('info', tr(
-        `Now click the apparatus on the bench that should receive the ${name || 'item'}.`,
-        kind === 'add' ? zh`現在點一下實驗桌上要加入${name || '這種藥品'}的器材。` : zh`現在點一下實驗桌上要使用${name || '這件工具'}的器材。`,
-      ));
+      showHand();
+      renderGuide();
+      const tool = kind === 'use' ? runner.tools.get(id) : null;
+      toast('info', tool && CARRIES[tool.icon]
+        ? tr(`Holding the ${(name || 'tool').toLowerCase()}. Click a bottle on the shelf to take some, or click apparatus to use it as it is.`, zh`拿著${name || '這件工具'}。點試劑架上的瓶子取用藥品；也可以直接點器材使用。`)
+        : tr(
+          `Now click the apparatus on the bench that should receive the ${name || 'item'}.`,
+          kind === 'add' ? zh`現在點一下實驗桌上要加入${name || '這種藥品'}的器材。` : zh`現在點一下實驗桌上要使用${name || '這件工具'}的器材。`,
+        ));
     };
     chip.addEventListener('pointerup', end);
     chip.addEventListener('pointercancel', end);
@@ -588,7 +702,7 @@ export function openLab(root, exp, opts) {
 
   /* ------------------------------------------------------------ dock */
   const TIPS = {
-    add: tr('Drag a chemical from the shelf onto the apparatus. You can also click the bottle, then click the apparatus.', '把藥品從架上拖到器材上。也可以先點藥品瓶，再點器材。'),
+    add: tr('Take what the reagent is measured with from the rack (dropper, pipette, measuring cylinder or spatula), click the bottle to take some, then click the apparatus it goes into.', '先從工具架拿取用的工具（滴管、吸量管、量筒或刮勺），點試劑瓶取用，再點要加入的器材。'),
     use: tr('Drag a tool from the shelf onto the apparatus.', '把工具從架上拖到器材上。'),
     tap: tr('Click a piece of apparatus on the bench to operate it.', '點一下實驗桌上的器材來操作它。'),
     measure: tr('Click an instrument on the bench to take its reading.', '點一下實驗桌上的儀器，讀取讀數。'),
@@ -626,6 +740,7 @@ export function openLab(root, exp, opts) {
 
   function renderDock() {
     fillDock();
+    renderGuide();
     // more than a line of advice: on a small screen the controls take the place of the shelf and the rack
     const big = !!el.dock.querySelector('button, input, select, canvas, .skill');
     el.dock.classList.toggle('big', big);

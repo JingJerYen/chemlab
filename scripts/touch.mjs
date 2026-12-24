@@ -56,7 +56,16 @@ check('tap a bottle, then tap the apparatus', (await state()).index === 1);
 
 // 2. drag a bottle onto the apparatus with a finger
 {
-  const chip = page.locator('[data-chip="hcl"]');
+  // the pipette is taken from the rack and filled at the bottle with two taps, then carried over by finger
+  await tapChip('hcl');
+  await tapItem('flask');
+  await page.waitForTimeout(200);
+  check('the stock bottle is not tipped into the flask', (await state()).index === 1 && /吸量管|pipette/i.test(await page.evaluate(() => document.querySelector('.toast')?.textContent || '')));
+  await tapChip('hcl');
+  await tapChip('pipette');
+  await tapChip('hcl');
+  check('tap the pipette, tap the bottle: it is full and in the hand', /·/.test(await page.evaluate(() => document.querySelector('.inhand strong')?.textContent || '')));
+  const chip = page.locator('[data-chip="pipette"]');
   await chip.scrollIntoViewIfNeeded();
   const before = await page.evaluate(() => window.scrollY);
   const c = await chip.boundingBox();
@@ -78,10 +87,11 @@ check('tap a bottle, then tap the apparatus', (await state()).index === 1);
   await touch('touchEnd', []);
   await settle(2);
   const after = await page.evaluate(() => window.scrollY);
-  check('drag a bottle onto the apparatus with a finger', (await state()).index === 2, `flask on screen at y=${Math.round(p.y)}`);
+  check('drag the full pipette onto the flask with a finger', (await state()).index === 2, `flask on screen at y=${Math.round(p.y)}`);
   check('the page does not scroll while a bottle is dragged', Math.abs(after - before) < 4, `scrolled ${after - before}px`);
 }
 
+await tapChip('dropper');
 await tapChip('phph');
 await tapItem('flask');
 await settle(3);

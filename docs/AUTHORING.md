@@ -465,3 +465,19 @@ Data lookups stay in English in both languages: `d['Mass of crucible']`.
   (generate them with a small helper function, as in `rate-thiosulfate.js`).
 * Finish with interpretation: a calculation, an identification, or a question about sources of error.
 * A perfect run must score 100 in `scripts/playthrough.mjs`, and `npm run validate` must report no errors.
+
+## How a reagent is taken
+
+An `add` step never says which tool carries the reagent; the engine works it out (`viaFor` in
+`src/engine/runner.js`) and hangs that tool on the rack if the experiment did not list it.
+
+| The step | Taken with |
+|---|---|
+| `mode: 'pipette'`, or a volume written with decimals (`'25.0 mL'`) | pipette |
+| a reagent whose `form` is `drops`, an amount in drops, a volume of 5 mL or less, a liquid by mass | dropper |
+| any other volume (`'20 mL'`) | measuring cylinder |
+| `form: 'powder'`, or a solid by mass or by the spatula | spatula |
+| any other `form: 'solid'` (a piece, a strip, a lump) | tweezers |
+| `'to 0.00 mL'`, `'to the mark'`, no amount into wide glassware, a gas | the bottle itself |
+
+So write the amount the way it would be measured: `'25.0 mL'` asks for a pipette, `'25 mL'` for a cylinder.
