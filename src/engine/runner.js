@@ -6,6 +6,7 @@ import { INDICATORS, phCurve, stopsAt, zh } from './chem.js';
 import { clamp, mix } from './color.js';
 import { hush, sfx } from './audio.js';
 import { makeSkill, skillFor } from './skills.js';
+import { fill, valuesOf } from './live.js';
 
 export const TOOL_NAMES = {
   stirrer: tr('Stirring rod', '攪拌棒'), 'splint-lit': tr('Burning splint', '點燃的木條'), 'splint-glow': tr('Glowing splint', '餘燼木條'), lighter: tr('Lighter', '打火機'),
@@ -60,6 +61,18 @@ export class Runner {
     /** How each hands-on operation went. */
     /** @type {{step: number, title: string, target: string, actual: string, grade: 'great' | 'ok' | 'bad'}[]} */
     this.technique = [];
+    /** What each hands-on operation really delivered, in the order they were done. */
+    /** @type {{step: number, kind: string, as?: string, to?: string, value: number, target: number, [k: string]: any}[]} */
+    this.measures = [];
+    /** The same, by the name the experiment gave the step (`action.as`). */
+    /** @type {Record<string, number>} */
+    this.got = {};
+    /** @type {Record<string, any> | null} */
+    this.cache = null;
+    /** What the technique did to the result: shown with the score. */
+    /** @type {{label: string, yours: number, ref: number, unit: string, digits: number, refLabel: string, parts?: {label: string, d: number}[]}[]} */
+    this.outcomes = [];
+    scene.values = () => this.values;
     /** @type {Record<string, Function[]>} */
     this.listeners = {};
     this.index = 0;
@@ -107,6 +120,30 @@ export class Runner {
     return this.exp.steps[this.index];
   }
 
+  /** Every value that follows the student's own measurements (see live.js). */
+  get values() {
+    return (this.cache ||= valuesOf(this.exp, this.got));
+  }
+
+  /** @param {any} s a finished skill */
+  measure(s) {
+    const m = s.measured;
+    if (!m) return;
+    const a = s.a;
+    this.measures.push({ step: this.index, kind: s.kind, as: a.as, to: a.to || a.on, ...m });
+    if (a.as) {
+      this.got[a.as] = m.value;
+      if (m.time != null) this.got[a.as + 'Time'] = m.time;
+      this.cache = null;
+    }
+  }
+
+  /** The latest measurement that fits, if any. @param {(m: any) => boolean} fn */
+  lastMeasure(fn) {
+    for (let i = this.measures.length - 1; i >= 0; i--) if (fn(this.measures[i])) return this.measures[i];
+    return null;
+  }
+
   get dataMap() {
     /** @type {Record<string, number>} */
     const m = {};
@@ -148,7 +185,7 @@ export class Runner {
   }
 
   toast(kind, text) {
-    this.emit('toast', { kind, text });
+    this.emit('toast', { kind, text: fill(text) });
   }
 
   /* ---------------------------------------------------------------- gestures */
@@ -288,6 +325,7 @@ export class Runner {
       if (v.say) this.toast('warn', v.say);
     } else if (v.say) this.toast('ok', v.say);
     s.state = 'done';
+    this.measure(s);
     this.afterSkill(st, s);
   }
 
@@ -365,8 +403,9 @@ export class Runner {
         continue;
       }
       end = Math.max(end, this.scene.apply(e));
-      if ('on' in e && ((e.set.bubbles || 0) >= 0.4 || (e.set.foam || 0) >= 0.5)) fizz = true;
-      if ('on' in e && (e.set.fire || 0) > 0.3) this.scene.after(e.delay || 0, () => sfx('ignite'));
+      const set = /** @type {any} */ ('on' in e ? e.set : {});
+      if (Number(set.bubbles) >= 0.4 || Number(set.foam) >= 0.5) fizz = true;
+      if (Number(set.fire) > 0.3) this.scene.after(e.delay || 0, () => sfx('ignite'));
     }
     if (fizz && !this.scene.instant) sfx('fizz');
     return end;
@@ -404,6 +443,8 @@ export class Runner {
   }
 
   record(r, quiet = false) {
+    // a value written as (v, d) => … follows the student's measurements and the data recorded so far
+    if (typeof r.value === 'function') r = { ...r, value: /** @type {any} */ (r.value)(this.values, this.dataMap) };
     const i = this.data.findIndex((d) => d.label === r.label);
     if (i >= 0) this.data[i] = r;
     else this.data.push(r);
@@ -422,6 +463,12 @@ export class Runner {
     // the finished bench goes quiet: nothing should fizz or roar under the results
     this.scene.ambient = false;
     hush();
+    const res = /** @type {any} */ (this.exp).result;
+    if (res) {
+      const yours = res.yours(this.dataMap, this.values);
+      const ref = typeof res.ref === 'function' ? res.ref(this.values, this.dataMap) : res.ref;
+      if (Number.isFinite(yours) && Number.isFinite(ref)) this.outcomes.push({ label: res.label, yours, ref, unit: res.unit || '', digits: res.digits ?? 2, refLabel: res.refLabel || '' });
+    }
     this.emit('done', { score: this.score, stars, mistakes: this.mistakes, hints: this.hintsUsed, seconds: Math.round((Date.now() - this.startedAt) / 1000) });
   }
 
@@ -762,16 +809,32 @@ export class TitrationSession {
     const m = a.model;
     /** @type {((v: number) => number) | null} */
     this.y = null;
+    // What went into the flask by hand decides where the endpoint really is: a pipette that was not on
+    // its mark carries more or less analyte, and every drop of indicator too many uses up a little titrant.
+    const aliquot = runner.lastMeasure((x) => x.pipette && x.to === a.flask);
+    const drops = runner.lastMeasure((x) => x.drops && x.to === a.flask);
+    const k = aliquot ? aliquot.value / aliquot.target : 1;
+    const extra = drops ? Math.max(0, drops.value - drops.hi) * 0.01 : 0;
+    /** Volume on the experiment's own scale: stops and curves written for a perfect aliquot use this. */
+    this.vx = (v) => (v - extra) / k;
     if (m.kind === 'ph') {
-      const c = phCurve(m);
-      this.y = c.y;
-      this.veq = c.veq;
+      this.ideal = phCurve(m).veq;
+      const c = k === 1 ? phCurve(m) : phCurve({ ...m, analyte: { ...m.analyte, volume: m.analyte.volume * k } });
+      this.y = extra ? (v) => c.y(Math.max(0, v - extra)) : c.y;
+      this.veq = c.veq + extra;
     } else {
-      this.veq = m.veq;
-      this.y = m.y || null;
+      this.ideal = m.veq;
+      this.veq = m.veq * k + extra;
+      const y0 = m.y || null;
+      this.y = y0 && (k !== 1 || extra) ? (v) => y0(Math.max(0, this.vx(v))) : y0;
     }
+    /** Where the titre would be with a perfect aliquot, and what moved it. */
+    this.shifts = { aliquot: this.ideal * (k - 1), indicator: extra };
     this.cap = a.capacity || 50;
     this.startReading = a.start || 0;
+    // a burette does not have to start at zero, as long as the reading is taken where the meniscus is
+    const filled = runner.lastMeasure((x) => x.fill && x.to === a.burette);
+    if (filled && filled.h < -0.3 && !a.continued) this.startReading += Math.round(-filled.h * 9) / 100;
     this.v = a.continued ? runner.lastTitre : 0;
     this.v0 = this.v;
     this.tol = a.tolerance ?? 0.15;
@@ -800,7 +863,7 @@ export class TitrationSession {
       const pH = this.y ? this.y(v) : 7;
       return stopsAt((INDICATORS[ind.name] || INDICATORS.universal).map(([at, color]) => ({ at, color })), pH);
     }
-    const x = ind.by === 'fraction' ? v / this.veq : ind.by === 'y' && this.y ? this.y(v) : v;
+    const x = ind.by === 'fraction' ? v / this.veq : ind.by === 'y' && this.y ? this.y(v) : this.vx(v);
     return stopsAt(ind.stops, x);
   }
 
@@ -960,6 +1023,18 @@ export class TitrationSession {
       r.record({ label: tr('Final burette reading', '滴定管終讀數'), value: Number(this.reading.toFixed(2)), unit: 'mL' }, true);
     }
     if (this.mode === 'endpoint' || a.recordAs) r.record({ label: a.recordAs || tr('Titre', '滴定體積'), value: Number(this.v.toFixed(2)), unit: 'mL' }, true);
+    if (this.mode === 'endpoint' && !a.continued) {
+      const label = a.recordAs || tr('Titre', '滴定體積');
+      const parts = [
+        { label: tr('aliquot not exactly on the pipette mark', '吸量管沒有對準刻度線'), d: this.shifts.aliquot },
+        { label: tr('extra drops of indicator', '多加的指示劑'), d: this.shifts.indicator },
+        { label: tr('where you stopped the burette', '你停下滴定管的位置'), d: this.v - this.veq },
+      ].filter((p) => Math.abs(p.d) >= 0.005);
+      const o = { label, yours: Number(this.v.toFixed(2)), ref: Number(this.ideal.toFixed(2)), unit: 'mL', digits: 2, refLabel: tr('the exact endpoint', '準確的終點'), parts };
+      const i = r.outcomes.findIndex((x) => x.label === label);
+      if (i >= 0) r.outcomes[i] = o;
+      else r.outcomes.push(o);
+    }
   }
 
   complete(note) {

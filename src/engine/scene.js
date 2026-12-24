@@ -51,6 +51,8 @@ export class Scene {
     this.spray = [];
     /** Play the continuous sounds of what is on the bench (off for thumbnails). */
     this.ambient = false;
+    /** @type {(() => Record<string, any>) | null} the values that follow the student's measurements */
+    this.values = null;
     this.heard = 0;
     this.time = 0;
     this.timeScale = 1;
@@ -230,9 +232,23 @@ export class Scene {
   }
 
   /** @param {import('../types').Effect} e */
+  /**
+   * An effect may give a value as `(v) => …`: it is worked out from what the student actually measured.
+   * @param {Record<string, any>} set
+   */
+  resolve(set) {
+    let out = set;
+    for (const k in set) {
+      if (typeof set[k] !== 'function') continue;
+      if (out === set) out = { ...set };
+      out[k] = set[k](this.values ? this.values() : {});
+    }
+    return out;
+  }
+
   apply(e, stretch = 0) {
     if ('on' in e) {
-      this.set(e.on, e.set, stretch || (e.over ?? 1), e.delay || 0, stretch ? e.ease || 'in' : e.ease || 'inout');
+      this.set(e.on, this.resolve(e.set), stretch || (e.over ?? 1), e.delay || 0, stretch ? e.ease || 'in' : e.ease || 'inout');
       return (e.delay || 0) + (stretch || (e.over ?? 1));
     }
     if ('flash' in e) {

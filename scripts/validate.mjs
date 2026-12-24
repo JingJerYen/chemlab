@@ -7,6 +7,7 @@ import { COLOR_KEYS, STATE0 } from '../src/engine/vessels.js';
 import { KINDS } from '../src/engine/kinds.js';
 import { TOOL_NAMES } from '../src/engine/runner.js';
 import { sourcesOf } from '../src/lang.js';
+import { valuesOf } from '../src/engine/live.js';
 
 const dir = fileURLToPath(new URL('../experiments/', import.meta.url));
 const only = process.argv.slice(2);
@@ -93,6 +94,18 @@ function check(exp, file) {
     items.set(d.id, d);
     if (!KINDS[d.kind]) err(`item ${d.id}: unknown kind "${d.kind}"`);
   }
+  let live = {};
+  try {
+    live = valuesOf(exp);
+  } catch (e) {
+    err(`model() threw ${e.message}`);
+  }
+  for (const [k, x] of Object.entries(live)) if (typeof x === 'number' && !Number.isFinite(x)) err(`model(): ${k} is not a number at the nominal amounts`);
+  // every {{name}} in a text must be a value the model gives
+  JSON.stringify(exp, (key, x) => {
+    if (typeof x === 'string') for (const m of x.matchAll(/\{\{(\w+)(?::\d)?\}\}/g)) if (!(m[1] in live)) err(`text uses {{${m[1]}}}, which model() does not give`);
+    return x;
+  });
   const stateOk = (st, where) => {
     for (const [k, v] of Object.entries(st || {})) {
       if (!STATE_KEYS.has(k)) err(`${where}: unknown state key "${k}"`);
@@ -123,7 +136,9 @@ function check(exp, file) {
     for (const e of effects || []) {
       if ('on' in e) {
         has(e.on, where);
-        stateOk(e.set, `${where} -> ${e.on}`);
+        // a value that follows the student's measurements is checked at its nominal value
+        const set = Object.fromEntries(Object.entries(e.set || {}).map(([k, x]) => [k, typeof x === 'function' ? x(live) : x]));
+        stateOk(set, `${where} -> ${e.on}`);
         if (!e.set || !Object.keys(e.set).length) err(`${where}: effect on ${e.on} sets nothing`);
       } else if ('flash' in e) color(e.flash, `${where} flash`);
       else if ('sfx' in e) { if (!SFX.includes(e.sfx)) err(`${where}: unknown sfx "${e.sfx}"`); }
@@ -269,7 +284,16 @@ function check(exp, file) {
     if (st.toolColor) color(st.toolColor, `${w} toolColor`);
     for (const r of st.record || []) {
       if (!str(r.label)) err(`${w}: record without label`);
-      if (typeof r.value === 'number') put(data, r.label, r.value);
+      let value = r.value;
+      if (typeof value === 'function') {
+        try {
+          value = value(live, { ...data });
+        } catch (e) {
+          err(`${w}: record "${r.label}" threw ${e.message}`);
+        }
+        if (typeof value === 'number' && !Number.isFinite(value)) err(`${w}: record "${r.label}" is not a number at the nominal values`);
+      }
+      if (typeof value === 'number') put(data, r.label, value);
     }
     for (const s of st.graph?.series || []) {
       if (!Array.isArray(s.points) || s.points.some((p) => !Array.isArray(p) || p.length !== 2 || !p.every(Number.isFinite))) err(`${w}: graph series has bad points`);

@@ -6,32 +6,15 @@ import { tr, sourcesOf } from '../lang.js';
 import { loop, sfx } from './audio.js';
 import { liveAdd, livePour } from './actors.js';
 import { clamp } from './color.js';
+import { parseAmount } from './live.js';
+
+export { parseAmount };
 
 /** @typedef {'great' | 'ok' | 'bad'} Grade */
 /** @typedef {{grade: Grade, say: string, actual: string}} Verdict */
 
 const NARROW = new Set(['testTube', 'boilingTube', 'burette', 'volumetric', 'cylinder', 'vial', 'cuvette', 'sepFunnel']);
 const HEATERS = new Set(['burner', 'spiritBurner', 'hotplate']);
-
-/**
- * Read an amount such as "25 mL", "about 2.5 g", "3 drops" or "to 0.00 mL".
- * @param {string | undefined} text as written in the experiment (either language)
- */
-export function parseAmount(text) {
-  if (!text) return null;
-  const en = (sourcesOf(text)[0] || text).trim();
-  let m = /^(about |approx\. )?(\d+(?:\.\d+)?)\s*(mL|cm³)( each)?$/.exec(en);
-  if (m) return { type: 'volume', value: Number(m[2]), unit: m[3], about: !!m[1], decimals: (m[2].split('.')[1] || '').length };
-  m = /^(\d+)( more)? drops?$/.exec(en);
-  if (m) return { type: 'drops', value: Number(m[1]), lo: Number(m[1]), hi: Number(m[1]) };
-  if (en === 'a few drops') return { type: 'drops', value: 3, lo: 2, hi: 4 };
-  m = /^(about )?(\d+(?:\.\d+)?)\s*g$/.exec(en);
-  if (m) return { type: 'mass', value: Number(m[2]), unit: 'g', about: !!m[1], decimals: (m[2].split('.')[1] || '').length };
-  m = /^(½|\d+) spatulas?$/.exec(en);
-  if (m) return { type: 'scoops', value: m[1] === '½' ? 1 : Number(m[1]) };
-  if (/^to (\d+(?:\.\d+)? mL|the mark|fill)$/.test(en)) return { type: 'fill' };
-  return null;
-}
 
 /**
  * Which hands-on operation, if any, a step calls for.
@@ -65,10 +48,12 @@ export function skillFor(runner, st) {
     if (!from || !to || !from.kind.vessel || from.parent === a.to) return null;
     return { kind: 'transfer', when: 'before', then: 'wait', narrow: NARROW.has(to.def.kind) || to.def.kind === 'filtration' };
   }
+  // topping a volumetric flask up to its mark with a dropper
+  if (a.type === 'use' && a.skill === 'mark') return { kind: 'meniscus', when: 'after', lower: false, amt: { type: 'fill' } };
   if (a.type === 'tap' || a.type === 'use') {
     // a step that lights a burner or switches a hotplate on is followed by controlling the heat
     for (const e of st.effects || []) {
-      if (!('on' in e) || !(e.set.on > 0)) continue;
+      if (!('on' in e) || !(Number(e.set.on) > 0)) continue;
       const it = sc.item(e.on);
       if (it && HEATERS.has(it.def.kind) && !(it.s.on > 0.02)) {
         const title = (sourcesOf(st.title)[0] || st.title).toLowerCase();
@@ -179,6 +164,11 @@ class Skill {
     }
     this.quiet();
     this.r.skillDone(this, v);
+  }
+
+  /** What was really delivered, for the rest of the experiment to work with. @returns {any} */
+  get measured() {
+    return null;
   }
 
   /** Start the operation again with fresh material. */
@@ -294,6 +284,10 @@ export class PourSkill extends Rising {
   }
 
   /** The student says that is enough (or stopped pouring). */
+  get measured() {
+    return { value: Number(this.v.toFixed(this.target >= 20 ? 0 : 1)), target: this.target };
+  }
+
   judge() {
     if (this.state !== 'running') return;
     const d = this.v / this.target - 1;
@@ -329,6 +323,8 @@ export class TransferSkill extends Skill {
     this.fast = 0;
     this.glug = 0;
     this.end = 0;
+    /** Seconds since the first liquid left the vessel. */
+    this.t = 0;
     this.hold(livePour(runner.scene, this.a.from, this.a.to));
   }
 
@@ -346,6 +342,7 @@ export class TransferSkill extends Skill {
     this.live.tilt += (this.tilt - this.live.tilt) * Math.min(1, dt * 12);
     this.live.flow = f;
     loop('pour', f > 0 ? 0.35 + f * 0.65 : 0, 0.8 + f * 0.7);
+    if (this.p > 0) this.t += dt;
     if (f <= 0) return;
     this.p = Math.min(1, this.p + f * dt / 1.5);
     if (!this.fired && this.p > 0.12) {
@@ -378,6 +375,11 @@ export class TransferSkill extends Skill {
 
   get targetText() {
     return tr('pour it all across', '全部倒入');
+  }
+
+  /** The fraction that arrived, and how long the pour took. */
+  get measured() {
+    return { value: Math.max(0.6, 1 - 0.05 * this.slips), target: 1, time: this.t };
   }
 
   async auto() {
@@ -452,6 +454,10 @@ export class CountSkill extends Skill {
     }
     this.idle += dt;
     if (this.n >= this.lo && this.idle > 1.15) this.judge();
+  }
+
+  get measured() {
+    return { value: this.n, target: this.lo, hi: this.hi, drops: !!this.drops };
   }
 
   word(n) {
@@ -555,6 +561,10 @@ export class WeighSkill extends Skill {
     return `${num(v, this.dp)} g`;
   }
 
+  get measured() {
+    return { value: Number(this.m.toFixed(Math.max(2, this.spec.amt.decimals || 0))), target: this.target };
+  }
+
   judge() {
     if (this.state !== 'running') return;
     const d = this.m - this.target;
@@ -633,6 +643,13 @@ export class MeniscusSkill extends Skill {
       this.dir = 0;
       this.judge();
     }
+  }
+
+  /** A pipette reports the volume it delivered; a mark that is filled to reports the height above it, in mm. */
+  get measured() {
+    const amt = this.spec.amt;
+    if (this.pipette && amt && amt.value) return { value: amt.value * (1 + 0.0008 * this.h), target: amt.value, pipette: true, h: this.h };
+    return { value: this.h, target: 0, fill: true, h: this.h };
   }
 
   judge() {

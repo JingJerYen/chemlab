@@ -58,6 +58,24 @@ export interface Experiment {
   steps: Step[];
   /** Feedback rules that apply at every step (see WrongRule). */
   wrong?: WrongRule[];
+  /**
+   * Turns what the student really measured (the steps whose action has `as`) into the numbers the
+   * experiment shows. Its values are passed to every `(v) => …` in an effect or a record and fill
+   * `{{name}}` in texts. Called with the nominal amounts when nothing has been measured yet.
+   */
+  model?: (m: Record<string, number>) => Record<string, number | string>;
+  /** The number the experiment is about: the student's own value next to a reference, on the results screen. */
+  result?: {
+    label: string;
+    unit?: string;
+    digits?: number;
+    /** From the recorded data (by English label) and the live values. */
+    yours: (d: Record<string, number>, v: Record<string, any>) => number;
+    /** What it should have been. */
+    ref: number | ((v: Record<string, any>, d: Record<string, number>) => number);
+    /** How the reference is described. Default: 'with clean technique'. */
+    refLabel?: string;
+  };
   /** Key takeaways for the results screen. */
   summary: string[];
   /** Step index whose finished state is used for the catalog thumbnail. Default: about 60 % through. */
@@ -258,7 +276,8 @@ export type Effect =
   | {
       /** Item id. */
       on: string;
-      set: Partial<ItemState>;
+      /** Any value may be written as `(v) => …` to follow the student's measurements (see `Experiment.model`). */
+      set: { [K in keyof ItemState]?: ItemState[K] | ((v: Record<string, any>) => ItemState[K]) };
       /** Seconds (default 1). */
       over?: number;
       delay?: number;
@@ -298,7 +317,7 @@ export interface Step {
   /** Add particles to the current molecular view. */
   microAdd?: Record<string, number>;
   /** Values written to the data table. */
-  record?: DataRecord[];
+  record?: StepRecord[];
   /** Show or replace the notebook graph. */
   graph?: GraphDef;
   /** Tailored feedback for predictable mistakes at this step. */
@@ -324,10 +343,20 @@ export interface AddAction {
   amount?: string;
   /** Override the dispensing animation. */
   mode?: 'pour' | 'drops' | 'pipette' | 'powder' | 'solid' | 'gas';
+  /** Name under which the amount the student really delivered is kept (see `Experiment.model`). */
+  as?: string;
 }
 
 /** Drag a tool from the shelf onto an item. */
-export interface UseAction { type: 'use'; tool: string; on: string }
+export interface UseAction {
+  type: 'use';
+  tool: string;
+  on: string;
+  /** 'mark': the student brings the meniscus onto the mark by hand (a dropper topping up a volumetric flask). */
+  skill?: 'mark';
+  /** Name under which the result is kept: for 'mark', the height above the mark in mm. */
+  as?: string;
+}
 
 /** Click an item to operate it (light a burner, open a tap, switch on). */
 export interface TapAction { type: 'tap'; item: string }
@@ -336,7 +365,13 @@ export interface TapAction { type: 'tap'; item: string }
 export interface MeasureAction { type: 'measure'; item: string }
 
 /** Drag one vessel onto another to pour its contents in. Set the resulting levels with effects. */
-export interface PourAction { type: 'pour'; from: string; to: string }
+export interface PourAction {
+  type: 'pour';
+  from: string;
+  to: string;
+  /** Name under which the fraction that arrived (1 when nothing was spilled) is kept; `<name>Time` is how many seconds the pour took. */
+  as?: string;
+}
 
 /** Drag an item onto another to put it there (crucible on balance, tube into water bath, cuvette into spec). */
 export interface PlaceAction { type: 'place'; item: string; at: string; how?: 'in' | 'on' }
@@ -469,6 +504,13 @@ export interface WrongRule { if: string; say: string }
 export interface DataRecord {
   label: string;
   value: number | string;
+  unit?: string;
+}
+
+/** A record as a step writes it: the value may follow the student's measurements (v) and the data so far (d). */
+export interface StepRecord {
+  label: string;
+  value: number | string | ((v: Record<string, any>, d: Record<string, number>) => number | string);
   unit?: string;
 }
 

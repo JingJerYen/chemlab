@@ -1,6 +1,7 @@
 // @ts-check
 // Chemistry helpers: named colours, formula typesetting, a general pH solver and indicators.
 import { mix, parseColor } from './color.js';
+import { fill } from './live.js';
 
 /** Named colours for common species. Alpha is the opacity of the solution in a beaker. */
 export const C = {
@@ -173,7 +174,8 @@ export function fmtText(src) {
  */
 export function rich(text) {
   let out = '';
-  const parts = String(text ?? '').split(/(`[^`]+`|\*\*[^*]+\*\*)/g);
+  // {{name}} takes the value the student's own measurements gave
+  const parts = fill(String(text ?? '')).split(/(`[^`]+`|\*\*[^*]+\*\*)/g);
   for (const p of parts) {
     if (!p) continue;
     if (p[0] === '`') out += `<span class="chem">${fmtHTML(p.slice(1, -1))}</span>`;

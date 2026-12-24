@@ -13,6 +13,7 @@ import { store } from './store.js';
 import { holdable, skillDock, updateSkill } from './skill-ui.js';
 import { FIELD_NAMES, LEVEL_NAMES } from '../registry.js';
 import { tr } from '../lang.js';
+import { setLive } from '../engine/live.js';
 
 /**
  * @param {HTMLElement} root
@@ -97,6 +98,8 @@ export function openLab(root, exp, opts) {
   /* ------------------------------------------------------------ boot */
   function boot(at = 0) {
     runner = new Runner(exp, scene, micro, { mode: ui.mode, handsOn: store.handsOn });
+    // texts on this screen that quote a measurement follow what this run really measured
+    setLive(() => runner.values);
     runner
       .on('step', () => {
         ui.revealed = false;
@@ -803,6 +806,27 @@ export function openLab(root, exp, opts) {
         : null);
   }
 
+  /** What the student's own handling did to the number the experiment is about. */
+  function outcomeReport() {
+    if (!runner.outcomes.length) return null;
+    const signed = (d, digits) => `${d < 0 ? '−' : '+'}${Math.abs(d).toFixed(digits)}`;
+    return h('div.technique.outcome', null,
+      h('h3', null, tr('What your technique did to the result', '你的操作對結果的影響')),
+      runner.outcomes.map((o) => {
+        const u = o.unit ? ` <span class="u">${fmtHTML(o.unit)}</span>` : '';
+        const d = o.yours - o.ref;
+        const same = Math.abs(d) < 0.5 * Math.pow(10, -o.digits);
+        const pct = o.ref ? Math.abs(d / o.ref) * 100 : 0;
+        const how = same
+          ? tr('no difference', '沒有差別')
+          : tr(`${pct.toFixed(1)}% ${d > 0 ? 'higher' : 'lower'}`, `${d > 0 ? '偏高' : '偏低'} ${pct.toFixed(1)}%`);
+        return h('div.outcome-row', { class: same ? 'great' : pct < 1 ? 'ok' : 'bad' },
+          h('strong', { html: rich(o.label) }),
+          h('p', { html: `${tr('Yours', '你的')}: <b>${o.yours.toFixed(o.digits).replace('-', '−')}</b>${u} · ${rich(o.refLabel || tr('with clean technique', '操作完全到位時'))}: <b>${o.ref.toFixed(o.digits).replace('-', '−')}</b>${u} <em>${how}</em>` }),
+          o.parts && o.parts.length ? h('ul.tech-list', null, o.parts.map((p) => h('li', null, h('span', null, `${signed(p.d, o.digits)} ${o.unit}: ${p.label}`)))) : null);
+      }));
+  }
+
   function showResults(res) {
     const next = opts.next;
     const verdict = res.stars === 3
@@ -825,6 +849,7 @@ export function openLab(root, exp, opts) {
             h('div', null, h('dt', null, tr('Hints used', '提示次數')), h('dd', null, String(res.hints))),
             h('div', null, h('dt', null, tr('Time', '時間')), h('dd', null, `${Math.floor(res.seconds / 60)}:${String(res.seconds % 60).padStart(2, '0')}`))),
           techniqueReport(),
+          outcomeReport(),
           runner.data.length
             ? h('table.data', null, h('tbody', null, runner.data.map((d) => h('tr', null, h('td', { html: rich(d.label) }), h('td.num', { html: `${d.value}${d.unit ? ' <span class="u">' + fmtHTML(d.unit) + '</span>' : ''}` })))))
             : null),
