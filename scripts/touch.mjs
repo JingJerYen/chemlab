@@ -114,6 +114,26 @@ check('answer a question by tapping', (await state()).index === 4);
   check('endpoint recorded by touch', (await state()).index === 5);
 }
 
+// 4b. sideways phone: the bench is the whole screen
+{
+  const fit = await page.evaluate(() => ({ h: document.documentElement.scrollHeight - innerHeight, bench: document.querySelector('canvas.bench').getBoundingClientRect().height, win: innerHeight, turn: getComputedStyle(document.querySelector('.rotate')).display }));
+  check('the lab fits the screen with nothing to scroll', fit.h <= 0 && fit.bench > fit.win * 0.8 && fit.turn === 'none', JSON.stringify(fit));
+  await page.locator('.drawer-btn').first().tap();
+  await page.waitForTimeout(350);
+  const open = await page.evaluate(() => { const r = document.querySelector('.proc').getBoundingClientRect(); return r.left >= 0 && r.width > 200 && document.querySelectorAll('.proc .step, .proc li').length > 0; });
+  check('the step list slides in over the bench', open);
+  await page.locator('.drawer-btn').first().tap();
+  await page.waitForTimeout(350);
+  check('and slides away again', await page.evaluate(() => document.querySelector('.proc').getBoundingClientRect().right <= 1));
+  // upright, the phone only asks to be turned
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForTimeout(200);
+  const up = await page.evaluate(() => { const r = document.querySelector('.rotate'); const b = r.getBoundingClientRect(); return { shown: getComputedStyle(r).display !== 'none' && b.width >= innerWidth && b.height >= innerHeight, text: r.querySelector('h2').textContent }; });
+  check('held upright, the phone asks to be turned sideways', up.shown && /sideways/.test(up.text), up.text);
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.waitForTimeout(200);
+}
+
 // 5. layout
 const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 check('no sideways scrolling', overflow <= 1, `${overflow}px wider than the screen`);

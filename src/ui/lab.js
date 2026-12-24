@@ -627,7 +627,7 @@ export function openLab(root, exp, opts) {
   function renderDock() {
     fillDock();
     // more than a line of advice: on a small screen the controls take the place of the shelf and the rack
-    const big = !!el.dock.querySelector('button, input, select, canvas');
+    const big = !!el.dock.querySelector('button, input, select, canvas, .skill');
     el.dock.classList.toggle('big', big);
     root.classList.toggle('dock-big', big);
     fitRails();

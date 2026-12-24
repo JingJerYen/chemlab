@@ -21,9 +21,17 @@ catalog switches, and the choice is remembered. `?lang=zh` or `?lang=en` in the 
 
 ## Phones
 
-The layout follows the screen: on a phone the bench is on top, then the current step, the shelf, the full
-procedure and the notebook. Drag a bottle onto the apparatus with a finger, or tap the bottle and then tap
-the apparatus. Press and hold to run a burette.
+The reagents and the tools are not a list to choose from. Bottles stand on a shelf and tools hang on a rack
+beside the bench, drawn as what they are; click one and it is in your hand until you use it on a piece of
+apparatus or put it back. A wide bench has the shelf and the rack at its sides, a tall one along its top and
+bottom, whichever leaves the apparatus larger.
+
+On a phone the bench is worked sideways and is the whole screen: nothing scrolls. The shelf is on the left,
+the rack on the right, the current step in the top bar, and the step list and the notebook slide in over the
+bench when asked for. When something has to be controlled by hand, its controls stand where the shelf and
+the rack were, under the thumb. Held upright, a phone only asks to be turned (a browser that allows it can
+be sent full screen and locked sideways from there; an iPhone has to be turned by hand). Drag a bottle onto
+the apparatus with a finger, or tap the bottle and then tap the apparatus. Press and hold to run a burette.
 
 ![The catalog](docs/screenshots/catalog.png)
 

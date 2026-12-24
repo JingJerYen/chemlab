@@ -213,6 +213,39 @@ async function open(id, viewport = { width: 1440, height: 900 }) {
   await page.close();
 }
 
+/* 3b. The shelf and the rack: things to pick up, not a list. */
+{
+  const t = await open('gas-tests');
+  const { page } = t;
+  await t.enter();
+  const shape = () => page.evaluate(() => {
+    const row = /** @type {HTMLElement} */ (document.querySelector('.bench-row'));
+    const cv = /** @type {HTMLElement} */ (document.querySelector('canvas.bench')).getBoundingClientRect();
+    return { strips: row.classList.contains('strips'), chems: document.querySelectorAll('.rail-chem .chip-art svg').length, tools: document.querySelectorAll('.rail-tool .chip-art svg').length, bench: [Math.round(cv.width), Math.round(cv.height)], page: document.documentElement.scrollHeight - innerHeight };
+  });
+  let s = await shape();
+  check('every reagent and tool is drawn as an object beside the bench', s.chems === 4 && s.tools === 6, `${s.chems} reagents, ${s.tools} tools`);
+  check('the bench keeps a usable size between them', s.bench[0] >= 560 && s.bench[1] >= 380 && s.page <= 0, `bench ${s.bench.join(' x ')}`);
+  const c = await page.locator('[data-chip="lighter"]').boundingBox();
+  await page.mouse.click(c.x + c.width / 2, c.y + 24);
+  await page.mouse.move(c.x - 200, c.y - 120, { steps: 4 });
+  let hand = await page.evaluate(() => ({ shown: !document.querySelector('.inhand')?.hasAttribute('hidden'), name: document.querySelector('.inhand strong')?.textContent, ghost: document.querySelector('.chip.ghost')?.getBoundingClientRect().x }));
+  check('a clicked tool is in the hand and travels with the pointer', hand.shown && hand.name === 'Lighter' && Math.abs((hand.ghost || 0) - (c.x - 200 - 24)) < 6, JSON.stringify(hand));
+  await page.keyboard.press('Escape');
+  hand = await page.evaluate(() => ({ shown: !document.querySelector('.inhand')?.hasAttribute('hidden'), name: '', ghost: document.querySelectorAll('.chip.ghost').length }));
+  check('Escape puts it back', !hand.shown && hand.ghost === 0);
+  // a wide window puts them at the sides, a tall one along the top and bottom
+  await page.setViewportSize({ width: 1900, height: 700 });
+  await page.waitForTimeout(300);
+  const wide = await shape();
+  await page.setViewportSize({ width: 1100, height: 900 });
+  await page.waitForTimeout(300);
+  const tall = await shape();
+  check('the shelf and rack move to where they leave the bench largest', !wide.strips && tall.strips, `wide: ${wide.strips ? 'along' : 'beside'}, tall: ${tall.strips ? 'along' : 'beside'}`);
+  check('no console errors (shelf)', t.errors.length === 0, t.errors.join(' | '));
+  await page.close();
+}
+
 /* 4. Catalog: filter, search, open an experiment, go back. */
 {
   const page = await browser.newPage({ viewport: { width: 1280, height: 860 }, deviceScaleFactor: 1 });

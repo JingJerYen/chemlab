@@ -645,6 +645,11 @@ table.data { width: 100%; border-collapse: collapse; font-size: 13.5px; backgrou
   .dock.big canvas.meniscus { width: 170px; height: 112px; }
   .dock.big .stir-pad { width: 124px; height: 124px; align-self: center; }
   .dock.big .btn { min-height: 40px; }
+  .dock.big .readouts { flex-wrap: wrap; }
+  .dock.big .readout { flex: 1 1 96px; min-width: 0; }
+  .dock.big .options { grid-template-columns: minmax(0, 1fr); }
+  .dock.big .options > * { min-width: 0; overflow-wrap: anywhere; }
+  .dock.big .chem { white-space: normal; }
   .obs { font-size: 12.5px; max-height: 70%; overflow: hidden; }
 
   .proc, .side { position: absolute; top: 0; bottom: 0; z-index: 12; width: min(380px, 76vw); order: 0; border: 0; box-shadow: 0 0 28px rgba(0, 0, 0, 0.45); transition: transform 0.2s ease; overflow-y: auto; }
@@ -681,6 +686,7 @@ table.data { width: 100%; border-collapse: collapse; font-size: 13.5px; backgrou
 .meta:lang(zh-Hant), .crumb-text span:lang(zh-Hant), .catalog-head .count:lang(zh-Hant) { font-family: var(--f-body); }
 .panel-title:lang(zh-Hant), .rail h3:lang(zh-Hant), .theory h4:lang(zh-Hant), .sheet-col h3:lang(zh-Hant), .stats dt:lang(zh-Hant),
 .data th:lang(zh-Hant) { font-family: var(--f-body); font-weight: 700; color: var(--ink); }
+.lab-screen .rail h3:lang(zh-Hant) { color: #c9d5dd; font-weight: 500; }
 .empty:lang(zh-Hant) { max-width: none; }
 .step.masked:lang(zh-Hant) { font-style: normal; }
 .step-title:lang(zh-Hant) { line-height: 1.45; }
