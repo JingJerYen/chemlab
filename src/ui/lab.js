@@ -8,7 +8,9 @@ import { fmtHTML, rich, zh } from '../engine/chem.js';
 import { css } from '../engine/color.js';
 import { hush, setMuted, sfx, unlock } from '../engine/audio.js';
 import { drawGraph } from './graph.js';
-import { hazardIcon, hazardName, icon, PPE_IDS, ppeIcon, ppeName, reagentIcon, toolIcon } from './icons.js';
+import { hazardIcon, hazardName, icon, PPE_IDS, ppeIcon, ppeName, reagentIcon } from './icons.js';
+import { reagentArt, toolArt } from './art.js';
+import { H as BENCH_H, W as BENCH_W } from '../engine/scene.js';
 import { store } from './store.js';
 import { holdable, skillDock, updateSkill } from './skill-ui.js';
 import { FIELD_NAMES, LEVEL_NAMES } from '../registry.js';
@@ -25,6 +27,8 @@ export function openLab(root, exp, opts) {
     mode: store.mode,
     /** @type {{kind: 'add' | 'use' | 'item', id: string} | null} */
     armed: null,
+    /** @type {HTMLElement | null} the picked-up thing that follows a mouse */
+    follow: null,
     tab: 'notebook',
     revealed: false,
     /** @type {{text: string, explicit: boolean}[]} */
@@ -49,7 +53,10 @@ export function openLab(root, exp, opts) {
     toast: h('div.toast', { role: 'status', 'aria-live': 'polite' }),
     obs: h('div.obs', { 'data-empty': tr('What you observe will appear here.', '觀察到的現象會顯示在這裡。') }),
     dock: h('div.dock'),
-    shelf: h('div.shelf'),
+    shelf: h('div.bench-row'),
+    railChem: h('div.rail.rail-chem', { role: 'group', 'aria-label': tr('Reagent shelf', '試劑架') }),
+    railTool: h('div.rail.rail-tool', { role: 'group', 'aria-label': tr('Tool rack', '工具架') }),
+    hand: h('div.inhand', { hidden: true }),
     legend: h('div.legend'),
     caption: h('p.micro-caption'),
     tabs: h('div.tabs', { role: 'tablist' }),
@@ -67,6 +74,8 @@ export function openLab(root, exp, opts) {
       h('span.tile.small', null, exp.symbol),
       h('div.crumb-text', null, h('strong', null, exp.title), h('span', null, `${LEVEL_NAMES[exp.level]} · ${FIELD_NAMES[exp.field]}`))),
     h('div.top-actions', null,
+      h('button.btn.ghost.drawer-btn', { type: 'button', onclick: () => drawer('proc') }, tr('Steps', '步驟')),
+      h('button.btn.ghost.drawer-btn', { type: 'button', onclick: () => drawer('side') }, tr('Notes', '筆記')),
       el.score,
       el.modeBtn,
       el.handBtn,
@@ -78,17 +87,54 @@ export function openLab(root, exp, opts) {
     h('aside.proc', null, el.procHead, el.steps),
     h('section.stage', null,
       el.now,
-      h('div.bench-zone', null, h('div.bench-wrap', null, bench, el.benchList, el.toast, el.coach), el.obs),
-      el.dock,
-      el.shelf),
+      h('div.bench-zone', null, mount(el.shelf, el.railChem, h('div.bench-wrap', null, bench, el.benchList, el.obs, el.hand, el.toast, el.coach), el.railTool)),
+      el.dock),
     h('aside.side', null,
       h('section.micro', null,
         h('div.panel-title', { html: icon('atom', 15) + `<span>${tr('Particle view', '粒子示意圖')}</span>` }),
         microCv, el.legend, el.caption),
       h('section.book', null, el.tabs, el.tabBody)));
 
-  mount(root, top, main, el.overlay);
+  /* On a phone the bench is worked in landscape; held upright, the screen only asks to be turned. */
+  const rotate = h('div.rotate', null,
+    h('div.rotate-art', { html: '<svg viewBox="0 0 150 150" width="150" height="150" aria-hidden="true"><rect x="18" y="24" width="50" height="92" rx="8" fill="none" stroke="#5d7083" stroke-width="3" stroke-dasharray="6 6"/><rect x="46" y="82" width="92" height="50" rx="8" fill="#1d2b36" stroke="#e7eef2" stroke-width="3"/><path d="M84 30a44 44 0 0 1 40 36" fill="none" stroke="#ff8fc4" stroke-width="3" stroke-linecap="round"/><path d="M116 58l8 9 8-10" fill="none" stroke="#ff8fc4" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>' }),
+    h('h2', null, tr('Turn your phone sideways', '請把手機轉成橫向')),
+    h('p', null, tr('The bench needs the width of the screen for the apparatus, the reagents and the controls. Your progress is kept.', '實驗桌需要橫向的空間，才能把器材、試劑和操作按鈕放在同一個畫面裡。進度不會消失。')),
+    h('button.btn.primary', { type: 'button', onclick: () => goLandscape() }, tr('Go full screen, sideways', '全螢幕並轉成橫向')),
+    h('button.btn.ghost', { type: 'button', onclick: () => opts.onExit() }, tr('Back to the catalog', '返回實驗目錄')));
+
+  mount(root, top, main, el.overlay, rotate);
   root.className = 'app lab-screen';
+
+  /** Where the browser allows it (not on an iPhone), go full screen and hold the screen sideways. */
+  async function goLandscape() {
+    try {
+      await document.documentElement.requestFullscreen();
+      await /** @type {any} */ (screen.orientation).lock('landscape');
+    } catch {
+      toast('info', tr('This browser cannot turn the screen for you. Turn the phone by hand.', '這個瀏覽器不能替你轉動畫面，請直接把手機轉成橫向。'));
+    }
+  }
+
+  /** The step list and the notebook slide in over the bench when the screen is too small to keep them open. */
+  function drawer(name) {
+    const on = !root.classList.contains(`show-${name}`);
+    root.classList.remove('show-proc', 'show-side');
+    if (on && name) root.classList.add(`show-${name}`);
+    if (on && name === 'side') requestAnimationFrame(() => ui.tab === 'graph' && runner && runner.graph && drawGraph(graphCv, runner.graph));
+  }
+  bench.addEventListener('pointerdown', () => drawer(''));
+
+  /* On a short, wide screen the current step is shown in the top bar. */
+  const compact = matchMedia('(orientation: landscape) and (max-height: 540px), (orientation: landscape) and (max-width: 960px)');
+  const stage = /** @type {HTMLElement} */ (main.querySelector('.stage'));
+  const placeNow = () => {
+    if (compact.matches) top.insertBefore(el.now, top.querySelector('.top-actions'));
+    else stage.prepend(el.now);
+    root.classList.remove('show-proc', 'show-side');
+  };
+  placeNow();
+  compact.addEventListener('change', placeNow);
 
   const scene = new Scene(bench);
   const micro = new Micro(microCv);
@@ -370,22 +416,54 @@ export function openLab(root, exp, opts) {
   }
 
   /* ------------------------------------------------------------ shelf */
+  /** The reagents and tools stand beside the bench as things to pick up, not as a list to choose from. */
   function renderShelf() {
     const chems = exp.reagents.map((r) =>
-      h('button.chip', { type: 'button', dataset: { chip: r.id, kind: 'add' }, title: tr(`${r.name}${r.conc ? ', ' + r.conc : ''}`, `${r.name}${r.conc ? '，' + r.conc : ''}`) },
-        h('span.chip-icon', { html: reagentIcon(r.form, r.color) }),
+      h('button.chip', { type: 'button', dataset: { chip: r.id, kind: 'add' }, title: [r.name, r.formula, r.conc].filter(Boolean).join(tr(', ', '，')) },
+        h('span.chip-art', { html: reagentArt(r) }),
         h('span.chip-text', null,
           h('strong', null, r.name),
-          h('small', { html: [r.formula ? fmtHTML(r.formula) : '', r.conc || ''].filter(Boolean).join(' · ') || '&nbsp;' })),
-        r.hazards && r.hazards.length ? h('span.chip-haz', { html: r.hazards.map(hazardIcon).join('') }) : null));
+          r.conc ? h('small', null, r.conc) : null),
+        r.hazards && r.hazards.length ? h('span.chip-haz', { html: r.hazards.slice(0, 2).map(hazardIcon).join('') }) : null));
     const tools = [...runner.tools.values()].map((t) =>
       h('button.chip.tool', { type: 'button', dataset: { chip: t.id, kind: 'use' }, title: t.name },
-        h('span.chip-icon', { html: toolIcon(t.icon) }),
+        h('span.chip-art', { html: toolArt(t.icon) }),
         h('span.chip-text', null, h('strong', null, t.name))));
-    mount(el.shelf,
-      h('div.shelf-group', null, h('h3', null, tr('Chemicals', '藥品')), h('div.chips', null, chems.length ? chems : h('span.none', null, tr('None needed', '不需要藥品')))),
-      tools.length ? h('div.shelf-group', null, h('h3', null, tr('Tools', '工具')), h('div.chips', null, tools)) : null);
+    mount(el.railChem, h('h3', null, tr('Reagents', '試劑架')), h('div.rail-items', null, chems));
+    mount(el.railTool, h('h3', null, tr('Tools', '工具架')), h('div.rail-items', null, tools));
+    el.railChem.hidden = !chems.length;
+    el.railTool.hidden = !tools.length;
     for (const chip of el.shelf.querySelectorAll('.chip')) bindChip(/** @type {HTMLElement} */ (chip));
+    fitRails();
+  }
+
+  /**
+   * The shelf and the rack stand at the sides of a wide bench, in one or two columns, and run along the top
+   * and bottom of a tall one: whichever leaves the apparatus larger.
+   */
+  function fitRails() {
+    const rails = [el.railChem, el.railTool].filter((r) => !r.hidden && r.offsetParent && r.querySelector('.rail-items'));
+    // a page that scrolls gives the bench no height to weigh against: the shelf and the rack run across
+    if (!compact.matches && matchMedia('(max-width: 860px)').matches) return void (el.shelf.classList.add('strips'), scene.resize());
+    const W = el.shelf.clientWidth;
+    const H = el.shelf.clientHeight;
+    if (rails.length && W && H) {
+      const cs = getComputedStyle(rails[0]);
+      const sw = parseFloat(cs.getPropertyValue('--slot-w')) || 94;
+      const sh = parseFloat(cs.getPropertyValue('--slot-h')) || 116;
+      const count = (rail) => rail.querySelector('.rail-items')?.childElementCount || 0;
+      const head = (rail) => /** @type {HTMLElement} */ (rail.firstElementChild).offsetHeight || 26;
+      const cols = (rail) => Math.min(2, Math.ceil(count(rail) / Math.max(1, Math.floor((H - head(rail) - 4) / sh))));
+      const beside = Math.min((W - rails.reduce((a, r) => a + cols(r) * sw + 8, 0)) / BENCH_W, H / BENCH_H);
+      const along = Math.min(W / BENCH_W, (H - rails.length * (sh + 6)) / BENCH_H);
+      const strips = along > beside * 1.05;
+      el.shelf.classList.toggle('strips', strips);
+      for (const rail of rails) {
+        const box = /** @type {HTMLElement} */ (rail.querySelector('.rail-items'));
+        box.style.gridTemplateColumns = strips ? '' : `repeat(${cols(rail)}, var(--slot-w))`;
+      }
+    }
+    scene.resize();
   }
 
   /**
@@ -415,6 +493,10 @@ export function openLab(root, exp, opts) {
 
   function disarm() {
     ui.armed = null;
+    el.hand.hidden = true;
+    if (ui.follow) ui.follow.remove();
+    ui.follow = null;
+    scene.dropHover = null;
     for (const c of el.shelf.querySelectorAll('.chip.armed')) c.classList.remove('armed');
     root.classList.remove('arming');
   }
@@ -465,9 +547,10 @@ export function openLab(root, exp, opts) {
         const [it, ...rest] = scene.itemsAtClient(e.clientX, e.clientY);
         const also = rest.map((o) => o.id);
         if (it) runner.perform(kind === 'add' ? { type: 'add', reagent: id, to: it.id, also } : { type: 'use', tool: id, on: it.id, also });
-      } else toggleArm();
+      } else toggleArm(e);
     };
-    const toggleArm = () => {
+    /** @param {PointerEvent} [e] */
+    const toggleArm = (e) => {
       const was = ui.armed && ui.armed.id === id;
       disarm();
       if (was) return;
@@ -475,6 +558,18 @@ export function openLab(root, exp, opts) {
       chip.classList.add('armed');
       root.classList.add('arming');
       const name = chip.querySelector('strong')?.textContent;
+      const art = chip.querySelector('.chip-art')?.innerHTML || '';
+      mount(el.hand,
+        h('span.hand-art', { html: art }),
+        h('span.hand-text', null, h('small', null, tr('In hand', '手上')), h('strong', null, name || '')),
+        h('button', { type: 'button', title: tr('Put it back', '放回去'), 'aria-label': tr('Put it back', '放回去'), onclick: () => disarm() }, '×'));
+      el.hand.hidden = false;
+      if (e && e.pointerType === 'mouse') {
+        // with a mouse the thing itself travels with the pointer until it is used or put back
+        ui.follow = h('div.chip.ghost', null, h('span.chip-art', { html: art }));
+        ui.follow.style.transform = `translate(${e.clientX - 24}px, ${e.clientY - 36}px)`;
+        document.body.append(ui.follow);
+      }
       toast('info', tr(
         `Now click the apparatus on the bench that should receive the ${name || 'item'}.`,
         kind === 'add' ? zh`現在點一下實驗桌上要加入${name || '這種藥品'}的器材。` : zh`現在點一下實驗桌上要使用${name || '這件工具'}的器材。`,
@@ -530,6 +625,15 @@ export function openLab(root, exp, opts) {
   }
 
   function renderDock() {
+    fillDock();
+    // more than a line of advice: on a small screen the controls take the place of the shelf and the rack
+    const big = !!el.dock.querySelector('button, input, select, canvas');
+    el.dock.classList.toggle('big', big);
+    root.classList.toggle('dock-big', big);
+    fitRails();
+  }
+
+  function fillDock() {
     if (runner.done) {
       mount(el.dock, h('p.tip', null, tr('Experiment complete.', '實驗完成。')));
       return;
@@ -874,6 +978,13 @@ export function openLab(root, exp, opts) {
   }
 
   /* ------------------------------------------------------------ keys, resize, lifecycle */
+  const onFollow = (e) => {
+    if (!ui.follow) return;
+    ui.follow.style.transform = `translate(${e.clientX - 24}px, ${e.clientY - 36}px)`;
+    const it = runner.busy ? null : scene.itemAtClient(e.clientX, e.clientY);
+    scene.dropHover = it && e.target === bench ? it.id : null;
+  };
+  document.addEventListener('pointermove', onFollow);
   const onKey = (e) => {
     if (e.key === 'Escape') disarm();
     // S swirls the flask during a titration, so that one hand can stay on the tap
@@ -887,6 +998,8 @@ export function openLab(root, exp, opts) {
   document.addEventListener('keydown', onKey);
   const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => ui.tab === 'graph' && runner && runner.graph && drawGraph(graphCv, runner.graph)) : null;
   ro && ro.observe(el.tabBody);
+  const roRail = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => fitRails()) : null;
+  roRail && roRail.observe(el.shelf);
 
   boot(opts.resume ? opts.resume.step : 0);
   if (!opts.resume) showIntro();
@@ -899,6 +1012,10 @@ export function openLab(root, exp, opts) {
     snapshot: () => ({ step: runner.done ? 0 : runner.index }),
     destroy() {
       document.removeEventListener('keydown', onKey);
+      document.removeEventListener('pointermove', onFollow);
+      compact.removeEventListener('change', placeNow);
+      if (ui.follow) ui.follow.remove();
+      roRail && roRail.disconnect();
       ro && ro.disconnect();
       cancelAnimationFrame(clockRaf);
       clearTimeout(ui.toastTimer);

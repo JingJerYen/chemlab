@@ -200,7 +200,7 @@ async function open(id, viewport = { width: 1440, height: 900 }) {
 
 /* 3. Touch-sized layout: the same gestures on a phone-sized viewport. */
 {
-  const t = await open('acid-base-titration', { width: 390, height: 844 });
+  const t = await open('acid-base-titration', { width: 844, height: 390 });
   const { page } = t;
   await t.enter();
   await page.click('[data-chip="naoh"]');

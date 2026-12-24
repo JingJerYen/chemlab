@@ -27,7 +27,7 @@ const check = (name, ok, extra = '') => {
  * @param {{phone?: boolean, until?: (kind: string, index: number) => boolean}} [o]
  */
 async function open(id, o = {}) {
-  const ctx = await browser.newContext(o.phone ? { ...devices['iPhone 13'] } : { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
+  const ctx = await browser.newContext(o.phone ? { ...devices['iPhone 13 landscape'] } : { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e.stack || e)));
