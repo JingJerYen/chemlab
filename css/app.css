@@ -530,6 +530,8 @@ table.data { width: 100%; border-collapse: collapse; font-size: 13.5px; backgrou
      height so that nothing below it moves when the text changes */
   .obs { position: static; max-width: none; height: 96px; overflow-y: auto; border-radius: 0; border-width: 0 0 1px; background: #14202a; opacity: 1; transform: none; backdrop-filter: none; transition: none; pointer-events: auto; }
   .obs:empty::before { content: attr(data-empty); color: #8fa1ad; }
+  /* while the student is handling something, the bench and its controls share the screen */
+  .skilling .obs { display: none; }
   .coach { position: fixed; z-index: 40; }
   .now { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-bottom: 1px solid var(--line); background: var(--surface); }
   /* always two lines tall, so the bench below does not move when the next step's title is shorter or longer */
@@ -548,6 +550,11 @@ table.data { width: 100%; border-collapse: collapse; font-size: 13.5px; backgrou
 
 @media (max-width: 520px) {
   .topbar .btn.ghost > span { display: none; }
+  /* six controls have to fit across a phone without widening the page */
+  .top-actions { gap: 5px; margin-left: 0; width: 100%; justify-content: space-between; flex-wrap: wrap; }
+  .top-actions .seg button { padding: 6px 9px; }
+  .top-actions .icon-btn, .top-actions .btn.ghost { width: 36px; height: 36px; padding: 0; justify-content: center; flex: none; }
+  .score-pill { padding: 5px 8px; }
   .options { grid-template-columns: 1fr; }
   .ppe { grid-template-columns: repeat(2, 1fr); }
 }

@@ -81,6 +81,8 @@ function helpers(page) {
 
 async function open(id, viewport = { width: 1440, height: 900 }) {
   const page = await browser.newPage({ viewport, deviceScaleFactor: 1 });
+  // these checks are about the step flow; the hands-on operations have their own test (scripts/skills.mjs)
+  await page.addInitScript(() => localStorage.getItem('chemlab:v1') || localStorage.setItem('chemlab:v1', JSON.stringify({ handsOn: false })));
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e.stack || e)));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));

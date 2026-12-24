@@ -139,10 +139,16 @@ export function openLab(root, exp, opts) {
       .on('skillopen', () => {
         disarm();
         clearPulse();
+        root.classList.add('skilling');
         renderDock();
+        // on a phone the controls sit below the bench: bring both into view together
+        if (window.matchMedia('(max-width: 860px)').matches) el.dock.scrollIntoView({ block: 'end' });
       })
       .on('skill', (s) => updateSkill(s, el.dock))
-      .on('skillclose', () => renderDock())
+      .on('skillclose', () => {
+        root.classList.remove('skilling');
+        renderDock();
+      })
       .on('titration', () => updateTitration())
       .on('timing', () => renderDock())
       .on('controls', () => updateControls())
@@ -180,6 +186,7 @@ export function openLab(root, exp, opts) {
   function restart() {
     hideOverlay();
     endSession();
+    root.classList.remove('skilling');
     ui.graphSeen = false;
     ui.tab = 'notebook';
     el.obs.classList.remove('show');
@@ -725,6 +732,7 @@ export function openLab(root, exp, opts) {
         h('ul', null,
           tip('drop', tr('Add a chemical or use a tool', '加入藥品或使用工具'), tr('Drag it from the shelf onto the apparatus. Or click it, then click the apparatus.', '把它從架上拖到器材上。也可以先點它，再點器材。')),
           tip('hand', tr('Work the apparatus', '操作器材'), tr('Click taps, burners, balances and meters. Drag glassware to move it or to pour from it.', '活栓、本生燈、天平和儀表，點一下就能操作。玻璃器材可以拖曳：移到別處，或把裡面的東西倒出來。')),
+          tip('star', tr('Your hands do the work', '親手操作'), tr('Pouring, dropping, weighing and heating are controlled by you and graded: pour too fast and it splashes, add too much and the sample is spoiled. The hand button at the top switches this off.', '倒液、滴加、秤量和加熱都由你控制，並且計入評分：倒太快會濺出來，加太多樣品就報廢。頂端的手形按鈕可以關閉這個模式。')),
           tip('bulb', tr('Stuck?', '卡住了嗎？'), tr('Ask for a hint: a pink ring shows where to look. Hints cost a few marks, mistakes cost more.', '可以要提示：粉紅色的框線會標出該看的地方。用提示會扣幾分，做錯扣得更多。')),
           tip('atom', tr('Watch the particles', '觀察粒子'), tr('The particle view shows what the atoms and ions are doing at each step.', '粒子示意圖會顯示每個步驟中，原子和離子發生了什麼變化。'))),
         h('button.btn.primary', { type: 'button', onclick: close }, tr('Got it', '知道了'))));

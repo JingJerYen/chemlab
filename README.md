@@ -31,15 +31,15 @@ the apparatus. Press and hold to run a burette.
 
 ## The catalog
 
-77 experiments and 1,211 hands-on steps, in three levels.
+78 experiments and 1,221 steps, in three levels.
 
 | Level | Experiments | Examples |
 |---|---|---|
-| High school | 24 | flame tests, making salts, reactivity series, tests for ions and gases, electrolysis, rates of reaction, chromatography, distillation, water of crystallisation |
+| High school | 25 | flame tests, alkali metals in water, making salts, reactivity series, tests for ions and gases, electrolysis, rates of reaction, chromatography, distillation, water of crystallisation |
 | Advanced (AP, IB, A-level) | 29 | standard solutions, redox and back titrations, buffers and Ka, enthalpy changes, clock reactions, electrochemical cells, gas laws, transition metals, aspirin, esters, recrystallisation |
 | University | 24 | potentiometric, conductometric, EDTA and Mohr titrations, spectrophotometry, gravimetry, kinetics, the Nernst equation, colligative properties, Fischer esterification, nitration, SN1, aldol, extraction, TLC and column chromatography |
 
-By field: 26 physical, 16 analytical, 16 organic, 11 inorganic, 8 general.
+By field: 26 physical, 16 analytical, 16 organic, 12 inorganic, 8 general.
 
 ## What a session looks like
 
@@ -57,6 +57,27 @@ By field: 26 physical, 16 analytical, 16 organic, 11 inorganic, 8 general.
 
 Two modes: **Practice** shows every instruction; **Exam** hides the procedure so the student has to work
 from memory.
+
+## Hands-on technique
+
+A step is not finished by clicking the right bottle. The student handles the apparatus, and how well they
+handle it is graded and has consequences:
+
+| Operation | What the student controls | What goes wrong |
+|---|---|---|
+| Pouring a volume | a lever that tilts the bottle: the further over, the faster it runs | tilted right over, it splashes; far too much and the portion is thrown away |
+| Adding drops | one squeeze of the teat per drop | held down, it squirts in as a stream |
+| Weighing a solid | tip the spatula, then tap in the last grains | too far from the target and the balance will not accept it |
+| Pipettes, burettes, volumetric flasks | a magnified meniscus to bring onto the mark | liquid drawn into the pipette filler; a volumetric flask filled past the mark has to be remade |
+| Heating | the gas tap or hotplate dial, with the temperature lagging behind | too hot and the contents spit |
+| Pouring from one vessel into another | the tilt of the vessel | poured too fast, some is lost |
+| Choosing a chemical | | the wrong one really goes in: the contents are contaminated, thrown away and replaced |
+
+Each operation is rated in the results. The hand button in the top bar switches to **guided** steps, where
+one click does the operation.
+
+Sound follows the bench: liquid running and glugging, drops, splashes, a flame, boiling, fizzing, the
+squeaky pop of hydrogen, and the bang when potassium meets water.
 
 ## Run it locally
 
@@ -105,6 +126,13 @@ node scripts/touch.mjs
 
 plays a titration on an emulated phone with real touch events: taps, a finger drag and press-and-hold.
 
+```bash
+node scripts/skills.mjs
+```
+
+performs the hands-on operations with real mouse and touch input on a desktop and a phone, including each
+way of getting them wrong.
+
 Put `CHEMLAB_LANG=zh` in front of `scripts/playthrough.mjs`, `scripts/validate.mjs` or `scripts/shot.mjs`
 to run them in Chinese.
 
@@ -130,7 +158,7 @@ src/lang.js           language choice and tr()
 src/registry.js       loads the experiment catalog
 src/define.js         helper used by experiment files
 src/types.d.ts        the experiment schema
-src/engine/           bench renderer, apparatus, particle view, step runner, chemistry helpers, sound
+src/engine/           bench renderer, apparatus, particle view, step runner, hands-on technique, chemistry helpers, sound
 src/ui/               catalog screen, lab screen, graphs, icons
 experiments/          the catalog: hs/ (high school), adv/ (advanced), uni/ (university)
 scripts/              dev server, index generator, validator, browser tests

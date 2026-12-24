@@ -11,6 +11,8 @@ const base = `http://localhost:${await ready}`;
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ ...devices['iPhone 13'] });
 const page = await ctx.newPage();
+// the step flow is tested one tap per step; scripts/skills.mjs covers the hands-on operations by touch
+await page.addInitScript(() => localStorage.getItem('chemlab:v1') || localStorage.setItem('chemlab:v1', JSON.stringify({ handsOn: false })));
 const cdp = await ctx.newCDPSession(page);
 const errors = [];
 page.on('pageerror', (e) => errors.push(String(e.stack || e)));

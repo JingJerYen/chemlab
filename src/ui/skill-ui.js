@@ -7,26 +7,37 @@ import { $, h } from './dom.js';
 
 /** Press-and-hold behaviour for a button (pointer, touch and keyboard). */
 function holdable(down, up) {
+  // a button only lets go of what it is holding itself: pressing the next button blurs this one,
+  // and that must not release the new press
+  let held = false;
+  const press = () => {
+    held = true;
+    unlock();
+    down();
+  };
+  const release = () => {
+    if (!held) return;
+    held = false;
+    up();
+  };
   return {
     onpointerdown: (e) => {
-      unlock();
       e.currentTarget.setPointerCapture?.(e.pointerId);
-      down();
+      press();
     },
-    onpointerup: up,
-    onpointercancel: up,
-    onlostpointercapture: up,
+    onpointerup: release,
+    onpointercancel: release,
+    onlostpointercapture: release,
     onkeydown: (e) => {
       if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) {
         e.preventDefault();
-        unlock();
-        down();
+        press();
       }
     },
     onkeyup: (e) => {
-      if (e.key === ' ' || e.key === 'Enter') up();
+      if (e.key === ' ' || e.key === 'Enter') release();
     },
-    onblur: up,
+    onblur: release,
     oncontextmenu: (e) => e.preventDefault(),
   };
 }

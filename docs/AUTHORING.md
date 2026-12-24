@@ -154,6 +154,8 @@ All numbers tween smoothly and colours cross-fade. The most used keys:
   `vaporColor` (steam, fumes, smoke at the mouth), `gas` + `gasColor` (coloured gas in the headspace).
 * Light and heat: `glow` + `glowColor`, `fire` + `fireColor`, `sparks`, `heat` (red-hot base), `temp` (°C, read by
   a thermometer inside), `frost`, `mirror` (silver mirror).
+* A piece of metal skating on the surface: `floater` (size, 0..1) + `floaterColor`, and `dart` (0..1, how wildly
+  it moves). A `fire` on the same vessel burns on the floating piece.
 * Fittings: `stopper` 0/1, `lid` 0/1, `visible` 0/1 (fade an item in or out), `label`, `dx`/`dy`.
 * Instruments: `reading`, `unit`.
 
@@ -251,9 +253,34 @@ Rules of thumb:
 * Two steps in a row must not be satisfied by the identical gesture unless that is intended: the engine only
   compares the gesture with the *current* step.
 
+### Hands-on technique comes from the step
+
+You do not write anything extra for the student to handle the apparatus: the engine reads the step
+(`src/engine/skills.js`) and opens the matching control. What it reads:
+
+| The step says | The student gets |
+|---|---|
+| `add` a solution or liquid, `amount: '25 mL'` or `'about 40 mL'` | a tilt lever; the level in the vessel rises as they pour |
+| `add` with `mode: 'pipette'`, or a volume written to a decimal place (`'25.0 mL'`) | a magnified meniscus to draw up and let down to the mark |
+| `add` with `amount: 'to 0.00 mL'`, `'to 250.0 mL'`, `'to the mark'` | the bulk goes in, then the meniscus is brought onto the mark |
+| `add` with `amount: '3 drops'`, `'a few drops'` | a dropper, one squeeze per drop |
+| `add` a powder or solid, `amount: '2.00 g'`, `'about 2.5 g'` | a balance and a spatula |
+| `add` a powder or solid, `amount: '2 spatulas'` | one press per measure |
+| `pour` from one vessel into another | a tilt lever on the vessel |
+| a `tap` or `use` whose effects switch a `burner`, `spiritBurner` or `hotplate` on | a gas tap or power dial and a temperature to hold in range |
+
+So write amounts the way the table shows and the right control appears. An amount the engine cannot
+read (`'1 strip'`, `'excess'`, `'2 × 10 mL'`) falls back to the one-click animation. The step's
+`effects` play when the operation succeeds. Words in the English title choose the heating range:
+"strongly" or "red heat" for a hot flame, "gently" or "warm" for a low one.
+
+`node scripts/skills.mjs` drives these controls with a real mouse and a real touch screen.
+
 ### Mistakes
 
 When the student does something that does not match the current step they lose 5 points and see a message.
+In hands-on mode a wrong reagent dropped on a vessel that holds liquid really goes in: the contents discolour,
+are thrown away and replaced, and it costs 8 points.
 Write specific messages for predictable errors with `wrong` rules, on a step or on the whole experiment:
 
 ```js

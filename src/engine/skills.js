@@ -174,7 +174,9 @@ class Skill {
   /** @param {Verdict} v */
   finish(v) {
     if (this.state !== 'running') return;
-    if (v.grade === 'great' && this.slips) v = { ...v, grade: 'ok' };
+    if (v.grade === 'great' && this.slips) {
+      v = { grade: 'ok', actual: tr(`${v.actual}, with a spill on the way`, `${v.actual}，但中途濺出`), say: tr('The amount is right, but some was splashed on the way.', '量是對的，但過程中濺出了一些。') };
+    }
     this.quiet();
     this.r.skillDone(this, v);
   }
