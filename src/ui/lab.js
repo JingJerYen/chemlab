@@ -27,6 +27,8 @@ export function openLab(root, exp, opts) {
     mode: store.mode,
     /** @type {{kind: 'add' | 'use' | 'item', id: string, load?: string} | null} what is in the hand, and what that holds */
     armed: null,
+    /** @type {{tool: string, reagent: string} | null} a pipette being filled at the bench */
+    drawing: null,
     /** @type {HTMLElement | null} the picked-up thing that follows a mouse */
     follow: null,
     tab: 'notebook',
@@ -150,6 +152,7 @@ export function openLab(root, exp, opts) {
     runner
       .on('step', () => {
         ui.revealed = false;
+        ui.drawing = null;
         ui.hints = [];
         disarm();
         clearPulse();
@@ -172,7 +175,10 @@ export function openLab(root, exp, opts) {
           renderBook();
         } else if (ui.tab === 'graph') drawGraph(graphCv, runner.graph);
       })
-      .on('busy', (b) => root.classList.toggle('busy', b))
+      .on('busy', (b) => {
+        root.classList.toggle('busy', b);
+        renderGuide();
+      })
       .on('hint', (hn) => {
         ui.hints.push(hn);
         renderProcedure();
@@ -199,6 +205,21 @@ export function openLab(root, exp, opts) {
       .on('skillclose', () => {
         root.classList.remove('skilling');
         renderDock();
+      })
+      .on('drawn', (sk) => {
+        // the pipette comes out of the beaker full, and is in the hand again
+        const d = ui.drawing;
+        ui.drawing = null;
+        if (!d) return;
+        const tool = runner.tools.get(d.tool);
+        const r = runner.reagents.get(d.reagent);
+        ui.armed = { kind: 'use', id: d.tool, load: d.reagent };
+        $(`[data-chip="${d.tool}"]`, el.shelf)?.classList.add('armed');
+        root.classList.add('arming');
+        showHand();
+        renderGuide();
+        const to = scene.nameOf(/** @type {any} */ (sk.a).to);
+        if (tool && r) setTimeout(() => toast('info', tr(`The ${tool.name.toLowerCase()} holds the ${r.name}. Now click the ${to.toLowerCase()} to run it in.`, zh`${tool.name}吸好${r.name}了。現在點${to}，把它放進去。`)), 1400);
       })
       .on('titration', () => updateTitration())
       .on('timing', () => renderDock())
@@ -547,6 +568,12 @@ export function openLab(root, exp, opts) {
         ? tr(`A ${tool.name.toLowerCase()} cannot pick up a liquid.`, zh`${tool.name}不能用來取液體。`)
         : tr(`A ${tool.name.toLowerCase()} cannot pick up a solid.`, zh`${tool.name}不能用來取固體。`));
     }
+    // a pipette is filled to its mark at a beaker of the stock, by hand, before it goes anywhere
+    const drawing = tool.icon === 'pipette' ? runner.draw(reagentId) : false;
+    if (drawing === 'open') {
+      ui.drawing = { tool: tool.id, reagent: reagentId };
+      return;
+    }
     arm.load = reagentId;
     sfx(wet ? 'drop' : 'click');
     const dip = h('span.dip', { html: toolArt(tool.icon) });
@@ -578,6 +605,11 @@ export function openLab(root, exp, opts) {
     const a = /** @type {any} */ (runner && !runner.done && exp.steps[runner.index] ? exp.steps[runner.index].action : null);
     const show = !!a && a.type === 'add' && !(ui.mode === 'exam' && !ui.revealed) && !runner.session && !runner.busy;
     el.guide.hidden = !show;
+    // over the bench on a phone, where there is nothing else; with the advice under the bench otherwise
+    const wrap = /** @type {HTMLElement} */ (el.toast.parentElement);
+    if (compact.matches) {
+      if (el.guide.parentElement !== wrap) wrap.insertBefore(el.guide, el.toast);
+    } else if (el.dock.firstElementChild !== el.guide) el.dock.prepend(el.guide);
     if (!show) return;
     const t = runner.carrierOf(a);
     const r = runner.reagents.get(a.reagent);
@@ -588,7 +620,9 @@ export function openLab(root, exp, opts) {
       ? (arm && arm.kind === 'use' && arm.id === t.id ? (arm.load === a.reagent ? 2 : 1) : 0)
       : (arm && arm.kind === 'add' && arm.id === a.reagent ? 1 : 0);
     const parts = t
-      ? [tr(`Take the ${t.name.toLowerCase()}`, zh`拿${t.name}`), tr(`Click the ${rn} bottle`, zh`點${rn}的瓶子`), tr(`Click the ${to.toLowerCase()}`, zh`點${to}`)]
+      ? [tr(`Take the ${t.name.toLowerCase()}`, zh`拿${t.name}`),
+        t.icon === 'pipette' && runner.handsOn ? tr(`Click the ${rn} bottle and draw up to the mark`, zh`點${rn}的瓶子，吸到刻度線`) : tr(`Click the ${rn} bottle`, zh`點${rn}的瓶子`),
+        tr(`Click the ${to.toLowerCase()}`, zh`點${to}`)]
       : [tr(`Take the ${rn} bottle`, zh`拿${rn}的瓶子`), tr(`Click the ${to.toLowerCase()}`, zh`點${to}`)];
     mount(el.guide, parts.map((p, i) => h('span', { class: i < at ? 'done' : i === at ? 'on' : '' }, h('b', null, String(i + 1)), p)));
   }
@@ -1094,6 +1128,11 @@ export function openLab(root, exp, opts) {
 
   /* ------------------------------------------------------------ keys, resize, lifecycle */
   const onFollow = (e) => {
+    if (!ui.follow && ui.armed && ui.armed.kind !== 'item' && e.pointerType === 'mouse' && !el.hand.hidden) {
+      ui.follow = h('div.chip.ghost');
+      document.body.append(ui.follow);
+      showHand();
+    }
     if (!ui.follow) return;
     ui.follow.style.transform = `translate(${e.clientX - 24}px, ${e.clientY - 36}px)`;
     const it = runner.busy ? null : scene.itemAtClient(e.clientX, e.clientY);

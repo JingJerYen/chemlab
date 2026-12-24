@@ -458,6 +458,11 @@ canvas.meniscus { flex: none; width: 200px; height: 132px; border-radius: 10px; 
 .guide span.on { border-color: #ff6fb3; color: #fff; }
 .guide span.on b { background: #c2185b; }
 .guide span.done { opacity: 0.6; text-decoration: line-through; }
+.dock .guide { position: static; max-width: none; margin-bottom: 8px; pointer-events: auto; }
+.dock .guide span { background: var(--surface-2); border-color: var(--line); color: var(--ink-2); font-size: 13.5px; padding: 5px 12px 5px 5px; }
+.dock .guide b { width: 20px; height: 20px; background: var(--line); color: var(--ink); }
+.dock .guide span.on { border-color: #c2185b; color: var(--ink); background: #fbe3ee; }
+.dock .guide span.on b { background: #c2185b; color: #fff; }
 .chip { position: relative; }
 .chip .dip { position: absolute; left: 50%; top: -34px; width: 48px; margin-left: -24px; pointer-events: none; animation: dip 0.7s ease-in-out both; }
 .chip .dip svg { width: 34px; height: 46px; display: block; margin: 0 auto; }

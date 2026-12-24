@@ -4,7 +4,7 @@
 // graded and has consequences. Every experiment gets this from its existing step definitions.
 import { tr, sourcesOf } from '../lang.js';
 import { loop, sfx } from './audio.js';
-import { liveAdd, livePour, liveStir } from './actors.js';
+import { liveAdd, livePour, liveStir, liveDraw } from './actors.js';
 import { clamp } from './color.js';
 import { parseAmount } from './live.js';
 
@@ -715,8 +715,8 @@ export class MeniscusSkill extends Skill {
     const r = /** @type {any} */ (runner.reagents.get(this.a.reagent));
     this.color = r ? r.color : '#cfe8ff';
     if (this.pipette) {
-      this.hold(liveAdd(runner.scene, this.a.to, r, 'pipette'));
-      this.live.fill = 0;
+      this.hold(liveDraw(runner.scene, this.a.to, r));
+      if (this.live.extent) runner.scene.resize();
     }
   }
 
@@ -744,7 +744,10 @@ export class MeniscusSkill extends Skill {
       loop('trickle', 0.5 + this.speed * 0.5);
     } else loop('trickle', 0);
     this.h = Math.max(this.h0, this.h);
-    if (this.live) this.live.fill = clamp((this.h - this.h0) / -this.h0);
+    if (this.live) {
+      this.live.fill = clamp((this.h - this.h0) / -this.h0);
+      this.live.flow = this.dir < 0 ? 1 : 0;
+    }
     if (this.pipette && this.h > 13) {
       this.dir = 0;
       this.finish({ grade: 'bad', actual: tr('into the filler', '吸進安全吸球'), say: tr('You drew the liquid right up into the pipette filler. The filler is now contaminated and has to be cleaned.', '你把溶液一路吸進安全吸球裡了。吸球受到污染，必須清洗。') });

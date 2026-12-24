@@ -6,6 +6,33 @@ import { drawFlame, FONT, GLASS, glow, MONO, rr, tag } from './draw-util.js';
 import { portOf } from './kinds.js';
 import { tr } from '../lang.js';
 
+/** Height of the bench top, as in scene.js (which imports this file). */
+const BENCH = 525;
+const lerp = (a, b, t) => a + (b - a) * t;
+
+/**
+ * How far a pipette or dropper has to lean to reach a mouth that something else stands over (a flask
+ * under a burette): it comes in from the side with its tip in the neck, as a hand would bring it.
+ */
+function leanOver(sc, targetId, m) {
+  for (const it of sc.items.values()) {
+    if (it.id === targetId || it.kind.role === 'link' || it.s.visible < 0.5) continue;
+    const b = sc.bbox(it);
+    if (b[0] < m.x + 12 && b[2] > m.x - 12 && b[1] < m.y - 40 && b[3] > m.y - 150 && b[3] < m.y + 40) return 0.5;
+  }
+  return 0;
+}
+
+/** Draw something long about its tip, leaning by an angle. */
+function leaning(g, x, y, angle, fn) {
+  if (!angle) return void fn(x, y);
+  g.save();
+  g.translate(x, y);
+  g.rotate(angle);
+  fn(0, 0);
+  g.restore();
+}
+
 const WIDE = /[\u3000-\u303f\u3400-\u9fff\uff00-\uffef]/;
 /** The start of a label, cut to the room n Latin characters take. A Chinese character is nearly twice as wide. */
 function clip(text, n) {
@@ -70,11 +97,14 @@ export function addActor(sc, targetId, reagent, mode) {
   const col = reagent.color;
   const label = clip(fmtText(reagent.formula || reagent.name), 9);
   const depth = depthOf(m);
-  const dur = how === 'drops' ? 1.25 : how === 'solid' ? 1.1 : 1.5;
+  // a pipette that was filled at a beaker on the bench is carried over from there
+  const src = how === 'pipette' && sc.stock ? sc.stock : null;
+  const lean = how === 'pipette' || how === 'drops' ? leanOver(sc, targetId, m) : 0;
+  const dur = src ? 2.6 : how === 'drops' ? 1.25 : how === 'solid' ? 1.1 : 1.5;
   const grains = Array.from({ length: 26 }, (_, i) => ({ d: i / 26, x: (Math.random() - 0.5) * 12, s: 1 + Math.random() * 1.6 }));
   return {
     dur,
-    contact: how === 'solid' ? 0.55 : 0.3,
+    contact: src ? 0.45 : how === 'solid' ? 0.55 : 0.3,
     /** @param {CanvasRenderingContext2D} g */
     draw(g, u, t) {
       const a = Math.min(ramp(u, 0, 0.15), 1 - ramp(u, 0.88, 1));
@@ -88,15 +118,24 @@ export function addActor(sc, targetId, reagent, mode) {
         g.translate(lipX, lipY);
         g.rotate(-0.25 - tilt * 1.55);
         from(g, col, label);
+      } else if (how === 'pipette' && src) {
+        // lifted out of the beaker, carried across, tip lowered into the neck, drained, taken away
+        g.globalAlpha = 1 - ramp(u, 0.9, 1);
+        const go = ease(ramp(u, 0.04, 0.36));
+        const x = lerp(src.x, m.x, go);
+        const tipY = lerp(src.tipY, m.y + 4, go) - Math.sin(Math.PI * go) * 70 - ease(ramp(u, 0.86, 1)) * 30;
+        const out = ramp(u, 0.42, 0.82);
+        if (u > 0.42 && u < 0.84) stream(g, x, tipY, x, m.y + depth, col, 2.2, t);
+        leaning(g, x, tipY, lean * go, (px, py) => pipette(g, px, py, col, src.fill * (1 - out)));
       } else if (how === 'pipette') {
         const down = ease(Math.min(ramp(u, 0, 0.2), 1 - ramp(u, 0.82, 1)));
         const tipY = m.y - 26 + down * 20;
         const fillFrac = 1 - ramp(u, 0.22, 0.8);
         if (u > 0.22 && u < 0.8) stream(g, m.x, tipY, m.x, m.y + depth, col, 2.2, t);
-        pipette(g, m.x, tipY, col, fillFrac);
+        leaning(g, m.x, tipY, lean, (px, py) => pipette(g, px, py, col, fillFrac));
       } else if (how === 'drops') {
         const tipY = m.y - 16;
-        dropper(g, m.x, tipY, col, 1 - ramp(u, 0.2, 0.8) * 0.6);
+        leaning(g, m.x, tipY, lean, (px, py) => dropper(g, px, py, col, 1 - ramp(u, 0.2, 0.8) * 0.6));
         for (const d0 of [0.22, 0.42, 0.62]) {
           const q = (u - d0) / 0.2;
           if (q > 0 && q < 1) {
@@ -215,6 +254,106 @@ function bottle(g, col, label) {
   g.textBaseline = 'middle';
   g.fillText(label, 0, 46.5);
   g.restore();
+}
+
+/**
+ * A little of the stock, poured out into a clean beaker to pipette from: nothing is drawn up out of thin
+ * air, and a pipette never goes into the stock bottle. It stands on the bench where there is room, as near
+ * the vessel as it can, and stays until the pipette has been emptied.
+ * @param {any} sc
+ * @param {string} targetId
+ * @param {import('../types').ReagentDef} reagent
+ */
+export function liveDraw(sc, targetId, reagent) {
+  const col = reagent.color;
+  const label = clip(fmtText(reagent.formula || reagent.name), 7);
+  const born = sc.time;
+  const m = mouthOf(sc, targetId);
+  const half = 34;
+  const boxes = [...sc.items.values()].filter((it) => it.kind.role !== 'link' && it.s.visible >= 0.5).map((it) => sc.bbox(it));
+  // the stretches of bench that are taken, left to right, and the gaps between them
+  const taken = boxes.filter((b) => b[3] > BENCH - 60).map((b) => [b[0] - 10, b[2] + 10]).sort((a, b) => a[0] - b[0]);
+  const gaps = [];
+  let edge = sc.view[0] + 12;
+  for (const [lo, hi] of [...taken, [sc.view[2] - 12, Infinity]]) {
+    if (lo - edge >= 2 * half + 16) gaps.push([edge, lo]);
+    edge = Math.max(edge, hi);
+  }
+  let x = NaN;
+  for (const [lo, hi] of gaps) {
+    // in the middle of a small gap; in a wide one, a comfortable step from the nearer neighbour
+    const c = hi - lo <= 230 ? (lo + hi) / 2 : m.x < lo ? lo + half + 50 : m.x > hi ? hi - half - 50 : clamp(m.x, lo + half + 50, hi - half - 50);
+    if (Number.isNaN(x) || Math.abs(c - m.x) < Math.abs(x - m.x)) x = c;
+  }
+  /** @type {number[] | null} */
+  let extent = null;
+  if (Number.isNaN(x)) {
+    // nowhere in shot: it goes at the end of the row and the camera draws back
+    const lo = Math.min(...boxes.map((b) => b[0]));
+    x = lo - half - 26;
+    extent = [x - half - 10, x + half + 10];
+  }
+  const st = { x, tipY: BENCH - 12, fill: 0 };
+  sc.stock = st;
+  const live = {
+    extent,
+    fill: 0,
+    flow: 0,
+    /** the pipette is in the beaker (false once it is in the hand) */
+    dipped: true,
+    gone: 0,
+    update(dt) {
+      st.fill = this.fill;
+      if (this.gone) this.gone += dt;
+    },
+    /** The pipette comes out, full; the beaker stays where it is. */
+    lift() {
+      this.dipped = false;
+    },
+    end() {
+      if (sc.stock === st) sc.stock = null;
+    },
+    /** @param {CanvasRenderingContext2D} g */
+    draw(g, t) {
+      g.save();
+      g.globalAlpha = clamp((sc.time - born) / 0.3);
+      // the beaker
+      const w = half - 4;
+      const hgt = 72;
+      const y0 = BENCH - hgt;
+      const c = parseColor(col);
+      const level = 0.62 - this.fill * 0.2;
+      g.fillStyle = cssA(c, Math.max(0.5, c[3]));
+      g.fillRect(x - w + 1.5, BENCH - 2 - (hgt - 6) * level, 2 * w - 3, (hgt - 6) * level);
+      g.strokeStyle = GLASS;
+      g.lineWidth = 1.5;
+      g.fillStyle = 'rgba(170,210,235,0.10)';
+      g.beginPath();
+      g.moveTo(x - w - 3, y0);
+      g.lineTo(x - w, y0 + 3);
+      g.lineTo(x - w, BENCH - 5);
+      g.quadraticCurveTo(x - w, BENCH - 1, x - w + 4, BENCH - 1);
+      g.lineTo(x + w - 4, BENCH - 1);
+      g.quadraticCurveTo(x + w, BENCH - 1, x + w, BENCH - 5);
+      g.lineTo(x + w, y0);
+      g.fill();
+      g.stroke();
+      g.fillStyle = '#f4f2ea';
+      rr(g, x - 21, BENCH - 40, 42, 18, 2);
+      g.fill();
+      g.fillStyle = '#1c2430';
+      g.font = `600 10px ${FONT}`;
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText(label, x, BENCH - 30.5);
+      if (this.dipped) {
+        if (this.flow > 0.01) stream(g, x, st.tipY - 2, x, BENCH - 6, col, 1.8, t);
+        pipette(g, x, st.tipY, col, this.fill);
+      }
+      g.restore();
+    },
+  };
+  return live;
 }
 
 /** Measuring cylinder holding what was measured out, origin at the lip. @param {CanvasRenderingContext2D} g */
@@ -787,11 +926,11 @@ export function liveAdd(sc, targetId, reagent, how) {
       } else if (how === 'pipette') {
         const tipY = m.y - 10;
         if (this.flow > 0.01) stream(g, m.x, tipY, m.x, m.y + depth, col, 2.2, t);
-        pipette(g, m.x, tipY, col, this.fill);
+        leaning(g, m.x, tipY, leanOver(sc, targetId, m), (px, py) => pipette(g, px, py, col, this.fill));
       } else if (how === 'drops') {
         const tipY = m.y - 16;
         if (this.flow > 0.01) stream(g, m.x, tipY + 2, m.x, m.y + depth, col, 2.4, t);
-        dropper(g, m.x, tipY, col, this.fill);
+        leaning(g, m.x, tipY, leanOver(sc, targetId, m), (px, py) => dropper(g, px, py, col, this.fill));
         g.fillStyle = cssA(col, Math.max(0.75, parseColor(col)[3]));
         for (const d of this.drops) {
           const q = d.age / 0.42;

@@ -119,6 +119,12 @@ export class Scene {
       x1 = Math.max(x1, b[2]);
       top = Math.min(top, b[1]);
     }
+    for (const l of this.live || []) {
+      // something set down on the bench for a moment (a beaker of stock) is kept in shot too
+      if (!l.extent) continue;
+      x0 = Math.min(x0, l.extent[0]);
+      x1 = Math.max(x1, l.extent[1]);
+    }
     if (!Number.isFinite(x0)) {
       x0 = 0;
       x1 = W;

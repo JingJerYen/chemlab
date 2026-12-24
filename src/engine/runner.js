@@ -129,6 +129,8 @@ export class Runner {
     for (const c of exp.controls || []) this.controls[c.id] = c.value;
     /** @type {Map<string, import('../types').ReagentDef>} */
     this.reagents = new Map(exp.reagents.map((r) => [r.id, r]));
+    /** @type {{index: number, s: any, live: any} | null} a pipette filled at the bench and not yet emptied */
+    this.drawn = null;
     /** @type {Map<string, {id: string, name: string, icon: string}>} */
     this.tools = new Map();
     for (const t of exp.tools || []) {
@@ -207,6 +209,7 @@ export class Runner {
   begin() {
     const st = this.step;
     this.session = null;
+    this.dropDrawn();
     if (st.action.type === 'titrate') this.session = new TitrationSession(this, st.action);
     else if (st.action.type === 'timing') this.session = new TimingSession(this, st.action);
     this.emit('step', { index: this.index, step: st });
@@ -281,6 +284,7 @@ export class Runner {
     const sc = this.scene;
     const spec = this.handsOn && !sc.instant ? skillFor(this, st) : null;
     sc.pulses.clear();
+    if (this.drawn && this.drawn.index === this.index && a.type === 'add') return void this.deliverDrawn(st);
     if (spec && spec.when === 'before') return void this.openSkill(st, spec);
     this.setBusy(true);
     let fired = false;
@@ -332,6 +336,63 @@ export class Runner {
 
   /* ---------------------------------------------------------------- hands-on technique */
 
+  /**
+   * The pipette in the hand goes to the stock of a reagent. When that is what the step needs, bringing the
+   * meniscus to the mark happens now, at the beaker; delivering it is the next move.
+   * @param {string} reagent
+   * @returns {'open' | 'have' | false} false when there is nothing to judge and the pipette simply fills
+   */
+  draw(reagent) {
+    if (this.done || this.busy || this.session) return false;
+    const st = this.step;
+    const a = /** @type {any} */ (st.action);
+    if (a.type !== 'add' || a.reagent !== reagent) return false;
+    if (this.drawn && this.drawn.index === this.index) return 'have';
+    const spec = this.handsOn && !this.scene.instant ? skillFor(this, st) : null;
+    if (!spec || !spec.pipette) return false;
+    this.scene.pulses.clear();
+    this.openSkill(st, { ...spec, stage: 'draw' });
+    return 'open';
+  }
+
+  /** Throw away what was drawn up and take the beaker off the bench. */
+  dropDrawn() {
+    const d = this.drawn;
+    this.drawn = null;
+    if (!d) return;
+    const sc = this.scene;
+    d.live.end();
+    sc.live = sc.live.filter((l) => l !== d.live);
+    if (d.live.extent) sc.resize();
+  }
+
+  /** What was drawn up goes into the vessel. */
+  async deliverDrawn(st) {
+    const sc = this.scene;
+    const a = st.action;
+    const d = this.drawn;
+    this.setBusy(true);
+    let fired = false;
+    let end = 0;
+    let firedAt = sc.time;
+    const fire = () => {
+      if (fired) return;
+      fired = true;
+      firedAt = sc.time;
+      end = this.applyEffects(st.effects);
+    };
+    const r = this.reagents.get(a.reagent);
+    if (r) {
+      sfx('pour');
+      await sc.actAdd(r, a.to, 'pipette', fire);
+    }
+    fire();
+    const left = (st.settle ?? Math.min(3.5, end)) - (sc.time - firedAt);
+    await sc.wait(Math.max(0, left) + 0.12);
+    this.dropDrawn();
+    this.completeStep(st, { note: d.s.note });
+  }
+
   openSkill(st, spec) {
     this.session = makeSkill(this, st, spec);
     this.emit('skillopen', this.session);
@@ -374,6 +435,18 @@ export class Runner {
     const sc = this.scene;
     const a = st.action;
     const spec = s.spec;
+    if (spec.stage === 'draw') {
+      // the pipette is full and in the hand; the beaker it came from stays on the bench
+      const live = s.live;
+      s.live = null;
+      s.close();
+      live.lift();
+      this.session = null;
+      this.drawn = { index: this.index, s, live };
+      this.emit('skillclose', s);
+      this.emit('drawn', s);
+      return;
+    }
     s.close();
     this.session = null;
     this.setBusy(true);
