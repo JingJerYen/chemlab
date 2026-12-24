@@ -129,10 +129,10 @@ export default defineExperiment({
     {
       title: tr('Weigh out about 3 g of zinc powder', '秤取約 3 g 鋅粉'),
       detail: tr('The balance has been tared with the weighing boat on it. 0.0250 mol of `Cu^2+` needs 0.0250 × 65.4 = 1.6 g of zinc, so 3 g is a clear excess.', '天平已連同秤量盤一起歸零。0.0250 mol 的 `Cu^2+` 需要 0.0250 × 65.4 = 1.6 g 的鋅，所以 3 g 明顯過量。'),
-      action: { type: 'add', reagent: 'zn', to: 'boat', amount: tr('about 3 g', '約 3 g') },
+      action: { type: 'add', reagent: 'zn', to: 'boat', amount: tr('about 3 g', '約 3 g'), as: 'zinc' },
       effects: [
         { on: 'boat', set: { solid: 0.55, solidKind: 'powder', solidColor: C.zinc }, over: 0.7 },
-        { on: 'balance', set: { reading: '3.02' }, over: 0.7 },
+        { on: 'balance', set: { reading: (v) => v.zinc.toFixed(2) }, over: 0.7 },
       ],
       observe: tr('A heap of fine grey powder.', '一堆灰色的細粉末。'),
       wrong: [{ if: 'add:zn>cup', say: tr('Not yet. The zinc goes in at a known time once the logger is running, so weigh it out into the boat first.', '還不到時候。鋅粉要等數據記錄器開始記錄後，在預定的時刻才加入，所以先把它秤到秤量盤裡。') }],
@@ -141,8 +141,8 @@ export default defineExperiment({
       title: tr('Record the mass of zinc', '記錄鋅的質量'),
       detail: tr('Click the balance.', '點一下天平。'),
       action: { type: 'measure', item: 'balance' },
-      record: [{ label: tr('Mass of zinc', '鋅的質量'), value: 3.02, unit: 'g' }],
-      observe: tr('Zinc powder: 3.02 g, about twice the amount needed.', '鋅粉：3.02 g，大約是所需量的兩倍。'),
+      record: [{ label: tr('Mass of zinc', '鋅的質量'), value: (v) => v.zinc, unit: 'g' }],
+      observe: tr('Zinc powder: {{zinc:2}} g, about twice the amount needed.', '鋅粉：{{zinc:2}} g，大約是所需量的兩倍。'),
     },
     {
       title: tr('Fit the lid, with the temperature probe through it', '蓋上蓋子，並讓溫度探針穿過蓋子'),
@@ -310,7 +310,7 @@ export default defineExperiment({
         answer: N_CU,
         tolerance: 0.02,
         unit: 'mol',
-        solution: tr('n(`Cu^2+`) = 1.00 × 25.0 ÷ 1000 = 0.0250 mol. The 3.02 g of zinc is 3.02 ÷ 65.4 = 0.046 mol, so zinc is in excess and copper(II) sulfate is the limiting reagent.', 'n(`Cu^2+`) = 1.00 × 25.0 ÷ 1000 = 0.0250 mol。3.02 g 的鋅是 3.02 ÷ 65.4 = 0.046 mol，所以鋅過量，硫酸銅是限量試劑。'),
+        solution: tr('n(`Cu^2+`) = 1.00 × 25.0 ÷ 1000 = 0.0250 mol. The {{zinc:2}} g of zinc is {{zinc:2}} ÷ 65.4 = {{znMol:3}} mol, so zinc is in excess and copper(II) sulfate is the limiting reagent.', 'n(`Cu^2+`) = 1.00 × 25.0 ÷ 1000 = 0.0250 mol。{{zinc:2}} g 的鋅是 {{zinc:2}} ÷ 65.4 = {{znMol:3}} mol，所以鋅過量，硫酸銅是限量試劑。'),
       },
     },
     {
@@ -360,5 +360,7 @@ export default defineExperiment({
     tr('Use the metal in excess so that the moles of `Cu^2+` decide the amount of reaction.', '金屬要過量，讓 `Cu^2+` 的莫耳數決定反應的量。'),
     tr('The result is still less exothermic than −217 kJ mol⁻¹ because the heat capacities of the cup, probe and metals are ignored.', '由於忽略了杯子、探針和金屬的熱容量，結果的放熱量仍小於 −217 kJ mol⁻¹。'),
   ],
+  // The zinc is in excess, so its exact mass changes nothing but the reading on the balance.
+  model: (m) => ({ znMol: m.zinc / 65.4 }),
   cover: 7,
 });

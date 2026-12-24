@@ -2,7 +2,7 @@
 import { defineExperiment, C, tr } from '../../src/define.js';
 
 const T1 = 21.0;
-const T2 = 46.0;
+const r1 = (x) => Number(x.toFixed(1));
 const M_BEFORE = 187.54;
 const M_AFTER = 186.9;
 const M_ETHANOL = 46.0; // g mol^-1
@@ -67,7 +67,7 @@ export default defineExperiment({
     {
       title: tr('Measure 100 mL of water into the clamped flask', '量取 100 mL 的水，倒入夾好的錐形瓶'),
       detail: tr('Use a measuring cylinder. 100 mL of water has a mass of 100 g.', '用量筒量取。100 mL 水的質量是 100 g。'),
-      action: { type: 'add', reagent: 'water', to: 'can', amount: '100 mL' },
+      action: { type: 'add', reagent: 'water', to: 'can', amount: '100 mL', as: 'water' },
       effects: [{ on: 'can', set: { level: 0.5, color: C.water, temp: T1 }, over: 1.2 }],
       observe: tr('The clamped flask holds 100 g of water.', '夾在鐵架上的錐形瓶中有 100 g 的水。'),
       wrong: [{ if: 'add:ethanol>can', say: tr('The ethanol is the fuel and is already in the burner. The flask holds the water that will be heated.', '乙醇是燃料，已經裝在酒精燈裡了。錐形瓶裝的是要加熱的水。') }],
@@ -127,7 +127,7 @@ export default defineExperiment({
         { on: 'burner', set: { on: 0.85 }, over: 0.4 },
         { on: 'can', set: { frost: 0.4 }, over: 0.8, delay: 0.3 },
         { on: 'can', set: { frost: 0 }, over: 1, delay: 2 },
-        { on: 'can', set: { temp: 24.0 }, over: 2.8, delay: 0.4 },
+        { on: 'can', set: { temp: (v) => v.Ta }, over: 2.8, delay: 0.4 },
       ],
       observe: tr('A steady flame with a yellow tip plays on the base of the flask. Mist forms on the cold glass for a moment, then clears, and the temperature starts to rise.', '穩定的火焰燒著錐形瓶的底部，焰尖呈黃色。冰涼的玻璃上短暫出現一層霧氣，隨後消失，溫度開始上升。'),
       equation: 'C2H5OH(l) + 3O2(g) -> 2CO2(g) + 3H2O(l)',
@@ -151,7 +151,7 @@ export default defineExperiment({
       action: { type: 'wait', label: tr('Heat until about 45 °C', '加熱到約 45 °C') },
       effects: [
         { on: 'can', set: { stir: 0.5 }, over: 0.4 },
-        { on: 'can', set: { temp: 44.6 }, over: 3 },
+        { on: 'can', set: { temp: (v) => v.Tb }, over: 3 },
         { on: 'burner', set: { level: 0.64 }, over: 3 },
         { on: 'can', set: { stir: 0 }, over: 0.5, delay: 2.8 },
       ],
@@ -164,7 +164,7 @@ export default defineExperiment({
       action: { type: 'use', tool: 'cap', on: 'burner' },
       effects: [
         { on: 'burner', set: { on: 0 }, over: 0.2 },
-        { on: 'can', set: { temp: 45.6 }, over: 1.2, ease: 'out' },
+        { on: 'can', set: { temp: (v) => v.Tc }, over: 1.2, ease: 'out' },
       ],
       observe: tr('The flame goes out. The thermometer is still creeping up, and the base of the flask is black with soot.', '火焰熄滅。溫度計的讀數仍在緩慢上升，錐形瓶的底部被煤煙燻黑了。'),
       explain: tr('Soot is carbon: a sign that some of the ethanol did not burn completely.', '煤煙就是碳：表示有一部分乙醇沒有完全燃燒。'),
@@ -193,15 +193,15 @@ export default defineExperiment({
     {
       title: tr('Keep stirring until the temperature stops rising', '持續攪拌，直到溫度不再上升'),
       action: { type: 'use', tool: 'stirrer', on: 'can' },
-      effects: [{ on: 'can', set: { temp: T2 }, over: 1.3, ease: 'out' }],
-      observe: tr('The reading peaks at 46.0 °C and then starts to fall.', '讀數最高達到 46.0 °C，然後開始下降。'),
+      effects: [{ on: 'can', set: { temp: (v) => v.T2 }, over: 1.3, ease: 'out' }],
+      observe: tr('The reading peaks at {{T2:1}} °C and then starts to fall.', '讀數最高達到 {{T2:1}} °C，然後開始下降。'),
       explain: tr('The hot glass and the layer of water at the bottom go on passing heat to the rest of the water for a few seconds after the flame is out.', '火焰熄滅後的幾秒內，高溫的玻璃和底層的水仍會繼續把熱傳給其餘的水。'),
     },
     {
       title: tr('Record the highest temperature', '記錄最高溫度'),
       action: { type: 'measure', item: 'thermo' },
-      record: [{ label: tr('Maximum temperature', '最高溫度'), value: T2, unit: '°C' }],
-      observe: tr('Water after heating: 46.0 °C.', '加熱後的水溫：46.0 °C。'),
+      record: [{ label: tr('Maximum temperature', '最高溫度'), value: (v) => v.T2, unit: '°C' }],
+      observe: tr('Water after heating: {{T2:1}} °C.', '加熱後的水溫：{{T2:1}} °C。'),
     },
     {
       title: tr('Put the capped burner back on the balance', '將蓋著燈罩的酒精燈放回天平上'),
@@ -223,7 +223,7 @@ export default defineExperiment({
         answer: (d) => (100 * C_WATER * (d['Maximum temperature'] - d['Initial temperature'])) / 1000,
         tolerance: 0.02,
         unit: 'kJ',
-        solution: tr('ΔT = 46.0 − 21.0 = 25.0 °C. q = mcΔT = 100 × 4.18 × 25.0 = 10 450 J = 10.45 kJ.', 'ΔT = 46.0 − 21.0 = 25.0 °C。q = mcΔT = 100 × 4.18 × 25.0 = 10 450 J = 10.45 kJ。'),
+        solution: tr('ΔT = {{T2:1}} − 21.0 = {{dT:1}} °C. q = mcΔT = 100 × 4.18 × {{dT:1}} = {{qJ}} J = {{q:2}} kJ.', 'ΔT = {{T2:1}} − 21.0 = {{dT:1}} °C。q = mcΔT = 100 × 4.18 × {{dT:1}} = {{qJ}} J = {{q:2}} kJ。'),
       },
     },
     {
@@ -247,7 +247,7 @@ export default defineExperiment({
         answer: (d) => (-(100 * C_WATER * (d['Maximum temperature'] - d['Initial temperature'])) / 1000) / ((d['Mass of burner before'] - d['Mass of burner after']) / M_ETHANOL),
         tolerance: 0.025,
         unit: 'kJ mol^-1',
-        solution: tr('ΔHc = −q ÷ n = −10.45 kJ ÷ 0.0139 mol = −751 kJ mol⁻¹. That is only about 55 % of the data-book value, −1367 kJ mol⁻¹.', 'ΔHc = −q ÷ n = −10.45 kJ ÷ 0.0139 mol = −751 kJ mol⁻¹。這只有文獻值 −1367 kJ mol⁻¹ 的 55 % 左右。'),
+        solution: tr('ΔHc = −q ÷ n = −{{q:2}} kJ ÷ 0.0139 mol = {{dHc:0}} kJ mol⁻¹. That is only about {{pct:0}} % of the data-book value, −1367 kJ mol⁻¹.', 'ΔHc = −q ÷ n = −{{q:2}} kJ ÷ 0.0139 mol = {{dHc:0}} kJ mol⁻¹。這只有文獻值 −1367 kJ mol⁻¹ 的 {{pct:0}} % 左右。'),
       },
     },
     {
@@ -279,10 +279,29 @@ export default defineExperiment({
     { if: 'drag:burner>can', say: tr('The burner stands on the mat under the flask, or on the balance when you weigh it.', '酒精燈要放在錐形瓶下方的隔熱墊上，秤量時則放在天平上。') },
   ],
   summary: [
-    tr('Heat gained by the water: `q = mcΔT` = 100 × 4.18 × 25.0 = 10.45 kJ.', '水吸收的熱量：`q = mcΔT` = 100 × 4.18 × 25.0 = 10.45 kJ。'),
+    tr('Heat gained by the water: `q = mcΔT` = 100 × 4.18 × {{dT:1}} = {{q:2}} kJ.', '水吸收的熱量：`q = mcΔT` = 100 × 4.18 × {{dT:1}} = {{q:2}} kJ。'),
     tr('Moles of fuel = loss in mass of the burner ÷ molar mass. ΔHc = −q ÷ moles.', '燃料的莫耳數 = 酒精燈減少的質量 ÷ 莫耳質量。ΔHc = −q ÷ 莫耳數。'),
     tr('The result (about −750 kJ mol⁻¹) is far less exothermic than −1367 kJ mol⁻¹ because of heat loss and incomplete combustion.', '由於熱的散失和不完全燃燒，實驗結果（約 −750 kJ mol⁻¹）的放熱量遠小於 −1367 kJ mol⁻¹。'),
     tr('Weigh the burner capped, keep the flame close to the flask, stir, and shield the apparatus from draughts.', '秤量酒精燈時要蓋著燈罩；火焰要靠近錐形瓶，並且要攪拌，還要替裝置擋風。'),
   ],
+  // The flame gives the water the same energy however much water there is: more water than the 100 g the
+  // calculation assumes means a smaller temperature rise, and a result that is even further from the data book.
+  model: (m) => {
+    const T2 = r1(T1 + (25 * 100) / m.water);
+    const dT = r1(T2 - T1);
+    const q = (100 * C_WATER * dT) / 1000;
+    const dHc = -q / ((M_BEFORE - M_AFTER) / M_ETHANOL);
+    return { T2, dT, Ta: r1(T1 + dT * 0.12), Tb: r1(T1 + dT * 0.944), Tc: r1(T1 + dT * 0.984), q, qJ: Math.round(q * 1000).toLocaleString('en-US').replace(',', ' '), dHc, pct: (dHc / -1367) * 100 };
+  },
+  result: {
+    label: tr('Enthalpy of combustion of ethanol', '乙醇的燃燒熱'),
+    unit: 'kJ mol^-1',
+    digits: 0,
+    yours: (d) => (-(100 * C_WATER * (d['Maximum temperature'] - d['Initial temperature'])) / 1000) / ((d['Mass of burner before'] - d['Mass of burner after']) / M_ETHANOL),
+    ref: -751,
+    causes: (v) => [
+      Math.abs(v.water - 100) >= 3 && tr(`The flask really held ${v.water} mL of water, but the calculation used 100 g. The same energy shared by ${v.water > 100 ? 'more' : 'less'} water gives a ${v.water > 100 ? 'smaller' : 'larger'} temperature rise.`, `錐形瓶裡實際上有 ${v.water} mL 的水，但計算時用的是 100 g。同樣的能量由比較${v.water > 100 ? '多' : '少'}的水分攤，溫度上升得比較${v.water > 100 ? '少' : '多'}。`),
+    ],
+  },
   cover: 7,
 });

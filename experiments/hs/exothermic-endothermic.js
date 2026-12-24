@@ -2,7 +2,7 @@
 import { defineExperiment, C, tr } from '../../src/define.js';
 
 const ROOM = 21.0;
-const T = { A: 27.5, B: 13.5, C: 15.2, D: 29.2 };
+const r1 = (x) => Number(x.toFixed(1));
 
 const sp = {
   h: { label: 'H^+', color: '#ff6b5e', r: 9 },
@@ -95,7 +95,7 @@ export default defineExperiment({
     {
       title: tr('Measure 25 mL of hydrochloric acid into cup A', '量取 25 mL 鹽酸倒入 A 杯'),
       detail: tr('Each polystyrene cup stands in a beaker so that it cannot tip over. All the solutions have been standing in the lab, so they start at room temperature.', '每個保麗龍杯都放在燒杯裡，以免翻倒。所有溶液都已在實驗室中放置一段時間，所以起始溫度都是室溫。'),
-      action: { type: 'add', reagent: 'hcl', to: 'cupA', amount: '25 mL' },
+      action: { type: 'add', reagent: 'hcl', to: 'cupA', amount: '25 mL', as: 'acidA' },
       effects: [{ on: 'cupA', set: { level: 0.3, color: C.acid }, over: 1 }],
       observe: tr('The cup holds 25 mL of colourless acid, with the thermometer bulb fully covered.', '杯中有 25 mL 無色的鹽酸，完全淹過溫度計的球部。'),
       microAdd: { h: 8, cl: 8 },
@@ -125,10 +125,10 @@ export default defineExperiment({
     {
       title: tr('Add 25 mL of sodium hydroxide solution to cup A and stir', '在 A 杯中加入 25 mL 氫氧化鈉溶液並攪拌'),
       detail: tr('Pour it in all at once, stir gently with the thermometer and watch the reading.', '一次全部倒入，用溫度計輕輕攪拌，並注意讀數。'),
-      action: { type: 'add', reagent: 'naoh', to: 'cupA', amount: '25 mL' },
+      action: { type: 'add', reagent: 'naoh', to: 'cupA', amount: '25 mL', as: 'alkaliA' },
       effects: [
         { on: 'cupA', set: { level: 0.6, stir: 0.6 }, over: 0.8 },
-        { on: 'cupA', set: { temp: T.A }, over: 2.6, delay: 0.3, ease: 'out' },
+        { on: 'cupA', set: { temp: (v) => v.TA }, over: 2.6, delay: 0.3, ease: 'out' },
         { on: 'cupA', set: { stir: 0 }, over: 0.8, delay: 2.2 },
       ],
       observe: tr('Nothing changes to look at, but the thermometer climbs quickly and the cup feels warm.', '外觀看不出任何變化，但溫度計的讀數迅速上升，杯子摸起來是溫的。'),
@@ -136,12 +136,12 @@ export default defineExperiment({
       explain: tr('Neutralisation gives out energy, which heats the solution.', '中和反應放出能量，使溶液變熱。'),
       microAdd: { oh: 8, na: 8 },
     },
-    read('cupA', 'A', 'highest', T.A, tr('The reading peaks at 27.5 °C, a rise of 6.5 °C.', '讀數最高到 27.5 °C，上升了 6.5 °C。'), { detail: tr('Record the **highest** temperature the thermometer reaches.', '記錄溫度計達到的**最高**溫度。') }),
+    read('cupA', 'A', 'highest', (v) => v.TA, tr('The reading peaks at {{TA:1}} °C, a rise of {{dA:1}} °C.', '讀數最高到 {{TA:1}} °C，上升了 {{dA:1}} °C。'), { detail: tr('Record the **highest** temperature the thermometer reaches.', '記錄溫度計達到的**最高**溫度。') }),
     {
       title: tr('Interpret the rise in temperature', '解釋溫度上升的原因'),
       action: {
         type: 'choose',
-        prompt: tr('The solution in cup A became 6.5 °C warmer. What does this tell you?', 'A 杯中的溶液溫度升高了 6.5 °C。這說明了什麼？'),
+        prompt: tr('The solution in cup A became {{dA:1}} °C warmer. What does this tell you?', 'A 杯中的溶液溫度升高了 {{dA:1}} °C。這說明了什麼？'),
         options: [
           tr('The reaction is endothermic: it took energy in from the water', '這是吸熱反應：它從水中吸收了能量'),
           tr('The reaction made new energy that did not exist before', '反應製造出原本不存在的新能量'),
@@ -152,7 +152,7 @@ export default defineExperiment({
         feedback: [
           tr('Taking energy in from the water would make the water colder.', '從水中吸收能量會使水變冷。'),
           tr('Energy cannot be created. It was stored in the chemicals and has been transferred.', '能量不能憑空產生。它原本儲存在化學物質中，現在轉移出來了。'),
-          tr('The room is at 21 °C. It cannot heat the cup to 27.5 °C.', '室溫是 21 °C，不可能把杯子加熱到 27.5 °C。'),
+          tr('The room is at 21 °C. It cannot heat the cup to {{TA:1}} °C.', '室溫是 21 °C，不可能把杯子加熱到 {{TA:1}} °C。'),
           null,
         ],
       },
@@ -160,7 +160,7 @@ export default defineExperiment({
     },
     {
       title: tr('Measure 25 mL of citric acid solution into cup B', '量取 25 mL 檸檬酸溶液倒入 B 杯'),
-      action: { type: 'add', reagent: 'citric', to: 'cupB', amount: '25 mL' },
+      action: { type: 'add', reagent: 'citric', to: 'cupB', amount: '25 mL', as: 'citric' },
       effects: [{ on: 'cupB', set: { level: 0.3, color: C.acid }, over: 1 }],
       observe: tr('Colourless citric acid solution. The thermometer in cup B reads 21.0 °C.', '無色的檸檬酸溶液。B 杯中溫度計的讀數是 21.0 °C。'),
       record: [{ label: tr('B: start temperature', 'B：起始溫度'), value: ROOM, unit: '°C' }],
@@ -175,10 +175,10 @@ export default defineExperiment({
     {
       title: tr('Add three spatulas of sodium hydrogencarbonate to cup B', '在 B 杯中加入三刮勺碳酸氫鈉'),
       detail: tr('Add the powder a spatula at a time so that the froth does not spill over, and stir.', '粉末要一刮勺一刮勺地加，以免泡沫溢出，並加以攪拌。'),
-      action: { type: 'add', reagent: 'bicarb', to: 'cupB', amount: tr('3 spatulas', '3 刮勺') },
+      action: { type: 'add', reagent: 'bicarb', to: 'cupB', amount: tr('3 spatulas', '3 刮勺'), as: 'bicarb' },
       effects: [
         { on: 'cupB', set: { bubbles: 0.9, foam: 0.7, foamColor: C.white, level: 0.34 }, over: 0.5 },
-        { on: 'cupB', set: { temp: T.B }, over: 3, delay: 0.3, ease: 'out' },
+        { on: 'cupB', set: { temp: (v) => v.TB }, over: 3, delay: 0.3, ease: 'out' },
         { on: 'cupB', set: { bubbles: 0, foam: 0 }, over: 1.2, delay: 2.4 },
       ],
       observe: tr('The mixture fizzes and froths vigorously. The thermometer reading **falls** and the cup feels cold.', '混合物劇烈冒泡、起泡沫。溫度計的讀數**下降**，杯子摸起來是冰的。'),
@@ -186,12 +186,12 @@ export default defineExperiment({
       explain: tr('The gas is carbon dioxide. This reaction takes energy in, and the only place it can get it from is the water around it.', '產生的氣體是二氧化碳。這個反應會吸收能量，而能量唯一的來源就是周圍的水。'),
       microAdd: { hco3: 9, na: 9 },
     },
-    read('cupB', 'B', 'lowest', T.B, tr('The reading bottoms out at 13.5 °C, a fall of 7.5 °C.', '讀數最低到 13.5 °C，下降了 7.5 °C。'), { detail: tr('This time record the **lowest** temperature reached.', '這次要記錄達到的**最低**溫度。') }),
+    read('cupB', 'B', 'lowest', (v) => v.TB, tr('The reading bottoms out at {{TB:1}} °C, a fall of {{dB:1}} °C.', '讀數最低到 {{TB:1}} °C，下降了 {{dB:1}} °C。'), { detail: tr('This time record the **lowest** temperature reached.', '這次要記錄達到的**最低**溫度。') }),
     {
       title: tr('Interpret the fall in temperature', '解釋溫度下降的原因'),
       action: {
         type: 'choose',
-        prompt: tr('The solution in cup B became 7.5 °C colder. Where has the energy gone?', 'B 杯中的溶液溫度降低了 7.5 °C。能量跑到哪裡去了？'),
+        prompt: tr('The solution in cup B became {{dB:1}} °C colder. Where has the energy gone?', 'B 杯中的溶液溫度降低了 {{dB:1}} °C。能量跑到哪裡去了？'),
         options: [
           tr('It was taken in by the reaction and is now stored in the products', '被反應吸收，現在儲存在生成物中'),
           tr('It was destroyed when the gas formed', '在氣體生成時被消滅了'),
@@ -210,7 +210,7 @@ export default defineExperiment({
     },
     {
       title: tr('Measure 25 mL of deionised water into cup C', '量取 25 mL 去離子水倒入 C 杯'),
-      action: { type: 'add', reagent: 'water', to: 'cupC', amount: '25 mL' },
+      action: { type: 'add', reagent: 'water', to: 'cupC', amount: '25 mL', as: 'water' },
       effects: [{ on: 'cupC', set: { level: 0.3, color: C.water }, over: 1 }],
       observe: tr('The water in cup C is at 21.0 °C.', 'C 杯中水的溫度是 21.0 °C。'),
       record: [{ label: tr('C: start temperature', 'C：起始溫度'), value: ROOM, unit: '°C' }],
@@ -222,10 +222,10 @@ export default defineExperiment({
     },
     {
       title: tr('Add 2 g of ammonium nitrate to cup C and stir until it dissolves', '在 C 杯中加入 2 g 硝酸銨，攪拌到溶解'),
-      action: { type: 'add', reagent: 'nh4no3', to: 'cupC', amount: '2 g' },
+      action: { type: 'add', reagent: 'nh4no3', to: 'cupC', amount: '2 g', as: 'nitrate' },
       effects: [
         { on: 'cupC', set: { solid: 0.5, solidKind: 'granules', solidColor: C.white, stir: 0.6 }, over: 0.5 },
-        { on: 'cupC', set: { temp: T.C }, over: 3, delay: 0.3, ease: 'out' },
+        { on: 'cupC', set: { temp: (v) => v.TC }, over: 3, delay: 0.3, ease: 'out' },
         { on: 'cupC', set: { solid: 0 }, over: 2.2, delay: 0.6 },
         { on: 'cupC', set: { stir: 0 }, over: 0.8, delay: 2.6 },
       ],
@@ -240,10 +240,10 @@ export default defineExperiment({
         rules: [{ a: 'w', b: 'x', out: ['nh4', 'no3', 'w'], p: 0.6 }],
       },
     },
-    read('cupC', 'C', 'lowest', T.C, tr('The reading bottoms out at 15.2 °C, a fall of 5.8 °C.', '讀數最低到 15.2 °C，下降了 5.8 °C。')),
+    read('cupC', 'C', 'lowest', (v) => v.TC, tr('The reading bottoms out at {{TC:1}} °C, a fall of {{dC:1}} °C.', '讀數最低到 {{TC:1}} °C，下降了 {{dC:1}} °C。')),
     {
       title: tr('Measure 25 mL of hydrochloric acid into cup D', '量取 25 mL 鹽酸倒入 D 杯'),
-      action: { type: 'add', reagent: 'hcl', to: 'cupD', amount: '25 mL' },
+      action: { type: 'add', reagent: 'hcl', to: 'cupD', amount: '25 mL', as: 'acidD' },
       effects: [{ on: 'cupD', set: { level: 0.3, color: C.acid }, over: 1 }],
       observe: tr('The acid in cup D is at 21.0 °C.', 'D 杯中鹽酸的溫度是 21.0 °C。'),
       record: [{ label: tr('D: start temperature', 'D：起始溫度'), value: ROOM, unit: '°C' }],
@@ -260,7 +260,7 @@ export default defineExperiment({
       effects: [
         { on: 'cupD', set: { solid: 0.5, solidKind: 'ribbon', solidColor: C.magnesium }, over: 0.4 },
         { on: 'cupD', set: { bubbles: 0.85 }, over: 0.5, delay: 0.3 },
-        { on: 'cupD', set: { temp: T.D }, over: 3, delay: 0.4, ease: 'out' },
+        { on: 'cupD', set: { temp: (v) => v.TD }, over: 3, delay: 0.4, ease: 'out' },
         { on: 'cupD', set: { solid: 0 }, over: 1.6, delay: 1.6 },
         { on: 'cupD', set: { bubbles: 0 }, over: 0.8, delay: 2.8 },
       ],
@@ -277,7 +277,7 @@ export default defineExperiment({
         speed: 1.3,
       },
     },
-    read('cupD', 'D', 'highest', T.D, tr('The reading peaks at 29.2 °C, a rise of 8.2 °C.', '讀數最高到 29.2 °C，上升了 8.2 °C。')),
+    read('cupD', 'D', 'highest', (v) => v.TD, tr('The reading peaks at {{TD:1}} °C, a rise of {{dD:1}} °C.', '讀數最高到 {{TD:1}} °C，上升了 {{dD:1}} °C。')),
     {
       title: tr('Classify the four changes', '將四種變化分類'),
       detail: tr('Look along the four thermometers and at the **Data** tab.', '看一看四支溫度計和**數據**分頁。'),
@@ -308,9 +308,9 @@ export default defineExperiment({
         answer: (d) => 50 * 4.18 * (d['A: highest temperature'] - d['A: start temperature']),
         tolerance: 0.03,
         unit: 'J',
-        solution: tr('ΔT = 27.5 − 21.0 = 6.5 °C. q = mcΔT = 50 × 4.18 × 6.5 = 1359 J, about 1.36 kJ. This came from making 0.025 mol of water, so the reaction gives out about 54 kJ for every mole of water formed.', 'ΔT = 27.5 − 21.0 = 6.5 °C。q = mcΔT = 50 × 4.18 × 6.5 = 1359 J，約 1.36 kJ。這些能量來自生成 0.025 mol 的水，所以每生成 1 莫耳的水，反應約放出 54 kJ。'),
+        solution: tr('ΔT = {{TA:1}} − 21.0 = {{dA:1}} °C. q = mcΔT = 50 × 4.18 × {{dA:1}} = {{qA:0}} J, about {{qAk:2}} kJ. This came from making 0.025 mol of water, so the reaction gives out about {{perMol:0}} kJ for every mole of water formed.', 'ΔT = {{TA:1}} − 21.0 = {{dA:1}} °C。q = mcΔT = 50 × 4.18 × {{dA:1}} = {{qA:0}} J，約 {{qAk:2}} kJ。這些能量來自生成 0.025 mol 的水，所以每生成 1 莫耳的水，反應約放出 {{perMol:0}} kJ。'),
       },
-      record: [{ label: tr('A: energy transferred', 'A：轉移的能量'), value: 1359, unit: 'J' }],
+      record: [{ label: tr('A: energy transferred', 'A：轉移的能量'), value: (v) => Math.round(v.qA), unit: 'J' }],
     },
   ],
   wrong: [
@@ -323,8 +323,29 @@ export default defineExperiment({
     tr('Exothermic: energy is transferred to the surroundings and the temperature **rises** (neutralisation, metal with acid).', '放熱：能量轉移到周圍環境，溫度**上升**（中和反應、金屬與酸反應）。'),
     tr('Endothermic: energy is taken in from the surroundings and the temperature **falls** (citric acid with sodium hydrogencarbonate, dissolving ammonium nitrate).', '吸熱：從周圍環境吸收能量，溫度**下降**（檸檬酸與碳酸氫鈉反應、硝酸銨溶解）。'),
     tr('Fizzing or a chemical reaction does not tell you which. Only the temperature change does.', '有沒有冒泡、是不是化學反應，都無法判斷是放熱還是吸熱。只有溫度變化才能判斷。'),
-    tr('Energy transferred: `q = mcΔT`. For cup A, 50 × 4.18 × 6.5 = 1359 J.', '轉移的能量：`q = mcΔT`。以 A 杯為例，50 × 4.18 × 6.5 = 1359 J。'),
+    tr('Energy transferred: `q = mcΔT`. For cup A, 50 × 4.18 × {{dA:1}} = {{qA:0}} J.', '轉移的能量：`q = mcΔT`。以 A 杯為例，50 × 4.18 × {{dA:1}} = {{qA:0}} J。'),
     tr('An insulated cup, and a lid, keep the unmeasured energy exchange with the room small.', '隔熱的杯子再加上蓋子，可以減少與室內之間沒有被測量到的能量交換。'),
   ],
+  // How much went into each cup decides how far its temperature moves: the same energy shared by more
+  // solution warms it less, and less reagent releases (or takes in) less energy.
+  model: (m) => {
+    // A: both solutions are 1.0 M, so the smaller volume decides how much water forms
+    const dA = r1(((Math.min(m.acidA, m.alkaliA) / 1000) * 54340) / ((m.acidA + m.alkaliA) * 4.18));
+    const dB = r1(7.5 * Math.min(1.2, m.bicarb / 3) * (25 / m.citric));
+    const dC = r1(5.8 * (m.nitrate / 2) * (25 / m.water));
+    const dD = r1(8.2 * (25 / m.acidD));
+    const qA = 50 * 4.18 * dA;
+    return { dA, dB, dC, dD, TA: r1(ROOM + dA), TB: r1(ROOM - dB), TC: r1(ROOM - dC), TD: r1(ROOM + dD), qA, qAk: qA / 1000, perMol: qA / 1000 / 0.025 };
+  },
+  result: {
+    label: tr('Energy transferred in cup A', 'A 杯轉移的能量'),
+    unit: 'J',
+    digits: 0,
+    yours: (d) => 50 * 4.18 * (d['A: highest temperature'] - d['A: start temperature']),
+    ref: 1359,
+    causes: (v) => [
+      (Math.abs(v.acidA - 25) >= 1 || Math.abs(v.alkaliA - 25) >= 1) && tr(`Cup A really held ${v.acidA} mL of acid and ${v.alkaliA} mL of alkali, not 25 mL of each. Only the smaller amount can react, and the calculation still used 50 g.`, `A 杯裡實際上是 ${v.acidA} mL 的酸和 ${v.alkaliA} mL 的鹼，而不是各 25 mL。只有量較少的那一種能完全反應，而計算時用的仍是 50 g。`),
+    ],
+  },
   cover: 16,
 });
