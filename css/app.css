@@ -349,6 +349,14 @@ input[type="range"] { accent-color: var(--accent); width: 100%; }
 .skill-top { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
 .skill.with-view { flex-direction: row; align-items: flex-start; gap: 12px; }
 .skill-side { display: flex; flex-direction: column; gap: 10px; min-width: 0; flex: 1; }
+.btn.swirl.need { border-color: var(--warn); color: var(--warn); animation: swirl-need 0.9s ease-in-out infinite; }
+@keyframes swirl-need { 50% { box-shadow: 0 0 0 4px var(--warn-soft); } }
+@media (prefers-reduced-motion: reduce) { .btn.swirl.need { animation: none; } }
+.stir-pad { position: relative; flex: none; width: 136px; height: 136px; border-radius: 50%; border: 2px solid var(--line); background: radial-gradient(circle at 50% 50%, var(--surface) 0 34%, var(--surface-2) 35% 100%); touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
+.stir-pad.held { cursor: grabbing; border-color: var(--accent); }
+.stir-pad:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.stir-ring { position: absolute; inset: 16px; border-radius: 50%; border: 2px dashed var(--line); pointer-events: none; }
+.stir-dot { position: absolute; left: 50%; top: 50%; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; background: var(--accent); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25); pointer-events: none; }
 .readout strong.over { color: #ff9c8f; }
 .gauge { position: relative; flex: 1 1 160px; height: 16px; border-radius: 8px; background: var(--stage); overflow: hidden; }
 .gauge-band { position: absolute; top: 0; bottom: 0; background: rgba(88, 214, 141, 0.42); border-inline: 2px solid #58d68d; }
@@ -382,6 +390,7 @@ canvas.meniscus { flex: none; width: 200px; height: 132px; border-radius: 10px; 
 .outcome-row.ok > p em, .outcome-row.bad > p em { color: var(--warn); }
 @media (max-width: 560px) {
   .skill.with-view { flex-direction: column; align-items: stretch; }
+  .stir-pad { align-self: center; width: 150px; height: 150px; }
   canvas.meniscus { align-self: center; }
 }
 .stopwatch { font: 500 24px/1 var(--f-mono); font-variant-numeric: tabular-nums; padding: 7px 12px; border-radius: 8px; background: var(--stage); color: #9ff0c4; }

@@ -64,7 +64,8 @@ export function nominal(exp) {
   for (const st of exp.steps) {
     const a = /** @type {any} */ (st.action);
     if (!a.as) continue;
-    if (a.type === 'pour') {
+    // pouring across and stirring keep the fraction of the liquid that is still there
+    if (a.type === 'pour' || (a.type === 'use' && a.skill !== 'mark')) {
       m[a.as] = 1;
       m[a.as + 'Time'] = 0;
       continue;

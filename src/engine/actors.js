@@ -840,3 +840,42 @@ export function livePour(sc, fromId, toId) {
     },
   };
 }
+
+/**
+ * A stirring rod held in a vessel: it goes where the hand takes it.
+ * @param {import('./scene.js').Scene} sc
+ * @param {string} targetId
+ */
+export function liveStir(sc, targetId) {
+  const m = mouthOf(sc, targetId);
+  const depth = depthOf(m);
+  const born = sc.time;
+  return {
+    /** Across the vessel, −1 … 1. */
+    x: 0,
+    /** Up and down in the liquid, −1 … 1. */
+    y: 0,
+    /** @param {CanvasRenderingContext2D} g */
+    draw(g) {
+      const a = ease(clamp((sc.time - born) / 0.3));
+      const cx = m.x + this.x * m.w * 0.3;
+      const tipY = m.y - 30 + a * (depth + 20) + this.y * 4;
+      g.save();
+      g.globalAlpha = a;
+      g.strokeStyle = 'rgba(226,240,250,0.9)';
+      g.lineWidth = 3.4;
+      g.lineCap = 'round';
+      g.beginPath();
+      g.moveTo(cx + 24 - this.x * 10, tipY - 150);
+      g.lineTo(cx, tipY);
+      g.stroke();
+      g.strokeStyle = 'rgba(255,255,255,0.55)';
+      g.lineWidth = 1;
+      g.beginPath();
+      g.moveTo(cx + 23 - this.x * 10, tipY - 148);
+      g.lineTo(cx - 1, tipY - 2);
+      g.stroke();
+      g.restore();
+    },
+  };
+}

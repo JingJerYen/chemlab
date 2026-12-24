@@ -1,6 +1,7 @@
 // @ts-check
 // Dock controls for the hands-on operations in src/engine/skills.js.
 import { tr } from '../lang.js';
+import { STIR } from '../engine/skills.js';
 import { unlock } from '../engine/audio.js';
 import { css } from '../engine/color.js';
 import { $, h } from './dom.js';
@@ -180,6 +181,61 @@ function drawMeniscus(cv, s) {
 }
 
 /**
+ * A round pad to stir on: the rod on the bench goes where the pointer goes, and how fast the pointer
+ * travels is how hard the liquid is stirred.
+ * @param {any} s the stirring skill
+ */
+function stirPad(s) {
+  const dot = h('i.stir-dot');
+  /** @type {{x: number, y: number, t: number} | null} */
+  let last = null;
+  const at = (e) => {
+    const b = pad.getBoundingClientRect();
+    const r = b.width / 2;
+    return { x: (e.clientX - b.left - r) / r, y: (e.clientY - b.top - r) / r, t: e.timeStamp };
+  };
+  const place = (p) => {
+    const k = Math.min(1, 1 / Math.max(0.001, Math.hypot(p.x, p.y)));
+    dot.style.left = `${50 + p.x * k * 38}%`;
+    dot.style.top = `${50 + p.y * k * 38}%`;
+  };
+  const end = () => {
+    last = null;
+    pad.classList.remove('held');
+  };
+  const pad = h('div.stir-pad', {
+    role: 'button', tabindex: '0', 'aria-label': tr('Stir: drag round and round, or press the space bar steadily', '攪拌：繞圈拖曳，或有節奏地按空白鍵'),
+    onpointerdown: (e) => {
+      unlock();
+      pad.setPointerCapture?.(e.pointerId);
+      pad.classList.add('held');
+      last = at(e);
+      place(last);
+    },
+    onpointermove: (e) => {
+      if (!last) return;
+      const p = at(e);
+      const dt = Math.max(0.008, (p.t - last.t) / 1000);
+      s.move(p.x, p.y, Math.hypot(p.x - last.x, p.y - last.y) / dt);
+      place(p);
+      last = p;
+    },
+    onpointerup: end,
+    onpointercancel: end,
+    onlostpointercapture: end,
+    onkeydown: (e) => {
+      if (e.key !== ' ' && e.key !== 'Enter' && !e.key.startsWith('Arrow')) return;
+      e.preventDefault();
+      if (e.repeat) return;
+      unlock();
+      s.stroke();
+      place({ x: s.live.x, y: 0 });
+    },
+  }, h('i.stir-ring'), dot);
+  return pad;
+}
+
+/**
  * Build the dock for a hands-on operation.
  * @param {any} s one of the skills
  * @returns {HTMLElement}
@@ -203,6 +259,14 @@ export function skillDock(s) {
           gauge('sk-g', 0.985, 1, tr('How much has been poured across', '已經倒過去多少'))),
         tiltPad((x) => s.setTilt(x), tr('Tilt of the vessel', '容器的傾斜程度')),
         h('p.tip', null, tr('Drag the lever to tip the vessel and keep a steady stream until it is empty. Too far over and it splashes.', '拖曳拉桿傾斜容器，保持穩定的水流直到倒完。傾斜過頭會濺出來。')));
+    case 'stir':
+      return h('div.skill.with-view', null,
+        stirPad(s),
+        h('div.skill-side', null,
+          h('div.skill-top', null,
+            h('div.readouts', null, readout(tr('Mixed', '已混勻'), 'sk-v', '0 %'), readout(tr('Stroke', '力道'), 'sk-p', tr('still', '靜止'))),
+            gauge('sk-g', STIR.lo / STIR.max, STIR.hi / STIR.max, tr('Speed of stirring against the working range', '攪拌速度與適當範圍的比較'))),
+          h('p.tip', null, tr('Drag round and round on the pad to stir. Keep the speed in the green band: too slow does nothing, too fast throws liquid out.', '在圓墊上繞圈拖曳來攪拌。把速度保持在綠色範圍內：太慢沒有效果，太快會把液體甩出去。'))));
     case 'count':
       return h('div.skill', null,
         h('div.skill-top', null,
@@ -282,6 +346,16 @@ export function updateSkill(s, dock) {
       v.textContent = `${Math.round(s.p * 100)} %`;
       set(s.p, false);
       break;
+    case 'stir': {
+      v.textContent = `${Math.round(s.p * 100)} %`;
+      set(s.speed / STIR.max, s.speed > STIR.hi);
+      const p = $('#sk-p', dock);
+      if (p) {
+        p.textContent = s.speed < 0.4 ? tr('still', '靜止') : s.speed < STIR.lo ? tr('too slow', '太慢') : s.speed > STIR.hi ? tr('too hard', '太猛') : tr('steady', '穩定');
+        p.classList.toggle('over', s.speed > STIR.hi);
+      }
+      break;
+    }
     case 'count':
       v.textContent = String(s.n);
       v.classList.toggle('over', s.n > s.hi);

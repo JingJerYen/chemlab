@@ -225,6 +225,8 @@ export class Runner {
   async perform(p) {
     if (this.done || this.busy) return false;
     if (this.session && this.session.skill) return false; // hands are full
+    // during a titration a click on the flask swirls it
+    if (this.session && this.session.kind === 'titrate' && p.type === 'tap' && p.item === this.session.a.flask) return this.session.swirl(), true;
     const st = this.step;
     const cands = this.candidates(p);
     const hit = cands.find((c) => this.matches(st.action, c));
@@ -843,6 +845,15 @@ export class TitrationSession {
     else runner.lastStart = this.startReading;
     this.v = a.continued ? runner.lastTitre : 0;
     this.v0 = this.v;
+    /**
+     * Titrant only reaches the whole flask when the flask is swirled. Until then the colour of the flask is
+     * the colour of what has been mixed in so far. A step with a probe in the flask has a magnetic stirrer.
+     */
+    this.needSwirl = runner.handsOn && !a.meter;
+    /** mL that have been mixed through the flask. */
+    this.vm = this.v;
+    /** A swirl keeps the flask mixing until this time (ms). */
+    this.swirlUntil = 0;
     this.tol = a.tolerance ?? 0.15;
     this.mode = a.until && a.until.volume != null ? 'volume' : a.until && a.until.fraction != null ? 'fraction' : 'endpoint';
     this.target = this.mode === 'volume' ? /** @type {number} */ (a.until?.volume) : this.mode === 'fraction' ? /** @type {number} */ (a.until?.fraction) * this.veq : this.veq;
@@ -877,15 +888,16 @@ export class TitrationSession {
     return this.startReading + this.v;
   }
 
-  sync() {
+  /** @param {number} [over] seconds the flask takes to reach its new colour */
+  sync(over = 0) {
     const sc = this.r.scene;
     const a = this.a;
     sc.set(a.burette, { level: 1 - this.reading / this.cap });
-    const lk = this.look(this.v);
+    const lk = this.look(this.needSwirl ? this.vm : this.v);
     /** @type {Record<string, any>} */
     const st = { color: lk.color, level: this.level0 + this.v * 0.0035 };
     if (this.hasTurbidity) st.turbidity = lk.turbidity;
-    sc.set(a.flask, st);
+    sc.set(a.flask, st, over);
     if (a.meter && this.y) sc.set(a.meter, { reading: this.y(this.v).toFixed(2) });
     if (this.y && a.graph) {
       this.r.graph = {
@@ -911,11 +923,19 @@ export class TitrationSession {
       if (this.mode !== 'volume') this.r.toast('warn', tr('The burette is empty. Refill it and repeat the titration.', '滴定管已經空了。重新裝滿後再滴定一次。'));
       return;
     }
+    if (this.needSwirl) {
+      // a flask that is being swirled mixes as the titrant arrives; left standing, very little spreads
+      if (performance.now() < this.swirlUntil) this.vm = this.v;
+      else this.vm += (this.v - before) * 0.1;
+    }
     const flask = this.r.scene.item(this.a.flask);
-    if (flask && this.mode === 'endpoint' && this.v < this.veq && this.veq - this.v < 2.5) {
+    const unmixed = this.unmixed;
+    if (flask && this.mode === 'endpoint' && (unmixed || (this.v < this.veq && this.veq - this.v < 2.5))) {
       flask.s.blush = 1;
       flask.s.blushColor = this.endColor;
-      flask.s.blushHold = this.veq - this.v < 0.45;
+      flask.s.blushHold = unmixed || this.veq - this.v < 0.45;
+      // titrant that has not been mixed in sits where it landed until the flask is swirled
+      flask.s.blushKeep = unmixed;
     }
     if (this.y && this.a.graph) {
       const last = this.points[this.points.length - 1];
@@ -951,15 +971,27 @@ export class TitrationSession {
     this.deliver(0.05);
   }
 
+  /** Titrant has gone in that the flask as a whole has not seen yet. */
+  get unmixed() {
+    return this.needSwirl && this.v - this.vm > 0.02;
+  }
+
   swirl() {
+    if (this.state !== 'running') return;
     const sc = this.r.scene;
     sc.set(this.a.flask, { stir: 1 }, 0.2);
-    sc.set(this.a.flask, { stir: 0 }, 0.7, 0.7);
+    sc.set(this.a.flask, { stir: 0 }, 0.7, this.needSwirl ? 2.5 : 0.7);
     const f = sc.item(this.a.flask);
     if (f) {
       f.s.blush = 0;
       f.s.blushHold = false;
+      f.s.blushKeep = false;
     }
+    if (!this.needSwirl) return;
+    if (!sc.instant) sfx('glug');
+    this.swirlUntil = performance.now() + 3200;
+    this.vm = this.v;
+    this.sync(0.45);
   }
 
   /** Student says the endpoint (or target) has been reached. */
@@ -967,6 +999,11 @@ export class TitrationSession {
     if (this.state !== 'running') return;
     this.flow(0);
     const r = this.r;
+    if (this.unmixed) {
+      // nobody can judge a colour in a flask that has not been mixed
+      this.swirl();
+      return void r.toast('warn', tr('Swirl before you decide. The flask had not been mixed, so its colour was behind what is really in it. Look again.', '先搖晃再判斷。錐形瓶還沒混勻，你看到的顏色落後於實際的情況。再看一次。'));
+    }
     const d = this.v - this.target;
     if (this.mode === 'fraction') {
       const win = Math.max(this.tol, 0.07 * this.veq);
@@ -1007,6 +1044,8 @@ export class TitrationSession {
   reset() {
     this.flow(0);
     this.v = this.v0;
+    this.vm = this.v0;
+    this.swirlUntil = 0;
     this.points = [];
     this.state = 'running';
     const f = this.r.scene.item(this.a.flask);
@@ -1045,6 +1084,10 @@ export class TitrationSession {
 
   complete(note) {
     this.flow(0);
+    if (this.vm !== this.v) {
+      this.vm = this.v;
+      this.sync(0.4);
+    }
     this.state = 'done';
     this.r.lastTitre = this.v;
     this.writeRecords();
@@ -1056,6 +1099,8 @@ export class TitrationSession {
   }
 
   async autoFinish() {
+    // played for the student: the flask is swirled all the way
+    this.needSwirl = false;
     const goal = this.mode === 'endpoint' ? this.veq + 0.03 : this.target;
     while (this.state === 'running' && this.v < goal - 1e-6) this.deliver(Math.min(0.5, goal - this.v));
     if (this.state === 'running') this.judge();

@@ -4,7 +4,7 @@
 // graded and has consequences. Every experiment gets this from its existing step definitions.
 import { tr, sourcesOf } from '../lang.js';
 import { loop, sfx } from './audio.js';
-import { liveAdd, livePour } from './actors.js';
+import { liveAdd, livePour, liveStir } from './actors.js';
 import { clamp } from './color.js';
 import { parseAmount } from './live.js';
 
@@ -15,6 +15,7 @@ export { parseAmount };
 
 const NARROW = new Set(['testTube', 'boilingTube', 'burette', 'volumetric', 'cylinder', 'vial', 'cuvette', 'sepFunnel']);
 const HEATERS = new Set(['burner', 'spiritBurner', 'hotplate']);
+const STIRRERS = new Set(['glass-rod', 'stirrer']);
 
 /**
  * Which hands-on operation, if any, a step calls for.
@@ -48,6 +49,12 @@ export function skillFor(runner, st) {
     if (!from || !to || !from.kind.vessel || from.parent === a.to) return null;
     return { kind: 'transfer', when: 'before', then: 'wait', narrow: NARROW.has(to.def.kind) || to.def.kind === 'filtration' };
   }
+  // a rod or stirrer that the title says is for stirring (not for testing a drop on a cold rod)
+  if (a.type === 'use' && STIRRERS.has(a.tool)) {
+    const it = sc.item(a.on);
+    const title = (sourcesOf(st.title)[0] || st.title).toLowerCase();
+    if (it && it.kind.vessel && /stir|mix|dissolv/.test(title)) return { kind: 'stir', when: 'before', then: 'wait', gentle: /gentl/.test(title) };
+  }
   // topping a volumetric flask up to its mark with a dropper
   if (a.type === 'use' && a.skill === 'mark') return { kind: 'meniscus', when: 'after', lower: false, amt: { type: 'fill' } };
   if (a.type === 'tap' || a.type === 'use') {
@@ -73,6 +80,7 @@ export function makeSkill(runner, st, spec) {
     case 'count': return new CountSkill(runner, st, spec);
     case 'weigh': return new WeighSkill(runner, st, spec);
     case 'meniscus': return new MeniscusSkill(runner, st, spec);
+    case 'stir': return new StirSkill(runner, st, spec);
     default: return new HeatSkill(runner, st, spec);
   }
 }
@@ -391,6 +399,103 @@ export class TransferSkill extends Skill {
       this.end = this.r.applyEffects(this.st.effects);
     }
     await super.auto();
+  }
+}
+
+/* ------------------------------------------------------------------ stirring */
+/** Hand speed, in pad half-widths per second, that mixes without throwing liquid out. */
+export const STIR = { lo: 2, hi: 10, max: 14 };
+
+export class StirSkill extends Skill {
+  constructor(runner, st, spec) {
+    super(runner, st, spec);
+    this.p = 0;
+    /** What the hand is doing right now, and the smoothed speed the liquid feels. */
+    this.raw = 0;
+    this.speed = 0;
+    this.fast = 0;
+    this.end = 0;
+    /** A keyboard stroke keeps the hand moving for this long. */
+    this.kick = 0;
+    /** Seconds since the rod first moved. */
+    this.t = 0;
+    this.vessel = runner.scene.item(this.a.on);
+    this.keepStir = (st.effects || []).some((e) => 'on' in e && e.on === this.a.on && 'stir' in e.set);
+    this.hold(liveStir(runner.scene, this.a.on));
+  }
+
+  /**
+   * The hand moved the rod.
+   * @param {number} x across the vessel, −1 … 1
+   * @param {number} y −1 … 1
+   * @param {number} speed pad half-widths per second
+   */
+  move(x, y, speed) {
+    if (this.state !== 'running') return;
+    this.live.x = Math.max(-1, Math.min(1, x));
+    this.live.y = Math.max(-1, Math.min(1, y));
+    this.raw = Math.min(30, speed);
+  }
+
+  /** One steady stroke, for the keyboard. */
+  stroke() {
+    if (this.state !== 'running') return;
+    this.live.x = this.live.x > 0 ? -0.8 : 0.8;
+    this.raw = 6;
+    this.kick = 0.45;
+  }
+
+  tick(dt) {
+    this.speed += (this.raw - this.speed) * Math.min(1, dt * 7);
+    // a hand that stops sends no more movement: its speed dies away by itself
+    if (this.kick > 0) this.kick -= dt;
+    else this.raw *= Math.pow(0.004, dt);
+    const v = this.speed;
+    if (this.vessel) this.vessel.s.stir = clamp(v / STIR.hi);
+    if (v > 0.4 || this.p > 0) this.t += dt;
+    if (v >= STIR.lo && v <= STIR.hi) this.p = Math.min(1, this.p + dt / 3);
+    if (!this.fired && this.p > 0.1) {
+      // from here on the experiment's own effects show what the stirring does
+      this.fired = true;
+      this.end = this.r.applyEffects(this.st.effects);
+    }
+    this.fast = v > STIR.hi ? this.fast + dt : Math.max(0, this.fast - dt * 2);
+    if (this.fast > 0.45) {
+      this.fast = -1;
+      const sc = this.r.scene;
+      const m = sc.mouthOf(this.a.on);
+      sc.burst(m.x, m.y, this.vessel ? this.vessel.s.color : '#cfe8ff', { n: 14, speed: 150 });
+      sfx('splash');
+      sfx('clink');
+      this.slip(tr('Stirred too hard: some of the liquid is thrown out. Slow, even strokes are enough.', '攪拌得太猛，有些液體被甩出來了。緩慢而均勻地攪拌就夠了。'));
+    }
+    if (this.p >= 1) {
+      this.finish(this.slips
+        ? { grade: 'ok', actual: tr('stirred too hard: some splashed out', '攪拌太猛，濺出了一些'), say: tr('Mixed, but some of the liquid was splashed out on the way.', '已經混勻，但過程中濺出了一些液體。') }
+        : { grade: 'great', actual: tr('evenly stirred', '攪拌均勻'), say: '' });
+    }
+  }
+
+  get targetText() {
+    return tr('stir steadily', '穩定攪拌');
+  }
+
+  /** The fraction of the liquid still in the vessel, and how long the stirring took. */
+  get measured() {
+    return { value: Math.max(0.7, 1 - 0.04 * this.slips), target: 1, time: this.t };
+  }
+
+  async auto() {
+    if (!this.fired) {
+      this.fired = true;
+      this.end = this.r.applyEffects(this.st.effects);
+    }
+    await super.auto();
+  }
+
+  close() {
+    if (this.vessel && !this.keepStir) this.r.scene.set(this.a.on, { stir: 0 }, 0.7);
+    super.close();
   }
 }
 

@@ -267,6 +267,7 @@ You do not write anything extra for the student to handle the apparatus: the eng
 | `add` a powder or solid, `amount: '2.00 g'`, `'about 2.5 g'` | a balance and a spatula |
 | `add` a powder or solid, `amount: '2 spatulas'` | one press per measure |
 | `pour` from one vessel into another | a tilt lever on the vessel |
+| `use` of `glass-rod` or `stirrer` on a vessel, with "stir", "mix" or "dissolve" in the English title | a round pad to stir on; the rod on the bench follows the hand |
 | a `tap` or `use` whose effects switch a `burner`, `spiritBurner` or `hotplate` on | a gas tap or power dial and a temperature to hold in range |
 
 So write amounts the way the table shows and the right control appears. An amount the engine cannot
@@ -294,6 +295,7 @@ temperature, the numbers in the worked solutions, the final result.
    | drops, spatula measures | how many |
    | filling to a mark (`to the mark`, `skill: 'mark'`) | mm above the mark (negative below) |
    | `pour` between vessels | fraction that arrived (1 when nothing was splashed); `<name>Time` is the seconds it took |
+   | stirring | fraction still in the vessel (1 when nothing was thrown out); `<name>Time` is the seconds it took |
 
    Until the step is done by hand (and always in guided mode and in the automatic playthrough) the value is
    the nominal one read from `amount`.
@@ -336,6 +338,9 @@ temperature, the numbers in the worked solutions, the final result.
 
 Only let a measurement change what it changes in a real laboratory. Zinc in excess, acid in excess, an
 indicator: their exact amount makes no difference, and the experiment should say so by not reacting to it.
+
+In a `titrate` step the student also has to swirl the flask: titrant that has not been swirled in does not
+change the colour of the flask. A step with a `meter` in the flask is taken to have a magnetic stirrer.
 
 Titrations need none of this. The engine already moves the endpoint with the volume that was really
 pipetted into the flask, adds 0.01 mL for every drop of indicator beyond what the step asked for, starts

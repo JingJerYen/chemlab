@@ -246,7 +246,7 @@ export function updateVessel(v, s, fx, dt, t) {
     q.y += q.vy * dt;
     if (q.life <= 0) fx.sparks.splice(i, 1);
   }
-  if (s.blush > 0) s.blush = Math.max(0, s.blush - dt * (s.blushHold ? 0.6 : 2.4));
+  if (s.blush > 0 && !s.blushKeep) s.blush = Math.max(0, s.blush - dt * (s.blushHold ? 0.6 : 2.4));
   void hTop;
 }
 

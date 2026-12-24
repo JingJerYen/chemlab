@@ -134,7 +134,7 @@ export default defineExperiment({
     {
       title: tr('Stir the mixture gently', '輕輕攪拌混合液'),
       detail: tr('Stirring makes sure all the acid meets all the alkali and that the whole solution is at one temperature. Keep watching the thermometer.', '攪拌能讓酸和鹼完全接觸，也讓整杯溶液的溫度一致。要持續觀察溫度計。'),
-      action: { type: 'use', tool: 'stirrer', on: 'cup' },
+      action: { type: 'use', tool: 'stirrer', on: 'cup', as: 'stir' },
       effects: [{ on: 'cup', set: { temp: (v) => v.Tmax }, over: 1.4, ease: 'out' }],
       observe: tr('The reading levels off at {{Tmax:1}} °C and then begins to creep down very slowly.', '讀數在 {{Tmax:1}} °C 停住，然後開始非常緩慢地下降。'),
       explain: tr('The highest temperature is reached when the reaction is complete. After that the cup can only lose heat.', '反應完成時達到最高溫度。之後杯中的溶液只會散失熱量。'),
@@ -254,7 +254,8 @@ export default defineExperiment({
     const vb = m.alkali * m.mix;
     const mass = va + vb;
     const t0 = (va * T_ACID + vb * T_ALKALI) / mass;
-    const slow = Math.min(1.2, Math.max(0, m.mixTime - 4) * 0.12);
+    // heat is leaving the cup all the time the alkali is going in and the mixture is being stirred
+    const slow = Math.min(1.2, Math.max(0, m.mixTime - 4) * 0.12) + Math.min(0.8, Math.max(0, m.stirTime - 7) * 0.08);
     const Tmax = r1(t0 + ((Math.min(va, vb) / 1000) * Q_MOL) / (mass * C_WATER) - slow);
     const dT = r1(Tmax - (T_ACID + T_ALKALI) / 2);
     const q = 50 * C_WATER * dT;
@@ -268,6 +269,7 @@ export default defineExperiment({
     ref: -56.0,
     causes: (v) => [
       v.mix < 1 && tr(`About ${Math.round((1 - v.mix) * 100)}% of the alkali was splashed out as you poured, so fewer moles reacted than the 0.0250 mol the calculation assumes.`, `倒入時約有 ${Math.round((1 - v.mix) * 100)}% 的鹼液濺出，實際反應的莫耳數比計算時假設的 0.0250 mol 少。`),
+      v.stirTime > 7 && tr(`Stirring took ${v.stirTime.toFixed(0)} s before the reading peaked. A cup that is not mixed promptly loses heat while the reaction finishes.`, `攪拌了 ${v.stirTime.toFixed(0)} 秒，讀數才達到最高。沒有及時混勻的話，反應完成之前熱就一直在散失。`),
       v.mixTime > 4 && tr(`The pour took ${v.mixTime.toFixed(0)} s. Heat was escaping all that time, so the highest temperature came out low.`, `倒入花了 ${v.mixTime.toFixed(0)} 秒。這段時間熱一直在散失，所以最高溫度偏低。`),
     ],
   },

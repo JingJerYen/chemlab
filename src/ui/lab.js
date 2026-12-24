@@ -596,8 +596,9 @@ export function openLab(root, exp, opts) {
                 h('button.btn.tap', { type: 'button', title: tr('Hold to run titrant in quickly', '按住不放，快速加入滴定液'), ...hold(2.6) }, tr('Hold: fast', '按住：快速')),
                 h('button.btn.tap', { type: 'button', title: tr('Hold to run titrant in slowly', '按住不放，慢慢加入滴定液'), ...hold(0.45) }, tr('Hold: slow', '按住：慢速')),
                 h('button.btn.tap', { type: 'button', onclick: () => { unlock(); s.drop(); } }, tr('One drop', '加一滴')),
-                h('button.btn.ghost', { type: 'button', onclick: () => s.swirl() }, tr('Swirl', '搖晃')),
-                s.mode === 'volume' ? null : h('button.btn.primary', { type: 'button', onclick: () => { s.judge(); if (s.state === 'overshot') renderDock(); } }, s.mode === 'fraction' ? tr('Stop here', '停在這裡') : tr('Record endpoint', '記錄終點')))));
+                h('button.btn.ghost.swirl', { type: 'button', id: 'tr-swirl', title: tr('Swirl the flask (S)', '搖晃錐形瓶（S）'), onclick: () => { unlock(); s.swirl(); } }, tr('Swirl', '搖晃')),
+                s.mode === 'volume' ? null : h('button.btn.primary', { type: 'button', onclick: () => { s.judge(); if (s.state === 'overshot') renderDock(); } }, s.mode === 'fraction' ? tr('Stop here', '停在這裡') : tr('Record endpoint', '記錄終點'))),
+          s.needSwirl && !overshot && !hidden ? h('p.tip', null, tr('Swirl as you add: the Swirl button, the S key, or a click on the flask. A flask left standing does not show its true colour.', '邊加邊搖：按「搖晃」、按 S 鍵，或直接點錐形瓶。放著不搖的錐形瓶，顯示的不是真正的顏色。')) : null));
         break;
       }
       case 'timing': {
@@ -648,6 +649,9 @@ export function openLab(root, exp, opts) {
     if (r) r.textContent = `${s.reading.toFixed(2)} mL`;
     const d = $('#tr-delivered', el.dock);
     if (d) d.textContent = `${s.v.toFixed(2)} mL`;
+    // the button asks for a swirl while titrant is sitting unmixed in the flask
+    const sw = $('#tr-swirl', el.dock);
+    if (sw) sw.classList.toggle('need', !!s.unmixed);
     const y = $('#tr-y', el.dock);
     if (y && s.y) {
       const it = scene.item(s.a.meter);
@@ -727,7 +731,7 @@ export function openLab(root, exp, opts) {
         h('ul', null,
           tip('drop', tr('Add a chemical or use a tool', '加入藥品或使用工具'), tr('Drag it from the shelf onto the apparatus. Or click it, then click the apparatus.', '把它從架上拖到器材上。也可以先點它，再點器材。')),
           tip('hand', tr('Work the apparatus', '操作器材'), tr('Click taps, burners, balances and meters. Drag glassware to move it or to pour from it.', '活栓、本生燈、天平和儀表，點一下就能操作。玻璃器材可以拖曳：移到別處，或把裡面的東西倒出來。')),
-          tip('star', tr('Your hands do the work', '親手操作'), tr('Pouring, dropping, weighing and heating are controlled by you and graded: pour too fast and it splashes, add too much and the sample is spoiled. The hand button at the top switches this off.', '倒液、滴加、秤量和加熱都由你控制，並且計入評分：倒太快會濺出來，加太多樣品就報廢。頂端的手形按鈕可以關閉這個模式。')),
+          tip('star', tr('Your hands do the work', '親手操作'), tr('Pouring, dropping, weighing, stirring and heating are controlled by you and graded: pour too fast and it splashes, add too much and the sample is spoiled. In a titration, swirl the flask as you add. The hand button at the top switches this off.', '倒液、滴加、秤量、攪拌和加熱都由你控制，並且計入評分：倒太快會濺出來，加太多樣品就報廢。滴定時要邊加邊搖晃錐形瓶。頂端的手形按鈕可以關閉這個模式。')),
           tip('bulb', tr('Stuck?', '卡住了嗎？'), tr('Ask for a hint: a pink ring shows where to look. Hints cost a few marks, mistakes cost more.', '可以要提示：粉紅色的框線會標出該看的地方。用提示會扣幾分，做錯扣得更多。')),
           tip('atom', tr('Watch the particles', '觀察粒子'), tr('The particle view shows what the atoms and ions are doing at each step.', '粒子示意圖會顯示每個步驟中，原子和離子發生了什麼變化。'))),
         h('button.btn.primary', { type: 'button', onclick: close }, tr('Got it', '知道了'))));
@@ -872,6 +876,13 @@ export function openLab(root, exp, opts) {
   /* ------------------------------------------------------------ keys, resize, lifecycle */
   const onKey = (e) => {
     if (e.key === 'Escape') disarm();
+    // S swirls the flask during a titration, so that one hand can stay on the tap
+    const s = /** @type {any} */ (runner && runner.session);
+    const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
+    if (s && s.kind === 'titrate' && !typing && (e.key === 's' || e.key === 'S') && !e.repeat) {
+      unlock();
+      s.swirl();
+    }
   };
   document.addEventListener('keydown', onKey);
   const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => ui.tab === 'graph' && runner && runner.graph && drawGraph(graphCv, runner.graph)) : null;

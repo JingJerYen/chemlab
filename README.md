@@ -71,6 +71,8 @@ handle it is graded and has consequences:
 | Pipettes, burettes, volumetric flasks | a magnified meniscus to bring onto the mark | liquid drawn into the pipette filler; a volumetric flask filled past the mark has to be remade |
 | Heating | the gas tap or hotplate dial, with the temperature lagging behind | too hot and the contents spit |
 | Pouring from one vessel into another | the tilt of the vessel | poured too fast, some is lost |
+| Stirring | circles drawn on a pad: the rod on the bench follows the hand | too slow mixes nothing; too hard throws liquid out |
+| Titrating | the tap, and swirling the flask (button, the S key or a click on the flask) | a flask left standing keeps its old colour, so the endpoint is overshot before it is seen |
 | Choosing a chemical | | the wrong one really goes in: the contents are contaminated, thrown away and replaced |
 
 Each operation is rated in the results. The hand button in the top bar switches to **guided** steps, where

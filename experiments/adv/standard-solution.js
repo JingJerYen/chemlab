@@ -154,7 +154,7 @@ export default defineExperiment({
     {
       title: tr('Stir with the glass rod until all the solid has dissolved', '用玻璃棒攪拌到固體完全溶解'),
       detail: tr('Leave the rod in the beaker afterwards: solution clinging to it must reach the flask too.', '攪拌後把玻璃棒留在燒杯裡：附著在棒上的溶液也必須進到容量瓶。'),
-      action: { type: 'use', tool: 'glass-rod', on: 'beaker' },
+      action: { type: 'use', tool: 'glass-rod', on: 'beaker', as: 'dissolve' },
       effects: [{ on: 'beaker', set: { solid: 0, turbidity: 0 }, over: 1.6 }],
       observe: tr('A clear, colourless solution with no solid left.', '澄清無色的溶液，沒有殘留固體。'),
       wrong: [{ if: 'drag:beaker>vflask', say: tr('Undissolved solid would be left behind or block the neck. Stir until every grain has gone.', '沒溶解的固體會留在燒杯裡，或是堵住瓶頸。請攪拌到每一粒都溶解為止。') }],
@@ -299,7 +299,7 @@ export default defineExperiment({
     const mass = r3(FULL - AFTER);
     const mol = mass / M_R;
     // almost all of the solute crosses in the first pour, the rest with the washings
-    const arrived = m.tip * (0.97 * m.main + 0.03 * m.wash);
+    const arrived = m.tip * m.dissolve * (0.97 * m.main + 0.03 * m.wash);
     const volume = 250 + 0.13 * m.mark; // mL: each mm of the neck holds about 0.13 mL
     return { FULL, mass, mol, conc: mol / 0.25, real: (mol * arrived) / (volume / 1000), lost: 1 - arrived };
   },

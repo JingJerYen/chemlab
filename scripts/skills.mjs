@@ -125,9 +125,36 @@ async function open(id, o = {}) {
     await when(fn, arg);
     await page.mouse.up();
   };
+  /** Draw circles on the stirring pad at a number of turns per second until the page says to stop. */
+  const stir = async (turns, fn, arg) => {
+    const b = await page.locator('.stir-pad').boundingBox();
+    if (!b) throw new Error('no stirring pad');
+    const cx = b.x + b.width / 2;
+    const cy = b.y + b.height / 2;
+    const r = b.width * 0.3;
+    const at = (t) => ({ x: cx + Math.cos(t * 2 * Math.PI * turns) * r, y: cy + Math.sin(t * 2 * Math.PI * turns) * r });
+    const cdp = o.phone ? await ctx.newCDPSession(page) : null;
+    const t0 = Date.now();
+    const p0 = at(0);
+    if (cdp) await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [p0] });
+    else {
+      await page.mouse.move(p0.x, p0.y);
+      await page.mouse.down();
+    }
+    for (let i = 0; ; i++) {
+      const t = (Date.now() - t0) / 1000;
+      const p = at(t);
+      if (cdp) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [p] });
+      else await page.mouse.move(p.x, p.y);
+      if (i % 6 === 5 && (await page.evaluate(fn, arg))) break;
+      if (t > 25) throw new Error('stirring did not get there');
+    }
+    if (cdp) await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    else await page.mouse.up();
+  };
   const toast = () => page.evaluate(() => document.querySelector('.toast')?.textContent || '');
   const shot = async (name) => shots && (await page.screenshot({ path: `${out}/${name}.png` }));
-  return { page, ctx, errors, S, until, settle, when, hold, tap, tilt, toast, shot };
+  return { page, ctx, errors, S, until, settle, when, hold, tap, tilt, stir, toast, shot };
 }
 
 /** Defined in the page by `open`; declared here so the page functions below read naturally. */
@@ -330,6 +357,92 @@ for (const phone of [false, true]) {
   const text = (await t.page.textContent('.sheet.results')) || '';
   check('the results list how the hands-on operations went', /Your technique/.test(text) && /1 of 2 hands-on operations were spot on/.test(text), text.slice(0, 80));
   check('the alkali metals experiment plays through', (await t.S()).done && t.errors.length === 0, t.errors.slice(0, 2).join(' | '));
+  await t.ctx.close();
+}
+
+/* ------------------------------------------------------------------ stirring */
+for (const phone of [false, true]) {
+  const tag = phone ? 'phone' : 'desktop';
+  const t = await open('enthalpy-of-neutralisation', { phone });
+  check(`${tag}: a stirring step opens the stirring pad`, await t.until('stir') && (await t.page.locator('.stir-pad').count()) === 1);
+  const at = await t.S();
+  // too gentle to mix anything
+  await t.stir(0.3, () => skill().t > 1.2);
+  check(`${tag}: strokes that are too slow mix nothing`, (await t.S()).p < 0.05, `mixed ${Math.round((await t.S()).p * 100)} %`);
+  await t.stir(1.3, () => skill().p > 0.5);
+  await t.shot(`${tag}-stir`);
+  const mid = await t.page.evaluate(() => ({ stir: /** @type {any} */ (window).chemlab.screen.scene.item('cup').s.stir, x: skill().live.x }));
+  check(`${tag}: steady circles stir the liquid and move the rod on the bench`, mid.stir > 0.2 && mid.x !== 0, `stir ${mid.stir.toFixed(2)}`);
+  await t.stir(1.3, () => !skill() || skill().p >= 1);
+  await t.settle(at.index + 1);
+  const s = await t.S();
+  check(`${tag}: steady stirring completes the step at full marks`, s.index === at.index + 1 && s.tech[s.tech.length - 1] === 'great' && s.score === 100, `grades ${s.tech.join(',')}, score ${s.score}`);
+  check(`${tag}: stirring: no console errors`, t.errors.length === 0, t.errors.join(' | ').slice(0, 300));
+  await t.ctx.close();
+}
+{
+  const t = await open('standard-solution');
+  await t.until('stir');
+  const at = await t.S();
+  await t.stir(4.5, () => skill().slips > 0);
+  check('stirring too hard throws liquid out', (await t.S()).slips > 0 && /too hard/.test(await t.toast()), await t.toast());
+  await t.stir(1.3, () => !skill() || skill().p >= 1);
+  await t.settle(at.index + 1);
+  const got = await t.page.evaluate(() => /** @type {any} */ (window).chemlab.screen.runner.got.dissolve);
+  check('what was thrown out is missing from the solution', got < 1, `kept ${got}`);
+  await t.ctx.close();
+}
+
+/* ------------------------------------------------------------------ swirling during a titration */
+{
+  const t = await open('acid-base-titration');
+  const page = t.page;
+  await page.evaluate(async () => {
+    const r = /** @type {any} */ (window).chemlab.screen.runner;
+    r.scene.timeScale = 6;
+    while (r.step.action.type !== 'titrate') await r.autoStep();
+    r.scene.timeScale = 1;
+  });
+  await page.waitForSelector('.titrate');
+  const T = () => page.evaluate(() => {
+    const s = /** @type {any} */ (window).chemlab.screen.runner.session;
+    const r = /** @type {any} */ (window).chemlab.screen.runner;
+    return { v: s.v, vm: s.vm, veq: s.veq, unmixed: s.unmixed, state: s.state, score: r.score, need: !!document.querySelector('#tr-swirl.need'), same: JSON.stringify(s.look(s.vm).color) === JSON.stringify(s.look(s.v).color) };
+  });
+  const holdBtn = async (text, fn) => {
+    const b = await page.locator('.titrate button', { hasText: text }).first().boundingBox();
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+    await page.mouse.down();
+    await page.waitForFunction(fn, null, { polling: 20, timeout: 30000 });
+    await page.mouse.up();
+  };
+  await holdBtn('Hold: fast', () => /** @type {any} */ (window).chemlab.screen.runner.session.v >= 8);
+  let s = await T();
+  check('titrant run in without swirling is not mixed through the flask', s.unmixed && s.vm < s.v * 0.3 && s.need, `delivered ${s.v.toFixed(1)} mL, mixed ${s.vm.toFixed(1)} mL`);
+  await page.keyboard.press('s');
+  s = await T();
+  check('the S key swirls the flask and mixes it', !s.unmixed && s.vm === s.v && !s.need);
+  // carry on past the endpoint without swirling: the flask goes on showing the colour from before
+  await page.waitForTimeout(3400);
+  await holdBtn('Hold: fast', () => { const x = /** @type {any} */ (window).chemlab.screen.runner.session; return x.v >= x.veq + 1; });
+  s = await T();
+  check('past the endpoint an unswirled flask still shows the old colour', s.unmixed && s.vm < s.veq && !s.same, `delivered ${s.v.toFixed(1)} mL of ${s.veq.toFixed(1)}, mixed ${s.vm.toFixed(1)} mL`);
+  await t.shot('desktop-unswirled');
+  await page.locator('.titrate button', { hasText: 'Record endpoint' }).click();
+  const said = await t.toast();
+  s = await T();
+  check('recording an endpoint in an unmixed flask is refused, and the flask is swirled instead', /Swirl before you decide/.test(said) && s.state === 'running' && !s.unmixed && s.score === 100, said.slice(0, 60));
+  await page.locator('.titrate button', { hasText: 'Record endpoint' }).click();
+  s = await T();
+  check('once mixed, the overshoot is there to see and is judged', s.state === 'overshot', s.state);
+  // a click on the flask swirls too
+  await page.locator('.titrate button', { hasText: 'Refill and repeat' }).click();
+  await holdBtn('Hold: slow', () => /** @type {any} */ (window).chemlab.screen.runner.session.v >= 1);
+  const before = await T();
+  await page.evaluate(() => { const r = /** @type {any} */ (window).chemlab.screen.runner; r.perform({ type: 'tap', item: r.session.a.flask }); });
+  s = await T();
+  check('a click on the flask swirls it', before.unmixed && !s.unmixed);
+  check('swirling: no console errors', t.errors.length === 0, t.errors.join(' | ').slice(0, 300));
   await t.ctx.close();
 }
 
