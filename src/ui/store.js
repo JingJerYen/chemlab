@@ -3,8 +3,8 @@
 
 const KEY = 'chemlab:v1';
 
-/** @type {{done: Record<string, {score: number, stars: number}>, muted: boolean, mode: 'practice' | 'exam', coached: boolean}} */
-let state = { done: {}, muted: false, mode: 'practice', coached: false };
+/** @type {{done: Record<string, {score: number, stars: number}>, muted: boolean, mode: 'practice' | 'exam', coached: boolean, handsOn: boolean}} */
+let state = { done: {}, muted: false, mode: 'practice', coached: false, handsOn: true };
 
 try {
   const raw = localStorage.getItem(KEY);
@@ -37,6 +37,14 @@ export const store = {
   },
   set mode(v) {
     state.mode = v;
+    save();
+  },
+  /** Pour, drop, weigh and heat by hand (true) or with one click (false). */
+  get handsOn() {
+    return state.handsOn;
+  },
+  set handsOn(v) {
+    state.handsOn = v;
     save();
   },
   /** True once the "how the bench works" card has been dismissed. */

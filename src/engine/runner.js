@@ -3,8 +3,9 @@
 // effects, keeps score and the notebook, and owns the hands-on widgets (titration, stopwatch).
 import { tr, sourcesOf } from '../lang.js';
 import { INDICATORS, phCurve, stopsAt, zh } from './chem.js';
-import { clamp } from './color.js';
-import { sfx } from './audio.js';
+import { clamp, mix } from './color.js';
+import { hush, sfx } from './audio.js';
+import { makeSkill, skillFor } from './skills.js';
 
 export const TOOL_NAMES = {
   stirrer: tr('Stirring rod', '攪拌棒'), 'splint-lit': tr('Burning splint', '點燃的木條'), 'splint-glow': tr('Glowing splint', '餘燼木條'), lighter: tr('Lighter', '打火機'),
@@ -47,13 +48,18 @@ export class Runner {
    * @param {import('../types').Experiment} exp
    * @param {import('./scene.js').Scene} scene
    * @param {import('./micro.js').Micro | null} micro
-   * @param {{mode?: 'practice' | 'exam'}} [opts]
+   * @param {{mode?: 'practice' | 'exam', handsOn?: boolean}} [opts]
    */
   constructor(exp, scene, micro, opts = {}) {
     this.exp = exp;
     this.scene = scene;
     this.micro = micro;
     this.mode = opts.mode || 'practice';
+    /** Pouring, dropping, weighing and heating are done by hand and graded (off: one click does it). */
+    this.handsOn = opts.handsOn !== false;
+    /** How each hands-on operation went. */
+    /** @type {{step: number, title: string, target: string, actual: string, grade: 'great' | 'ok' | 'bad'}[]} */
+    this.technique = [];
     /** @type {Record<string, Function[]>} */
     this.listeners = {};
     this.index = 0;
@@ -71,7 +77,7 @@ export class Runner {
     this.done = false;
     this.busy = false;
     this.lastTitre = 0;
-    /** @type {TitrationSession | TimingSession | null} */
+    /** @type {any} TitrationSession, TimingSession or one of the skills */
     this.session = null;
     this.startedAt = Date.now();
     /** @type {Record<string, number>} */
@@ -179,6 +185,7 @@ export class Runner {
    */
   async perform(p) {
     if (this.done || this.busy) return false;
+    if (this.session && this.session.skill) return false; // hands are full
     const st = this.step;
     const cands = this.candidates(p);
     const hit = cands.find((c) => this.matches(st.action, c));
@@ -194,8 +201,10 @@ export class Runner {
   async execute(st) {
     const a = st.action;
     const sc = this.scene;
-    this.setBusy(true);
+    const spec = this.handsOn && !sc.instant ? skillFor(this, st) : null;
     sc.pulses.clear();
+    if (spec && spec.when === 'before') return void this.openSkill(st, spec);
+    this.setBusy(true);
     let fired = false;
     let end = 0;
     let firedAt = 0;
@@ -227,6 +236,7 @@ export class Runner {
         break;
       case 'place':
         await sc.place(a.item, a.at, a.how);
+        sfx('clink');
         break;
       default:
         sfx('click');
@@ -234,7 +244,115 @@ export class Runner {
     fire();
     const left = (st.settle ?? Math.min(3.5, end)) - (sc.time - firedAt);
     await sc.wait(Math.max(0, left) + 0.12);
+    if (spec) {
+      // the bulk is in (or the burner is lit); now the careful part is done by hand
+      this.setBusy(false);
+      return void this.openSkill(st, spec);
+    }
     this.completeStep(st);
+  }
+
+  /* ---------------------------------------------------------------- hands-on technique */
+
+  openSkill(st, spec) {
+    this.session = makeSkill(this, st, spec);
+    this.emit('skillopen', this.session);
+    this.session.begin();
+  }
+
+  /**
+   * A hands-on operation has been judged.
+   * @param {any} s the skill
+   * @param {{grade: 'great' | 'ok' | 'bad', say: string, actual: string}} v
+   */
+  skillDone(s, v) {
+    const st = s.st;
+    this.technique.push({ step: this.index, title: st.title, target: s.targetText, actual: v.actual, grade: v.grade });
+    if (v.grade === 'bad') {
+      this.mistakes++;
+      this.penalise(6);
+      sfx('error');
+      this.emit('mistake', {});
+      if (s.fails < 2) {
+        s.fails++;
+        this.toast('bad', tr(`${v.say} That portion is thrown away: do this step again with a fresh one.`, `${v.say}這一份只能倒掉：換一份新的，把這個步驟重做一次。`));
+        s.reset();
+        this.emit('skill', s);
+        return;
+      }
+      s.note = tr('Technique: this took several attempts.', '操作技巧：這一步重做了好幾次。');
+      this.toast('bad', tr(`${v.say} Moving on, but in the lab this would have cost you the sample.`, `${v.say}先繼續往下做，但在實驗室裡，這份樣品就報廢了。`));
+    } else if (v.grade === 'ok') {
+      this.penalise(2);
+      s.note = v.say;
+      if (v.say) this.toast('warn', v.say);
+    } else if (v.say) this.toast('ok', v.say);
+    s.state = 'done';
+    this.afterSkill(st, s);
+  }
+
+  async afterSkill(st, s) {
+    const sc = this.scene;
+    const a = st.action;
+    const spec = s.spec;
+    s.close();
+    this.session = null;
+    this.setBusy(true);
+    this.emit('skillclose', s);
+    if (spec.when === 'after') {
+      await sc.wait(0.35);
+      return void this.completeStep(st, { note: s.note });
+    }
+    let fired = !!s.fired;
+    let end = s.end || 0;
+    let firedAt = sc.time;
+    const fire = () => {
+      if (fired) return;
+      fired = true;
+      firedAt = sc.time;
+      end = this.applyEffects(st.effects);
+    };
+    if (spec.then === 'animate') {
+      const r = this.reagents.get(a.reagent);
+      if (r) {
+        sfx('pour');
+        await sc.actAdd(r, a.to, a.mode, fire);
+      }
+    }
+    fire();
+    const left = (st.settle ?? Math.min(3.5, end)) - (sc.time - firedAt);
+    await sc.wait(Math.max(0, left) + 0.12);
+    this.completeStep(st, { note: s.note });
+  }
+
+  /**
+   * The wrong reagent really goes in: the vessel's contents are spoiled and have to be replaced.
+   * @param {any[]} cands
+   */
+  spoil(cands) {
+    const sc = this.scene;
+    if (!this.handsOn || sc.instant) return null;
+    const c = cands.find((x) => {
+      const it = sc.item(x.to);
+      return it && it.kind.vessel && it.s.level > 0.03 && it.s.visible > 0.5;
+    });
+    const r = c && this.reagents.get(c.reagent);
+    if (!c || !r || r.form === 'gas') return null;
+    const it = sc.item(c.to);
+    const keep = { color: it.s.color.slice(), level: it.s.level, turbidity: it.s.turbidity, turbidityColor: it.s.turbidityColor.slice() };
+    this.setBusy(true);
+    sfx(r.form === 'drops' ? 'drop' : r.form === 'powder' || r.form === 'solid' ? 'grains' : 'pour');
+    sc.actAdd(r, c.to, undefined, () => {
+      sc.set(c.to, { color: mix(mix(keep.color, r.color, 0.5), '#7d6f5c', 0.3), turbidity: Math.max(keep.turbidity, 0.4), turbidityColor: '#b9b2a4', level: Math.min(0.96, keep.level + 0.05) }, 0.5);
+    })
+      .then(() => sc.wait(1.3))
+      .then(() => {
+        sfx('splash');
+        sc.set(c.to, keep, 0.6);
+        return sc.wait(0.6);
+      })
+      .then(() => this.setBusy(false));
+    return sc.nameOf(c.to);
   }
 
   /** @param {import('../types').Effect[] | undefined} effects */
@@ -301,6 +419,7 @@ export class Runner {
     this.done = true;
     const stars = this.score >= 90 ? 3 : this.score >= 70 ? 2 : 1;
     if (!this.scene.instant) sfx('win');
+    hush();
     this.emit('done', { score: this.score, stars, mistakes: this.mistakes, hints: this.hintsUsed, seconds: Math.round((Date.now() - this.startedAt) / 1000) });
   }
 
@@ -318,10 +437,13 @@ export class Runner {
       else if (idx >= 0 && idx < this.index) text = tr('You have already done that. Look at what the current step asks for.', '這個動作你已經做過了。看看目前的步驟要你做什麼。');
       else text = this.genericWrong(p);
     }
+    const spoiled = p.type === 'add' ? this.spoil(cands) : null;
     this.mistakes++;
-    this.penalise(5);
+    this.penalise(spoiled ? 8 : 5);
     sfx('error');
-    this.toast('bad', text);
+    this.toast('bad', spoiled
+      ? tr(`${text} It has gone in, so the ${spoiled} is contaminated: its contents are thrown away and replaced.`, zh`${text}藥品已經加進去，${spoiled}受到污染：裡面的東西只能倒掉，換一份新的。`)
+      : text);
     this.emit('mistake', p);
   }
 
@@ -591,7 +713,11 @@ export class Runner {
     const st = this.step;
     const a = st.action;
     const g = gestureFor(a);
-    if (g) return void (await this.perform(g));
+    if (g) {
+      await this.perform(g);
+      if (this.session && this.session.skill) await this.session.auto();
+      return;
+    }
     switch (a.type) {
       case 'wait': return void (await this.doWait());
       case 'choose': return void (await this.answer(a.answer));

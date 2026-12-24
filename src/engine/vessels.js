@@ -20,12 +20,14 @@ export const STATE0 = {
   plunger: 0, collected: 0, gasL: 0, gasR: 0, front: 0,
   deposit: 0, depositColor: '#c0703a', erode: 0,
   visible: 1, label: '', dx: 0, dy: 0, tilt: 0,
+  // a piece of metal skating about on the surface: size 0–1, and how wildly it darts (0–1)
+  floater: 0, floaterColor: '#c9ced6', dart: 0,
 };
 
 export const COLOR_KEYS = new Set([
   'color', 'color2', 'turbidityColor', 'pptColor', 'solidColor', 'coatColor', 'foamColor', 'vaporColor',
   'gasColor', 'glowColor', 'fireColor', 'flameColor', 'receiverColor', 'pourColor', 'residueColor',
-  'depositColor', 'blushColor',
+  'depositColor', 'blushColor', 'floaterColor',
 ]);
 
 /* ------------------------------------------------------------------ profiles */
@@ -855,10 +857,34 @@ export function vesselFront(g, v, s, fx, t, seed) {
     }
   }
   const surfaceY = -Math.max(lv.h2, lv.base + (s.solid > 0.02 ? 6 + s.solid * 10 : 0));
-  const fy = v.fireAt === 'surface' ? surfaceY : mouthY;
+  let fy = v.fireAt === 'surface' ? surfaceY : mouthY;
+  let fxAt = 0;
+  if (s.floater > 0.01) {
+    // it rides the surface on a cushion of gas, so it never sits still
+    const room = Math.max(4, rAt(v.profile, lv.h2) - 14);
+    fxAt = (Math.sin(t * (1.1 + s.dart * 5.2) + seed) * 0.62 + Math.sin(t * (2.3 + s.dart * 8.4) + seed * 1.7) * 0.38) * room * (0.25 + s.dart * 0.7);
+    fy = -lv.h2 - 2;
+    const r = 3 + s.floater * 7;
+    g.fillStyle = 'rgba(255,255,255,0.5)';
+    for (let i = 0; i < 5; i++) {
+      const q = (t * 3 + i / 5) % 1;
+      g.beginPath();
+      g.arc(fxAt - Math.sign(Math.cos(t * (1.1 + s.dart * 5.2) + seed)) * (r + q * 16), -lv.h2 + 1, 1.6 * (1 - q) + 0.4, 0, 7);
+      g.fill();
+    }
+    const gr = g.createRadialGradient(fxAt - r * 0.3, fy - r * 0.35, 0.5, fxAt, fy, r);
+    gr.addColorStop(0, '#ffffff');
+    gr.addColorStop(0.35, css(s.floaterColor));
+    gr.addColorStop(1, css(shade(s.floaterColor, -0.45)));
+    g.fillStyle = gr;
+    g.beginPath();
+    g.ellipse(fxAt, fy, r, r * 0.82, 0, 0, 7);
+    g.fill();
+    fy -= r * 0.6;
+  }
   if (s.fire > 0.01) {
-    const wide = v.fireAt === 'surface' ? 0.34 : 0.24;
-    drawFlame(g, 0, fy, 18 + s.fire * 66, s.fireColor, t, { seed, wide });
+    const wide = v.fireAt === 'surface' || s.floater > 0.01 ? 0.34 : 0.24;
+    drawFlame(g, fxAt, fy, 18 + s.fire * 66, s.fireColor, t, { seed, wide });
   }
   if (fx.sparks.length) {
     g.save();

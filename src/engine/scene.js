@@ -4,9 +4,10 @@
 import { clamp, css, parseColor } from './color.js';
 import { fmtText } from './chem.js';
 import { FONT, hashStr, rr } from './draw-util.js';
-import { KINDS } from './kinds.js';
+import { KINDS, portOf } from './kinds.js';
 import { COLOR_KEYS, makeFx, STATE0 } from './vessels.js';
 import { addActor, clockActor, pourActor, toolActor } from './actors.js';
+import { hush, loop } from './audio.js';
 
 export const W = 1000;
 export const H = 620;
@@ -42,6 +43,15 @@ export class Scene {
     this.actors = [];
     /** @type {{at: number, fn: Function}[]} */
     this.timers = [];
+    /** Things held on the bench by the student for as long as they like: {draw(g, t), update?(dt, t)}. */
+    /** @type {any[]} */
+    this.live = [];
+    /** Flying droplets and sparks: {x, y, vx, vy, life, age, color, r, glow?}. */
+    /** @type {any[]} */
+    this.spray = [];
+    /** Play the continuous sounds of what is on the bench (off for thumbnails). */
+    this.ambient = false;
+    this.heard = 0;
     this.time = 0;
     this.timeScale = 1;
     /** Apply everything instantly (used when fast-forwarding). */
@@ -144,6 +154,8 @@ export class Scene {
     this.tweens = [];
     this.actors = [];
     this.timers = [];
+    this.live = [];
+    this.spray = [];
     this.pulses.clear();
     for (const def of defs) {
       const kind = KINDS[def.kind];
@@ -319,6 +331,52 @@ export class Scene {
   stop() {
     this.running = false;
     cancelAnimationFrame(this.raf);
+    if (this.ambient) hush();
+  }
+
+  /**
+   * Throw droplets (or sparks) from a point on the bench.
+   * @param {number} x
+   * @param {number} y
+   * @param {any} color
+   * @param {{n?: number, speed?: number, up?: number, glow?: boolean, r?: number, life?: number}} [o]
+   */
+  burst(x, y, color, o = {}) {
+    if (this.instant) return;
+    const c = parseColor(color);
+    for (let i = 0; i < (o.n ?? 14); i++) {
+      const a = -Math.PI / 2 + (Math.random() - 0.5) * (o.up ?? 2.2);
+      const v = (o.speed ?? 150) * (0.45 + Math.random() * 0.8);
+      this.spray.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, age: 0, life: (o.life ?? 0.7) * (0.6 + Math.random() * 0.7), color: c, r: (o.r ?? 2.2) * (0.6 + Math.random() * 0.8), glow: !!o.glow });
+    }
+  }
+
+  /** Mouth position of an item, in bench coordinates. */
+  mouthOf(id) {
+    this.layout();
+    const p = portOf(this, id, 'mouth');
+    return { x: p.x, y: p.y };
+  }
+
+  /** Continuous sounds follow what the bench is doing. */
+  listen() {
+    let boil = 0;
+    let fizz = 0;
+    let flame = 0;
+    for (const it of this.items.values()) {
+      const s = it.s;
+      if (s.visible < 0.5) continue;
+      const wet = s.level > 0.02 || s.level2 > 0.02;
+      if (wet) {
+        boil = Math.max(boil, s.boil);
+        fizz = Math.max(fizz, s.bubbles, s.foam * 0.7);
+      }
+      if ((it.def.kind === 'burner' || it.def.kind === 'spiritBurner') && s.on > 0.02) flame = Math.max(flame, 0.35 + s.on * 0.5);
+      if (s.fire > 0.05) flame = Math.max(flame, Math.min(1, s.fire));
+    }
+    loop('boil', Math.min(1, boil));
+    loop('fizz', Math.min(1, fizz * 0.9));
+    loop('flame', Math.min(1, flame));
   }
 
   destroy() {
@@ -419,6 +477,25 @@ export class Scene {
         }
       }
     }
+    for (const L of this.live) L.update && L.update(dt, t);
+    if (this.spray.length) {
+      for (const p of this.spray) {
+        p.age += dt;
+        p.vy += 620 * dt;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        if (p.y > BENCH && p.vy > 0) {
+          p.y = BENCH;
+          p.vy *= -0.25;
+          p.vx *= 0.5;
+        }
+      }
+      this.spray = this.spray.filter((p) => p.age < p.life);
+    }
+    if (this.ambient && !this.instant && t - this.heard > 0.12) {
+      this.heard = t;
+      this.listen();
+    }
     if (this.flash.a > 0) this.flash.a = Math.max(0, this.flash.a - dt * 2.6);
     if (this.shakeAmt > 0) this.shakeAmt = Math.max(0, this.shakeAmt - dt * 2.2);
   }
@@ -512,6 +589,26 @@ export class Scene {
       g.save();
       A.a.draw(g, u, t);
       g.restore();
+    }
+    for (const L of this.live) {
+      g.save();
+      L.draw(g, t);
+      g.restore();
+    }
+    for (const p of this.spray) {
+      const a = 1 - p.age / p.life;
+      if (p.glow) {
+        g.globalCompositeOperation = 'lighter';
+        g.fillStyle = css(p.color, a * 0.5);
+        g.beginPath();
+        g.arc(p.x, p.y, p.r * 2.6, 0, 7);
+        g.fill();
+      }
+      g.fillStyle = css(p.color, Math.min(1, a * 1.4));
+      g.beginPath();
+      g.arc(p.x, p.y, p.r, 0, 7);
+      g.fill();
+      g.globalCompositeOperation = 'source-over';
     }
     if (this.showLabels) this.labels(g);
     this.overlays(g, t);

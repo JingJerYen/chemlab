@@ -245,7 +245,7 @@ Rules of thumb:
 * `graph: { title, xLabel, yLabel, series: [{ points: [[x, y], …], mode: 'points', fit: true }] }` shows a graph in
   the notebook when the step completes.
 * Extra effects: `{ flash: '#ffffff' }` (whole-bench flash: burning magnesium, hydrogen pop), `{ shake: 0.6 }`,
-  `{ sfx: 'pop' }` (`pour drop fizz pop ignite sizzle ding click bubble whoosh beep`), each with optional `delay`.
+  `{ sfx: 'pop' }` (`pour drop fizz pop ignite sizzle ding click bubble whoosh beep bang crackle splash glug plop clink hiss`), each with optional `delay`.
 * `safety: '…'` on a step shows a warning callout with the instruction.
 * The same item can be the target of several `tap` steps (light the burner, later turn it off).
 * Two steps in a row must not be satisfied by the identical gesture unless that is intended: the engine only

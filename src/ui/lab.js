@@ -6,10 +6,11 @@ import { Micro } from '../engine/micro.js';
 import { Runner } from '../engine/runner.js';
 import { fmtHTML, rich, zh } from '../engine/chem.js';
 import { css } from '../engine/color.js';
-import { setMuted, sfx, unlock } from '../engine/audio.js';
+import { hush, setMuted, sfx, unlock } from '../engine/audio.js';
 import { drawGraph } from './graph.js';
 import { hazardIcon, hazardName, icon, PPE_IDS, ppeIcon, ppeName, reagentIcon, toolIcon } from './icons.js';
 import { store } from './store.js';
+import { skillDock, updateSkill } from './skill-ui.js';
 import { FIELD_NAMES, LEVEL_NAMES } from '../registry.js';
 import { tr } from '../lang.js';
 
@@ -56,6 +57,7 @@ export function openLab(root, exp, opts) {
     score: h('span.score-pill'),
     modeBtn: h('div.seg'),
     soundBtn: h('button.icon-btn', { type: 'button' }),
+    handBtn: h('button.icon-btn.hand', { type: 'button' }),
   };
 
   const top = h('header.topbar', null,
@@ -66,6 +68,7 @@ export function openLab(root, exp, opts) {
     h('div.top-actions', null,
       el.score,
       el.modeBtn,
+      el.handBtn,
       el.soundBtn,
       h('button.icon-btn', { type: 'button', title: tr('How the bench works', '實驗桌操作說明'), 'aria-label': tr('How the bench works', '實驗桌操作說明'), html: icon('help'), onclick: () => showCoach() }),
       h('button.btn.ghost', { type: 'button', html: icon('restart', 16) + `<span>${tr('Restart', '重新開始')}</span>`, onclick: () => restart() })));
@@ -93,7 +96,7 @@ export function openLab(root, exp, opts) {
 
   /* ------------------------------------------------------------ boot */
   function boot(at = 0) {
-    runner = new Runner(exp, scene, micro, { mode: ui.mode });
+    runner = new Runner(exp, scene, micro, { mode: ui.mode, handsOn: store.handsOn });
     runner
       .on('step', () => {
         ui.revealed = false;
@@ -133,6 +136,13 @@ export function openLab(root, exp, opts) {
         void bench.offsetWidth;
         bench.classList.add('shake');
       })
+      .on('skillopen', () => {
+        disarm();
+        clearPulse();
+        renderDock();
+      })
+      .on('skill', (s) => updateSkill(s, el.dock))
+      .on('skillclose', () => renderDock())
       .on('titration', () => updateTitration())
       .on('timing', () => renderDock())
       .on('controls', () => updateControls())
@@ -153,6 +163,7 @@ export function openLab(root, exp, opts) {
       runner.perform(a);
     };
     micro.onCounts = renderLegend;
+    scene.ambient = true;
     runner.start(at);
     scene.start();
     micro.start();
@@ -162,11 +173,13 @@ export function openLab(root, exp, opts) {
     renderBook();
     renderMode();
     renderSound();
+    renderHand();
     el.caption.innerHTML = rich(exp.micro?.caption || tr('Each dot is a particle. Watch what collides and what forms.', '每個圓點代表一個粒子。觀察哪些粒子互相碰撞，又生成了什麼。'));
   }
 
   function restart() {
     hideOverlay();
+    endSession();
     ui.graphSeen = false;
     ui.tab = 'notebook';
     el.obs.classList.remove('show');
@@ -195,6 +208,33 @@ export function openLab(root, exp, opts) {
             renderDock(); // its tip names the kind of step, which exam mode must hide
           },
         }, label)));
+  }
+
+  /** Stop whatever the student is holding (leaving, restarting). */
+  function endSession() {
+    const s = /** @type {any} */ (runner && runner.session);
+    if (s && s.skill) s.close();
+    if (s && s.flow) s.flow(0);
+    hush();
+  }
+
+  function renderHand() {
+    const on = store.handsOn;
+    el.handBtn.innerHTML = icon('hand');
+    el.handBtn.classList.toggle('on', on);
+    el.handBtn.title = on
+      ? tr('Hands-on: you pour, drop, weigh and heat yourself, and it is graded. Click for one-click steps.', '實作模式：倒液、滴加、秤量和加熱都由你親手控制，並且計入評分。點一下改成一鍵完成。')
+      : tr('Guided: each step is done with one click. Click to do the handling yourself.', '引導模式：每個步驟點一下就完成。點一下改成親手操作。');
+    el.handBtn.setAttribute('aria-label', el.handBtn.title);
+    el.handBtn.setAttribute('aria-pressed', String(on));
+    el.handBtn.onclick = () => {
+      store.handsOn = !store.handsOn;
+      runner.handsOn = store.handsOn;
+      renderHand();
+      toast('info', store.handsOn
+        ? tr('Hands-on technique is on: from the next step you control the pouring, dropping, weighing and heating.', '實作模式已開啟：從下一步開始，倒液、滴加、秤量和加熱都由你控制。')
+        : tr('Hands-on technique is off: each step is done with one click.', '實作模式已關閉：每個步驟點一下就完成。'));
+    };
   }
 
   function renderSound() {
@@ -487,6 +527,11 @@ export function openLab(root, exp, opts) {
     const st = runner.step;
     const a = st.action;
     const hidden = ui.mode === 'exam' && !ui.revealed;
+    if (runner.session && runner.session.skill) {
+      mount(el.dock, skillDock(runner.session));
+      updateSkill(runner.session, el.dock);
+      return;
+    }
     const parts = [];
     const ctr = controlsRow();
     if (ctr) parts.push(ctr);
@@ -742,6 +787,22 @@ export function openLab(root, exp, opts) {
     el.overlay.hidden = false;
   }
 
+  /** How the hands-on operations went: the slips are listed, the clean ones only counted. */
+  function techniqueReport() {
+    const all = runner.technique;
+    if (!all.length) return null;
+    // an operation that had to be repeated appears once per attempt; the last attempt of each step is its result
+    const steps = new Set(all.map((t) => t.step));
+    const clean = [...steps].filter((i) => all.filter((t) => t.step === i).every((t) => t.grade === 'great')).length;
+    const slips = all.filter((t) => t.grade !== 'great');
+    return h('div.technique', null,
+      h('h3', null, tr('Your technique', '你的操作技巧')),
+      h('p.tech-sum', null, tr(`${clean} of ${steps.size} hands-on operations were spot on.`, `${steps.size} 次親手操作中，有 ${clean} 次完全到位。`)),
+      slips.length
+        ? h('ul.tech-list', null, slips.map((t) => h('li', { class: t.grade }, h('strong', { html: rich(t.title) }), h('span', null, t.target ? tr(`${t.actual} (target: ${t.target})`, `${t.actual}（目標：${t.target}）`) : t.actual))))
+        : null);
+  }
+
   function showResults(res) {
     const next = opts.next;
     const verdict = res.stars === 3
@@ -763,6 +824,7 @@ export function openLab(root, exp, opts) {
             h('div', null, h('dt', null, tr('Mistakes', '錯誤次數')), h('dd', null, String(res.mistakes))),
             h('div', null, h('dt', null, tr('Hints used', '提示次數')), h('dd', null, String(res.hints))),
             h('div', null, h('dt', null, tr('Time', '時間')), h('dd', null, `${Math.floor(res.seconds / 60)}:${String(res.seconds % 60).padStart(2, '0')}`))),
+          techniqueReport(),
           runner.data.length
             ? h('table.data', null, h('tbody', null, runner.data.map((d) => h('tr', null, h('td', { html: rich(d.label) }), h('td.num', { html: `${d.value}${d.unit ? ' <span class="u">' + fmtHTML(d.unit) + '</span>' : ''}` })))))
             : null),
@@ -803,7 +865,7 @@ export function openLab(root, exp, opts) {
       cancelAnimationFrame(clockRaf);
       clearTimeout(ui.toastTimer);
       clearTimeout(ui.obsTimer);
-      if (runner.session && /** @type {any} */ (runner.session).flow) /** @type {any} */ (runner.session).flow(0);
+      endSession();
       scene.destroy();
       micro.destroy();
     },

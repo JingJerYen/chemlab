@@ -168,6 +168,11 @@ export interface ItemState {
   bubbles: number;
   /** 0–1 boiling. */
   boil: number;
+  /** 0–1 size of a piece of metal skating on the surface. */
+  floater: number;
+  floaterColor: Color;
+  /** 0–1 how wildly the floating piece darts about. */
+  dart: number;
   /** 0–2 foam; above 1 it overflows the vessel. */
   foam: number;
   foamColor: Color;
@@ -264,7 +269,8 @@ export type Effect =
   | { shake: number; delay?: number }
   | { sfx: Sfx; delay?: number };
 
-export type Sfx = 'pour' | 'drop' | 'fizz' | 'pop' | 'ignite' | 'sizzle' | 'ding' | 'click' | 'bubble' | 'whoosh' | 'beep';
+export type Sfx = 'pour' | 'drop' | 'fizz' | 'pop' | 'ignite' | 'sizzle' | 'ding' | 'click' | 'bubble' | 'whoosh' | 'beep'
+  | 'bang' | 'crackle' | 'splash' | 'glug' | 'plop' | 'clink' | 'hiss';
 
 /* ------------------------------------------------------------------ steps */
 

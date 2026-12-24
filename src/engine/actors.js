@@ -699,3 +699,144 @@ export function clockActor(label, sc) {
     },
   };
 }
+
+/* ------------------------------------------------------------------ held by the student */
+
+/**
+ * A reagent container the student holds over a vessel for as long as they like: the session that owns
+ * it sets `tilt`, `flow` and `fill`, and calls `drop()` or `scatter()`.
+ * @param {any} sc
+ * @param {string} targetId
+ * @param {import('../types').ReagentDef} reagent
+ * @param {'pour' | 'pipette' | 'drops' | 'powder'} how
+ */
+export function liveAdd(sc, targetId, reagent, how) {
+  const col = reagent.color;
+  const label = clip(fmtText(reagent.formula || reagent.name), 9);
+  const born = sc.time;
+  return {
+    how,
+    tilt: 0,
+    /** 0–1, how hard it is running */
+    flow: 0,
+    fill: 1,
+    /** @type {{age: number}[]} */
+    drops: [],
+    /** @type {{age: number, x: number, s: number}[]} */
+    grains: [],
+    drop() {
+      this.drops.push({ age: 0 });
+    },
+    scatter(n = 8) {
+      for (let i = 0; i < n; i++) this.grains.push({ age: -Math.random() * 0.12, x: (Math.random() - 0.5) * 12, s: 1 + Math.random() * 1.6 });
+    },
+    update(dt) {
+      for (const d of this.drops) d.age += dt;
+      for (const d of this.grains) d.age += dt;
+      this.drops = this.drops.filter((d) => d.age < 0.42);
+      this.grains = this.grains.filter((d) => d.age < 0.5);
+    },
+    /** @param {CanvasRenderingContext2D} g */
+    draw(g, t) {
+      const m = mouthOf(sc, targetId);
+      const depth = depthOf(m);
+      g.globalAlpha = clamp((sc.time - born) / 0.22);
+      if (how === 'pour') {
+        const lipX = m.x + 9;
+        const lipY = m.y - 18 - (1 - this.tilt) * 20;
+        if (this.flow > 0.01) stream(g, lipX - 2, lipY + 2, m.x, m.y + depth, col, 1.6 + this.flow * 4.4, t);
+        g.translate(lipX, lipY);
+        g.rotate(-0.25 - this.tilt * 1.5);
+        bottle(g, col, label);
+      } else if (how === 'pipette') {
+        const tipY = m.y - 10;
+        if (this.flow > 0.01) stream(g, m.x, tipY, m.x, m.y + depth, col, 2.2, t);
+        pipette(g, m.x, tipY, col, this.fill);
+      } else if (how === 'drops') {
+        const tipY = m.y - 16;
+        if (this.flow > 0.01) stream(g, m.x, tipY + 2, m.x, m.y + depth, col, 2.4, t);
+        dropper(g, m.x, tipY, col, this.fill);
+        g.fillStyle = cssA(col, Math.max(0.75, parseColor(col)[3]));
+        for (const d of this.drops) {
+          const q = d.age / 0.42;
+          g.beginPath();
+          g.ellipse(m.x, tipY + 3 + q * q * depth, 2.4, 3.6, 0, 0, 7);
+          g.fill();
+        }
+      } else {
+        g.save();
+        g.translate(m.x + 6, m.y - 20);
+        g.rotate(-0.15 - this.tilt * 0.75);
+        g.fillStyle = '#b9c2cb';
+        rr(g, 0, -3, 74, 6, 3);
+        g.fill();
+        g.fillStyle = '#d9dee3';
+        g.beginPath();
+        g.ellipse(4, 0, 15, 7, 0, 0, 7);
+        g.fill();
+        g.fillStyle = css(col);
+        g.beginPath();
+        g.ellipse(2, -3, 10 * this.fill, 4.6 * this.fill, 0, Math.PI, 0);
+        g.fill();
+        g.restore();
+        g.fillStyle = css(col);
+        for (const gr of this.grains) {
+          if (gr.age < 0) continue;
+          const q = gr.age / 0.5;
+          g.fillRect(m.x - 4 + gr.x * (0.4 + q), m.y - 16 + q * q * (depth + 16), gr.s, gr.s);
+        }
+      }
+    },
+  };
+}
+
+/**
+ * One vessel held over another, tilted as far as the student chooses.
+ * @param {any} sc
+ * @param {string} fromId
+ * @param {string} toId
+ */
+export function livePour(sc, fromId, toId) {
+  const src = sc.items.get(fromId);
+  const k = src.kind;
+  const rTop = k.vessel ? k.vessel.rTop : k.w / 2;
+  const born = sc.time;
+  const m0 = mouthOf(sc, toId);
+  const lip = { x: m0.x + 6, y: m0.y - 16 };
+  const dx = lip.x - (src.wx - rTop * src.sc);
+  const dy = lip.y - (src.wy - k.h * src.sc);
+  const col = src.s.level2 > 0.05 && src.s.level < 0.05 ? src.s.color2 : src.s.color;
+  const dry = src.s.level + src.s.level2 < 0.02 && src.s.solid + src.s.ppt > 0.02;
+  src.pivot = { x: -rTop, y: -k.h };
+  src.lifted = true;
+  return {
+    tilt: 0,
+    flow: 0,
+    lip,
+    update() {
+      const move = ease(clamp((sc.time - born) / 0.4));
+      src.ax = dx * move;
+      src.ay = dy * move;
+      src.rot = -(0.12 + this.tilt * 1.6) * move;
+    },
+    /** Put the vessel back on the bench. */
+    end() {
+      src.rot = 0;
+      src.lifted = false;
+      src.mv = { x: src.ax, y: src.ay, t0: sc.time, dur: 0.45 };
+    },
+    /** @param {CanvasRenderingContext2D} g */
+    draw(g, t) {
+      if (this.flow <= 0.01) return;
+      const depth = depthOf(m0);
+      if (!dry) stream(g, lip.x - 2, lip.y + 3, m0.x, m0.y + depth, col, 1.8 + this.flow * 4.2, t);
+      else {
+        g.fillStyle = css(src.s.solidColor);
+        for (let i = 0; i < 8; i++) {
+          const q = (t * 2.4 + i / 8) % 1;
+          g.fillRect(m0.x - 4 + Math.sin(i * 7) * 5, lip.y + q * (depth + 16), 2.4, 2.4);
+        }
+      }
+    },
+  };
+}
