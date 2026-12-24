@@ -10,7 +10,7 @@ import { hush, setMuted, sfx, unlock } from '../engine/audio.js';
 import { drawGraph } from './graph.js';
 import { hazardIcon, hazardName, icon, PPE_IDS, ppeIcon, ppeName, reagentIcon, toolIcon } from './icons.js';
 import { store } from './store.js';
-import { skillDock, updateSkill } from './skill-ui.js';
+import { holdable, skillDock, updateSkill } from './skill-ui.js';
 import { FIELD_NAMES, LEVEL_NAMES } from '../registry.js';
 import { tr } from '../lang.js';
 
@@ -578,15 +578,7 @@ export function openLab(root, exp, opts) {
       }
       case 'titrate': {
         const s = /** @type {any} */ (runner.session);
-        const hold = (rate) => ({
-          onpointerdown: (e) => { unlock(); e.currentTarget.setPointerCapture?.(e.pointerId); s.flow(rate); },
-          onpointerup: () => s.flow(0),
-          onpointercancel: () => s.flow(0),
-          onpointerleave: () => s.flow(0),
-          onkeydown: (e) => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) s.flow(rate); },
-          onkeyup: () => s.flow(0),
-          onblur: () => s.flow(0),
-        });
+        const hold = (rate) => holdable(() => s.flow(rate), () => s.flow(0));
         const overshot = s.state === 'overshot';
         parts.push(h('div.titrate', null,
           h('div.readouts', null,

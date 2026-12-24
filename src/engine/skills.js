@@ -274,7 +274,8 @@ export class PourSkill extends Rising {
     }
     this.idle += dt;
     const d = this.v / this.target - 1;
-    if (this.v > 0 && this.idle > 0.75 && (Math.abs(d) <= this.great || d > this.okay)) this.judge();
+    // once enough is in, standing the bottle upright is the student saying "that is it"
+    if (this.v > 0 && this.idle > 0.75 && d >= -this.great) this.judge();
   }
 
   splash() {

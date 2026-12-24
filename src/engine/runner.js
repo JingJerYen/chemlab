@@ -419,6 +419,8 @@ export class Runner {
     this.done = true;
     const stars = this.score >= 90 ? 3 : this.score >= 70 ? 2 : 1;
     if (!this.scene.instant) sfx('win');
+    // the finished bench goes quiet: nothing should fizz or roar under the results
+    this.scene.ambient = false;
     hush();
     this.emit('done', { score: this.score, stars, mistakes: this.mistakes, hints: this.hintsUsed, seconds: Math.round((Date.now() - this.startedAt) / 1000) });
   }
@@ -468,6 +470,11 @@ export class Runner {
   /** Reveal the next hint for the current step. */
   hint() {
     if (this.done) return null;
+    if (this.session && this.session.skill) {
+      // the right thing is already in hand: what is left is doing it well, which no hint can do for you
+      this.toast('info', tr('You have the right thing in hand. Use the controls under the bench to finish the step.', '你已經拿對東西了。用實驗桌下方的控制項完成這個步驟。'));
+      return null;
+    }
     const st = this.step;
     const custom = st.hints || [];
     const lvl = this.hintLevel;

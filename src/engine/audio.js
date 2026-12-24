@@ -158,6 +158,9 @@ export function hush() {
   for (const name of Object.keys(loops)) loop(name, 0);
 }
 
+// a tab in the background stops drawing, so nothing would ever turn its sounds down again
+if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => document.hidden && hush());
+
 /** A low thump with a pitch drop: the body of bangs and pops. */
 function thump(f0, f1, dur, peak, delay = 0) {
   tone('sine', f0, f1, dur, peak, delay);

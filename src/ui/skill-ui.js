@@ -6,7 +6,7 @@ import { css } from '../engine/color.js';
 import { $, h } from './dom.js';
 
 /** Press-and-hold behaviour for a button (pointer, touch and keyboard). */
-function holdable(down, up) {
+export function holdable(down, up) {
   // a button only lets go of what it is holding itself: pressing the next button blurs this one,
   // and that must not release the new press
   let held = false;
