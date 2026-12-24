@@ -178,13 +178,42 @@ for (const phone of [false, true]) {
   check(`${tag}: an accurate fill is graded spot on and costs nothing`, s.index === 1 && s.tech[0] === 'great' && s.score === 100, `score ${s.score}`);
   check(`${tag}: the page did not scroll under the controls`, Math.abs((await t.page.evaluate(() => window.scrollY)) - scroll0) < 2 || phone);
 
-  check(`${tag}: the pipette step opens a draw-up-and-let-down view`, await t.until('meniscus') && (await t.S()).h < -20);
+  // the pipette comes off the rack and is filled at a beaker of the acid set down on the bench: nothing is
+  // drawn up out of thin air over the flask
+  const pick = (id) => (phone ? t.page.locator(`[data-chip="${id}"]`).tap() : t.page.click(`[data-chip="${id}"]`));
+  const stage = () => t.page.evaluate(() => {
+    const r = /** @type {any} */ (window).chemlab.screen.runner;
+    const sc = r.scene;
+    const fl = sc.bbox(sc.item('flask'));
+    return { kind: r.session && r.session.kind, stage: r.session && r.session.spec.stage, x: sc.stock ? sc.stock.x : null, flask: [fl[0], fl[2]], drawn: !!r.drawn, index: r.index, hand: document.querySelector('.inhand[hidden]') ? '' : document.querySelector('.inhand strong')?.textContent };
+  });
+  await pick('pipette');
+  await pick('hcl');
+  let at = await stage();
+  check(`${tag}: the pipette is filled at a beaker of the acid beside the flask`, at.kind === 'meniscus' && at.stage === 'draw' && at.x != null && (at.x > at.flask[1] + 20 || at.x < at.flask[0] - 20), JSON.stringify(at));
+  check(`${tag}: the pipette step opens a draw-up-and-let-down view`, (await t.S()).h < -20);
   await t.hold('draw up', () => skill().h > 3);
   await t.hold('let out', () => skill().h < 1.2);
   for (let i = 0; i < 30 && (await t.S()).h > 0.3; i++) await t.tap('drop');
   await t.tap('on the mark');
+  await t.page.waitForFunction(() => !!(/** @type {any} */ (window).chemlab.screen.runner.drawn), null, { timeout: 15000 });
+  at = await stage();
+  check(`${tag}: on the mark, the full pipette is in the hand and the beaker stays on the bench`, at.index === 1 && at.drawn && /·/.test(at.hand || '') && at.x != null, JSON.stringify(at));
+  {
+    const p = await t.page.evaluate(() => {
+      const sc = /** @type {any} */ (window).chemlab.screen.scene;
+      const b = sc.bbox(sc.item('flask'));
+      const r = sc.cv.getBoundingClientRect();
+      const [x0, y0, x1, y1] = sc.view;
+      return { x: r.left + (((b[0] + b[2]) / 2 - x0) / (x1 - x0)) * r.width, y: r.top + ((b[3] - 20 - y0) / (y1 - y0)) * r.height };
+    });
+    if (phone) await t.page.touchscreen.tap(p.x, p.y);
+    else await t.page.mouse.click(p.x, p.y);
+  }
   await t.settle(2);
   s = await t.S();
+  at = await stage();
+  check(`${tag}: running it into the flask finishes the step and clears the beaker away`, s.index === 2 && !at.drawn && at.x == null, JSON.stringify(at));
   check(`${tag}: pipetting to the mark completes the step`, s.index === 2 && s.tech[1] === 'great', `grades ${s.tech.join(',')}`);
 
   check(`${tag}: adding the indicator opens the dropper`, await t.until('count'));

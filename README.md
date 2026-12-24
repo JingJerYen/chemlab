@@ -31,7 +31,9 @@ taken with the dropper, an exact volume with the pipette, a rough one with the m
 with the spatula and a lump with the tweezers: take the tool from the rack, click the bottle to fill it, then
 click the apparatus. Going straight from the bottle is refused with the reason, and so is dipping a full
 dropper into a second bottle, which would contaminate the stock. Only filling a burette or topping up to a
-mark is done from the bottle itself. On the bench, a short guide shows the moves of the current step and
+mark is done from the bottle itself, through a funnel. A pipette is never filled out of thin air: a little
+of the stock is poured into a beaker on the bench, the pipette is brought to its mark there, and then it is
+carried to the flask and run in, leaning in from the side when the flask stands under a burette. On the bench, a short guide shows the moves of the current step and
 which one comes next.
 
 On a phone the bench is worked sideways and is the whole screen: nothing scrolls. The shelf is on the left,

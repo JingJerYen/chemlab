@@ -23,6 +23,31 @@ function leanOver(sc, targetId, m) {
   return 0;
 }
 
+/** A burette or a volumetric flask is filled through a small funnel standing in its mouth. */
+function funnelFor(sc, targetId) {
+  const it = sc.item(targetId);
+  return !!it && (it.def.kind === 'burette' || it.def.kind === 'volumetric');
+}
+
+/** @param {CanvasRenderingContext2D} g */
+function funnel(g, x, y) {
+  g.save();
+  g.strokeStyle = GLASS;
+  g.fillStyle = 'rgba(170,210,235,0.16)';
+  g.lineWidth = 1.4;
+  g.beginPath();
+  g.moveTo(x - 15, y - 22);
+  g.lineTo(x - 2.5, y - 6);
+  g.lineTo(x - 2.5, y + 10);
+  g.lineTo(x + 2.5, y + 10);
+  g.lineTo(x + 2.5, y - 6);
+  g.lineTo(x + 15, y - 22);
+  g.closePath();
+  g.fill();
+  g.stroke();
+  g.restore();
+}
+
 /** Draw something long about its tip, leaning by an angle. */
 function leaning(g, x, y, angle, fn) {
   if (!angle) return void fn(x, y);
@@ -112,9 +137,12 @@ export function addActor(sc, targetId, reagent, mode) {
       g.globalAlpha = a;
       if (how === 'pour') {
         const tilt = ease(Math.min(ramp(u, 0.02, 0.26), 1 - ramp(u, 0.74, 0.92)));
+        const fun = funnelFor(sc, targetId);
         const lipX = m.x + 9;
-        const lipY = m.y - 18 - (1 - tilt) * 22;
-        if (u > 0.24 && u < 0.78) stream(g, lipX - 2, lipY + 2, m.x, m.y + depth, col, 4.2, t);
+        const lipY = m.y - (fun ? 34 : 18) - (1 - tilt) * 22;
+        if (fun) funnel(g, m.x, m.y);
+        if (u > 0.24 && u < 0.78) stream(g, lipX - 2, lipY + 2, m.x, m.y + (fun ? -8 : depth), col, fun ? 3 : 4.2, t);
+        if (fun && u > 0.26 && u < 0.82) stream(g, m.x, m.y + 8, m.x, m.y + depth, col, 1.6, t);
         g.translate(lipX, lipY);
         g.rotate(-0.25 - tilt * 1.55);
         from(g, col, label);

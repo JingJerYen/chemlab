@@ -572,6 +572,7 @@ export function openLab(root, exp, opts) {
     const drawing = tool.icon === 'pipette' ? runner.draw(reagentId) : false;
     if (drawing === 'open') {
       ui.drawing = { tool: tool.id, reagent: reagentId };
+      toast('info', tr(`A little ${r.name} is poured out into a clean beaker on the bench. Draw it up to the mark there.`, zh`先把一些${r.name}倒進桌上的乾淨小燒杯。吸量管從那裡吸到刻度線。`));
       return;
     }
     arm.load = reagentId;
