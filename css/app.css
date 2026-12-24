@@ -170,6 +170,10 @@ strong, b { font-weight: 600; }
 
 .home { width: 100%; max-width: 1240px; margin: 0 auto; padding: 0 20px 40px; }
 .done-count { font: 500 12px/1 var(--f-mono); color: var(--ink-2); }
+.install-btn { display: inline-flex; align-items: center; gap: 6px; }
+.install-btn[hidden], .install-tip[hidden] { display: none; }
+.install-tip { margin: 0; padding: 10px 20px; background: #fbe3ee; color: #5a1030; font-size: 14px; line-height: 1.5; border-bottom: 1px solid #f1bcd2; }
+@media (max-width: 560px) { .install-btn span { display: none; } }
 
 .hero { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 32px; align-items: center; padding: 36px 0 40px; }
 .hero h1 { font: 800 clamp(40px, 5.4vw, 68px)/0.98 var(--f-display); text-transform: uppercase; letter-spacing: 0.005em; margin: 10px 0 16px; text-wrap: balance; }

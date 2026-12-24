@@ -39,7 +39,7 @@ jobs:
       - name: Collect the static site
         run: |
           mkdir _site
-          cp -r index.html css src experiments _site/
+          cp -r index.html manifest.webmanifest sw.js icons css src experiments _site/
           rm -f _site/src/types.d.ts
           touch _site/.nojekyll
       - name: Publish to the gh-pages branch

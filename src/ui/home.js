@@ -7,6 +7,7 @@ import { Runner } from '../engine/runner.js';
 import { C, zh } from '../engine/chem.js';
 import { icon, LOGO } from './icons.js';
 import { store } from './store.js';
+import { install, installMode, IOS_STEPS, onInstallChange } from './install.js';
 import { FIELD_NAMES, LEVEL_LONG, LEVEL_NAMES } from '../registry.js';
 
 /** Draw an experiment's bench, part-way through, into a small canvas. */
@@ -98,10 +99,29 @@ export function openHome(root, exps, opts) {
         h('li', { html: `${icon('bulb', 16)}<span>${tr('Step-by-step hints, safety checks and worked answers', '逐步提示、安全檢查與計算詳解')}</span>` }))),
     h('div.hero-stage', null, heroCv));
 
+  // installing: the browser's own dialog where there is one, directions where there is not (Safari on iOS)
+  const installTip = h('p.install-tip', { hidden: true, role: 'status' }, IOS_STEPS);
+  const installBtn = h('button.btn.ghost.install-btn', {
+    type: 'button',
+    hidden: true,
+    html: `${icon('download', 15)}<span>${tr('Install app', '安裝 App')}</span>`,
+    onclick: () => {
+      if (installMode() === 'prompt') install();
+      else installTip.hidden = !installTip.hidden;
+    },
+  });
+  const showInstall = () => {
+    installBtn.hidden = installMode() === 'none';
+    if (installBtn.hidden) installTip.hidden = true;
+  };
+  showInstall();
+  const stopInstall = onInstallChange(showInstall);
+
   const head = h('header.topbar.home-bar', null,
     h('a.brand', { href: '#home', html: `${LOGO}<span>ChemLab</span>` }),
     h('div.top-actions', null,
       doneCount ? h('span.done-count', null, tr(`${doneCount} of ${exps.length} completed`, `已完成 ${doneCount}／${exps.length}`)) : null,
+      installBtn,
       // the button names the language it switches to, in that language
       h('button.btn.ghost.lang-btn', { type: 'button', lang: LANG === 'zh' ? 'en' : 'zh-Hant', title: LANG === 'zh' ? 'Switch to English' : '切換為中文', onclick: () => setLang(LANG === 'zh' ? 'en' : 'zh') },
         LANG === 'zh' ? 'English' : '中文')));
@@ -115,7 +135,7 @@ export function openHome(root, exps, opts) {
   const foot = h('footer.foot', null,
     h('p', null, tr('A simulation is practice, not a substitute for supervised lab work. Always follow your institution’s risk assessment and your instructor.', '模擬實驗只是練習，不能取代有老師指導的實際實驗。務必遵守學校的風險評估與老師的指示。')));
 
-  mount(root, head, h('main.home', null, hero, catalog), foot);
+  mount(root, head, installTip, h('main.home', null, hero, catalog), foot);
   root.className = 'app home-screen';
 
   function renderFilters() {
@@ -184,6 +204,7 @@ export function openHome(root, exps, opts) {
     destroy() {
       stopHero();
       io && io.disconnect();
+      stopInstall();
     },
   };
 }

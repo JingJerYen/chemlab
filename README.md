@@ -47,6 +47,22 @@ the apparatus with a finger, or tap the bottle and then tap the apparatus. Press
 
 ![Reducing vanadium(V) step by step](docs/screenshots/vanadium.png)
 
+## Installing
+
+ChemLab can be put on a desktop or a home screen and opened like any other app, full screen and with no
+connection.
+
+- **Chrome or Edge on a computer:** the **Install app** button in the catalog, or the install icon at the
+  end of the address bar.
+- **Android:** the **Install app** button, or the browser menu, then *Add to Home screen*. The installed app
+  always opens sideways.
+- **iPhone or iPad:** in Safari, the Share button, then *Add to Home Screen*. (The **Install app** button
+  shows these directions; Safari has no install dialog, and cannot be locked sideways.)
+
+It installs from `manifest.webmanifest`. `sw.js` keeps a copy of every file the page loaded: online, files
+come from the network and the copy is refreshed; offline, the copy is used. `node scripts/icons.mjs`
+redraws the icons from `icons/icon.svg`.
+
 ## The catalog
 
 78 experiments and 1,221 steps, in three levels.

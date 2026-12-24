@@ -1,0 +1,18 @@
+{
+  "name": "ChemLab 化學實驗室",
+  "short_name": "ChemLab",
+  "description": "Practise chemistry experiments on an animated virtual bench before doing them for real. 進實驗室之前，先在虛擬實驗桌上練習化學實驗。",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#0e171e",
+  "theme_color": "#0e171e",
+  "categories": ["education"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

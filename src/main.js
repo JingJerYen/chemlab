@@ -5,6 +5,7 @@ import { loadExperiments } from './registry.js';
 import { openHome } from './ui/home.js';
 import { openLab } from './ui/lab.js';
 import { h, mount } from './ui/dom.js';
+import { keepOffline } from './ui/install.js';
 
 const root = /** @type {HTMLElement} */ (document.getElementById('app'));
 const host = /** @type {any} */ (window).claude;
@@ -65,6 +66,8 @@ async function start(saved) {
     const snap = screen && screen.snapshot ? screen.snapshot() : null;
     return snap ? { id, step: snap.step } : {};
   });
+  // everything is loaded by now: keep a copy so that the installed app opens with no connection
+  keepOffline();
   // Handle for tests and for poking at a lab from the console.
   /** @type {any} */ (window).chemlab = {
     get experiments() {

@@ -298,6 +298,54 @@ async function open(id, viewport = { width: 1440, height: 900 }) {
   await page.close();
 }
 
+/* 6. Installing: a manifest with icons, an install button, and a copy that opens with no connection. */
+{
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto(`${base}/`);
+  await page.waitForFunction(() => /** @type {any} */ (window).chemlab && /** @type {any} */ (window).chemlab.experiments.length > 0);
+  const man = await page.evaluate(async () => {
+    const l = /** @type {HTMLLinkElement} */ (document.querySelector('link[rel=manifest]'));
+    const m = await (await fetch(l.href)).json();
+    const icons = await Promise.all(m.icons.map(async (i) => (await fetch(new URL(i.src, l.href))).ok));
+    return { name: m.short_name, display: m.display, start: m.start_url, sizes: m.icons.map((i) => i.sizes).join(), maskable: m.icons.some((i) => i.purpose === 'maskable'), icons: icons.every(Boolean), touch: !!document.querySelector('link[rel=apple-touch-icon]') };
+  });
+  check('the page has an app manifest with icons a launcher can use', man.name === 'ChemLab' && man.display === 'standalone' && man.start === './' && /192x192/.test(man.sizes) && /512x512/.test(man.sizes) && man.maskable && man.icons && man.touch, JSON.stringify(man));
+  check('no install button until the browser offers to install', await page.locator('.install-btn').isHidden());
+  const asked = await page.evaluate(async () => {
+    const e = /** @type {any} */ (new Event('beforeinstallprompt', { cancelable: true }));
+    let prompted = 0;
+    e.prompt = () => { prompted++; };
+    e.userChoice = Promise.resolve({ outcome: 'accepted' });
+    window.dispatchEvent(e);
+    const b = /** @type {HTMLButtonElement} */ (document.querySelector('.install-btn'));
+    const shown = !b.hidden;
+    b.click();
+    await new Promise((f) => setTimeout(f, 50));
+    return { shown, held: e.defaultPrevented, prompted, after: b.hidden };
+  });
+  check('the install button appears with the offer and opens the browser dialog', asked.shown && asked.held && asked.prompted === 1 && asked.after, JSON.stringify(asked));
+  const kept = await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+    for (let i = 0; i < 150; i++) {
+      const n = (await (await caches.open('chemlab-1')).keys()).length;
+      if (n > 100) return n;
+      await new Promise((f) => setTimeout(f, 100));
+    }
+    return (await (await caches.open('chemlab-1')).keys()).length;
+  });
+  check('every file the app loaded is kept for offline use', kept > 100, `${kept} files`);
+  await ctx.setOffline(true);
+  await page.goto(`${base}/?lang=zh#acid-base-titration`);
+  await page.waitForSelector('.sheet.intro', { timeout: 15000 }).catch(() => {});
+  const off = await page.evaluate(() => ({ n: /** @type {any} */ (window).chemlab ? /** @type {any} */ (window).chemlab.experiments.length : 0, intro: !!document.querySelector('.sheet.intro'), lang: document.documentElement.lang }));
+  check('with no connection the app still opens, in the language asked for, on an experiment', off.n > 70 && off.intro && /zh/.test(off.lang), JSON.stringify(off));
+  check('no console errors (installing)', errors.length === 0, errors.join(' | '));
+  await ctx.close();
+}
+
 await browser.close();
 server.close();
 console.log(failed ? `\n${failed} check(s) failed` : '\nAll interaction checks passed');

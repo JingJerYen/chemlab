@@ -116,6 +116,7 @@ const UI = {
   warn: `<path d="M12 4l9 16H3z" ${line}/><path d="M12 10v4.500M12 17.200v.300" ${line}/>`,
   play: `<path d="M7 5l12 7-12 7z" fill="currentColor"/>`,
   stop: `<rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/>`,
+  download: `<path d="M12 4v11M7.500 10.500 12 15l4.500-4.500M5 19.500h14" ${line}/>`,
   search: `<circle cx="11" cy="11" r="6.500" ${line}/><path d="M16 16l4.500 4.500" ${line}/>`,
   atom: `<circle cx="12" cy="12" r="1.800" fill="currentColor"/><ellipse cx="12" cy="12" rx="9.500" ry="3.800" ${line}/><ellipse cx="12" cy="12" rx="9.500" ry="3.800" transform="rotate(60 12 12)" ${line}/><ellipse cx="12" cy="12" rx="9.500" ry="3.800" transform="rotate(120 12 12)" ${line}/>`,
   close: `<path d="M6 6l12 12M18 6L6 18" ${line}/>`,
