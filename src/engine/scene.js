@@ -917,7 +917,10 @@ export class Scene {
     g.font = `500 ${fs}px ${FONT}`;
     g.textAlign = 'center';
     g.textBaseline = 'middle';
+    // a knob on the bench front is worked where a second row of captions would lie
+    const taken = this.live.map((l) => (l.covers ? l.covers() : null)).filter(Boolean);
     for (const { str, cx, y, w } of this.layoutLabels(g, fs).list) {
+      if (taken.some((c) => Math.abs(cx - c.x) < c.r + w / 2 && Math.abs(y - c.y) < c.r + lh / 2)) continue;
       rr(g, cx - w / 2, y - lh / 2, w, lh, 5);
       g.fillStyle = 'rgba(10,18,26,0.62)';
       g.fill();

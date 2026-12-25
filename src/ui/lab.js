@@ -267,6 +267,8 @@ export function openLab(root, exp, opts) {
         disarm();
         clearPulse();
         root.classList.add('skilling');
+        // what the last step showed has been read by now, and lies over what is being worked
+        el.obs.classList.remove('show');
         renderDock();
         renderPads();
         renderBenchList();
@@ -504,7 +506,9 @@ export function openLab(root, exp, opts) {
   }, true);
 
   function toast(kind, text, ms = kind === 'bad' ? 2600 : 2000) {
-    el.toast.className = `toast show ${kind}`;
+    // a knob is worked at the foot of the picture: what is said goes to the top then
+    const low = !!runner && !!runner.session && runner.session.kind === 'heat';
+    el.toast.className = `toast show ${kind}${low ? ' high' : ''}`;
     el.toast.innerHTML = rich(text);
     clearTimeout(ui.toastTimer);
     // short: it lies over the bottom of the bench, where the next thing to pick up often is
@@ -1148,7 +1152,8 @@ export function openLab(root, exp, opts) {
           hasParticles ? tip('atom', tr('See the particles', '看看粒子'), tr('Open the Particles tab in the notebook to see what the atoms and ions are doing in the current step.', '打開筆記本裡的「粒子」分頁，可以看到目前這個步驟中，原子和離子發生了什麼變化。')) : null),
         h('button.btn.primary', { type: 'button', onclick: close }, tr('Got it', '知道了'))));
     el.coach.hidden = false;
-    /** @type {HTMLElement | null} */ ($('button', el.coach))?.focus();
+    // (the button is at the end of the card: focusing it must not scroll the beginning out of sight)
+    /** @type {HTMLElement | null} */ ($('button', el.coach))?.focus({ preventScroll: true });
   }
 
   function showIntro() {

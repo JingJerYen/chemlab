@@ -69,7 +69,12 @@ if (id !== 'home') {
 await page.waitForTimeout(900);
 const file = resolve(out || `shots/${id}-${step}.png`);
 await mkdir(dirname(file), { recursive: true });
-if (microOnly && id !== 'home') await page.locator('section.micro').screenshot({ path: file });
+if (microOnly && id !== 'home') {
+  // the particle view is the last tab of the notebook
+  await page.locator('.book [role="tab"]').last().click();
+  await page.waitForTimeout(600);
+  await page.locator('.tab-body .micro').screenshot({ path: file });
+}
 else if (benchOnly && id !== 'home') await page.locator('canvas.bench').screenshot({ path: file });
 else await page.screenshot({ path: file });
 console.log(file);

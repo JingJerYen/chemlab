@@ -38,10 +38,15 @@ which one comes next.
 
 On a phone the bench is worked sideways and is the whole screen: nothing scrolls. The shelf is on the left,
 the rack on the right, each one narrow column that scrolls up and down so that the bench keeps the width, the current step in the top bar, and the step list and the notebook slide in over the
-bench when asked for. When something has to be controlled by hand, its controls stand where the shelf and
-the rack were, under the thumb. Held upright, a phone only asks to be turned (a browser that allows it can
+bench when asked for. Only a question takes the right half of the screen, with number keys in the page so that
+the phone's own keyboard stays away. Held upright, a phone only asks to be turned (a browser that allows it can
 be sent full screen and locked sideways from there; an iPhone has to be turned by hand). Drag a bottle onto
-the apparatus with a finger, or tap the bottle and then tap the apparatus. Press and hold to run a burette.
+the apparatus with a finger, or tap the bottle and then tap the apparatus.
+
+Everything done by hand is done on the picture. The bench closes in on whatever is being worked, so that the
+tap, the bulb or the knob is large enough for a finger, and goes back to the whole bench afterwards. Two
+fingers (or the wheel) zoom at any time, dragging the empty bench moves the view, and a double tap on it shows
+everything again. In a titration one finger can hold the tap open while another shakes the flask.
 
 ![The catalog](docs/screenshots/catalog.png)
 
@@ -84,7 +89,8 @@ By field: 26 physical, 16 analytical, 16 organic, 12 inorganic, 8 general.
    the burner, run a burette into a flask one drop at a time, start and stop a stopwatch, weigh a crucible.
    The bench responds the way the real chemistry does: colours change, precipitates form and settle, gases
    bubble off, flames take the colour of the metal, crystals grow.
-3. **Particle view.** A second panel shows what the atoms, ions and molecules are doing at the same moment.
+3. **Particle view.** A tab in the notebook shows what the atoms, ions and molecules are doing in the current
+   step, for whoever wants to look.
 4. **Hints and feedback.** Hints come in stages (a nudge, then the method, then exactly what to do) and
    cost a few marks. A wrong move is refused with an explanation of why it is wrong in a real lab.
 5. **Lab notebook.** Observations, equations, recorded data and graphs build up as the student works.
@@ -100,14 +106,15 @@ handle it is graded and has consequences:
 
 | Operation | What the student controls | What goes wrong |
 |---|---|---|
-| Pouring a volume | a lever that tilts the bottle: the further over, the faster it runs | tilted right over, it splashes; far too much and the portion is thrown away |
-| Adding drops | one squeeze of the teat per drop | held down, it squirts in as a stream |
-| Weighing a solid | tip the spatula, then tap in the last grains | too far from the target and the balance will not accept it |
-| Pipettes, burettes, volumetric flasks | a magnified meniscus to bring onto the mark | liquid drawn into the pipette filler; a volumetric flask filled past the mark has to be remade |
-| Heating | the gas tap or hotplate dial, with the temperature lagging behind | too hot and the contents spit |
-| Pouring from one vessel into another | the tilt of the vessel | poured too fast, some is lost |
-| Stirring | circles drawn on a pad: the rod on the bench follows the hand | too slow mixes nothing; too hard throws liquid out |
-| Titrating | the tap, and swirling the flask (button, the S key or a click on the flask) | a flask left standing keeps its old colour, so the endpoint is overshot before it is seen |
+| Pouring a volume | the bottle or cylinder itself: press and hold to pour, drag away to tip it further | tilted right over, it splashes; far too much and the portion is thrown away |
+| Adding drops | the dropper: one tap, one drop | held down, it squirts in as a stream |
+| Weighing a solid | the spatula: hold it to tip, tap it for the last grains | too far from the target and the balance will not accept it |
+| Pipettes, burettes, volumetric flasks | the S and E valves of the pipette filler, the bottle and the tap, with the meniscus under a magnifying glass | liquid drawn into the pipette filler; a volumetric flask filled past the mark has to be remade |
+| Heating | the gas tap or hotplate dial, turned with a finger, with the temperature lagging behind | too hot and the contents spit |
+| Pouring from one vessel into another | the vessel: press and hold to tip it | poured too fast, some is lost |
+| Stirring | the rod: take hold of it and go round and round | too slow mixes nothing; too hard throws liquid out |
+| Setting a temperature or a volume | the knob of the bath, the handle of the piston | |
+| Titrating | the tap (hold to run, tap for a drop, drag to open it further) and the flask (shake it, or press S) | a flask left standing keeps its old colour, so the endpoint is overshot before it is seen |
 | Choosing a chemical | | the wrong one really goes in: the contents are contaminated, thrown away and replaced |
 
 Each operation is rated in the results. The hand button in the top bar switches to **guided** steps, where
@@ -161,7 +168,7 @@ node scripts/interact.mjs
 ```
 
 drives the interface with real mouse gestures (drag from the shelf, click to arm, hold the burette tap,
-type an answer) on desktop and phone-sized viewports.
+type an answer, zoom), and with the keyboard.
 
 ```bash
 node scripts/touch.mjs
@@ -174,7 +181,8 @@ node scripts/skills.mjs
 ```
 
 performs the hands-on operations with real mouse and touch input on a desktop and a phone, including each
-way of getting them wrong.
+way of getting them wrong. `interact.mjs` and `skills.mjs` run several parts side by side; name a part
+(`node scripts/skills.mjs stirring`) to run only that.
 
 Put `CHEMLAB_LANG=zh` in front of `scripts/playthrough.mjs`, `scripts/validate.mjs` or `scripts/shot.mjs`
 to run them in Chinese.

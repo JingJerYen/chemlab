@@ -64,7 +64,7 @@ Everything the student can read:
 - questions: `prompt`, every option, every feedback string, `solution`
 - recorded data: `label`, `recordAs`, and worded values (`value: tr('stays orange', '仍為橙色')`)
 - graphs and traces: `title`, `xLabel`, `yLabel`, series `name`
-- `micro.caption`, slider `label`s, `wrong[].say`
+- `micro.caption`, the `label` of a control, `wrong[].say`
 - word equations and words inside equations
 - text built by helper functions and template literals
 

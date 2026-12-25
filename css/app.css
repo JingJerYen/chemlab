@@ -300,6 +300,7 @@ strong, b { font-weight: 600; }
   font-size: 14px; line-height: 1.4; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
   transition: opacity 0.2s, transform 0.2s;
 }
+.toast.high { top: 12px; bottom: auto; }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 .toast.ok { border-left-color: #58d68d; }
 .toast.warn { border-left-color: #f2b45a; }
@@ -450,7 +451,7 @@ input[type="range"] { accent-color: var(--accent); width: 100%; }
 
 .guide { position: absolute; left: 10px; bottom: 8px; z-index: 4; display: flex; flex-wrap: wrap; gap: 4px 6px; max-width: calc(100% - 20px); pointer-events: none; }
 .guide[hidden] { display: none; }
-.guide:not([hidden]) ~ .toast { bottom: 46px; }
+.guide:not([hidden]) ~ .toast:not(.high) { bottom: 46px; }
 .guide span { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 4px; border-radius: 999px; background: rgba(14, 23, 30, 0.88); border: 1px solid #33485a; color: #9fb0bc; font: 500 12.5px/1.2 var(--f-body); }
 .guide b { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: #33485a; color: #e7eef2; font: 600 11px/1 var(--f-mono); }
 .guide span.on { border-color: #ff6fb3; color: #fff; }

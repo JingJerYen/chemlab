@@ -12,7 +12,7 @@ The full schema with comments is `src/types.d.ts`. Working examples that togethe
 | `experiments/hs/flame-tests.js` | tools (`use`), `tap`, burner flame tints, a step-generating helper function |
 | `experiments/hs/water-of-crystallisation.js` | `place` (drag apparatus), `measure`, `wait`, heating, replacing the particle view |
 | `experiments/hs/rate-thiosulfate.js` | `pour`, hands-on `timing` (stopwatch), `topView`, a `graph` with a fitted line |
-| `experiments/adv/boyles-law.js` | `controls` (sliders) with `set` steps, instrument readings driven by a function |
+| `experiments/adv/boyles-law.js` | `controls` (a handle or a knob) with `set` steps, instrument readings driven by a function |
 
 After adding a file run:
 
@@ -222,10 +222,10 @@ Each step has one `action` the student must perform, then `effects` that play, t
 | `measure` | clicks an instrument to read it | `item`; pair with `record` |
 | `pour` | drags one vessel onto another | `from`, `to`; set the new levels in `effects` |
 | `place` | drags an item onto another | `item`, `at`, `how?: 'in' | 'on'` (default: `in` when the target is a vessel, `on` otherwise) |
-| `wait` | presses a time-lapse button | `label` ('Wait 10 minutes') |
+| `wait` | presses the clock at the corner of the bench | `label` ('Wait 10 minutes') |
 | `choose` | answers a multiple-choice question | `prompt`, `options`, `answer` (index), `feedback?` (per wrong option) |
 | `input` | types a number | `prompt`, `answer` (number, or `(data) => number` using recorded values by label), `tolerance?` (relative, default 0.03), `unit?`, `solution` (worked answer) |
-| `set` | moves a slider to a value | `control`, `value`, `tolerance?` |
+| `set` | turns a knob or moves a handle on the apparatus to a value | `control`, `value`, `tolerance?` |
 | `titrate` | runs a burette by hand and judges the endpoint | see below |
 | `timing` | runs a stopwatch and stops it at an event | see below |
 
@@ -256,7 +256,8 @@ Rules of thumb:
 ### The camera follows the work
 
 While a step is carried out the bench view closes in on the apparatus it works on: everything the action
-names (`to`, `on`, `from`, `item`, `at`) and everything its `effects` change. Afterwards it goes back to
+names (`to`, `on`, `from`, `item`, `at`) and everything its `effects` change. A hands-on operation closes in
+further, on the part that is under the hand (the tap and the neck of the flask, the filler of the pipette). Afterwards it goes back to
 the whole bench, unless a question follows (the close-up stays while it is answered) or, in practice mode,
 the next step works on the same apparatus. So keep `effects` to the items that really change: an effect on
 something at the far end of the bench widens the close-up. Students can also zoom with two fingers or the
@@ -265,26 +266,27 @@ wheel, drag the empty bench to move, and double-tap it to see everything again.
 ### Hands-on technique comes from the step
 
 You do not write anything extra for the student to handle the apparatus: the engine reads the step
-(`src/engine/skills.js`) and opens the matching control. What it reads:
+(`src/engine/skills.js`) and puts the matching thing in the student's hand, on the drawing. No panel opens.
+What it reads:
 
 | The step says | The student gets |
 |---|---|
 | `add` a solution or liquid, `amount: '25 mL'` or `'about 40 mL'` | the bottle (or cylinder, or dropper) is held over the vessel: press and hold it on the bench to pour, drag away to pour faster, let go to stop; the amount and the target band are shown beside it |
-| `add` with `mode: 'pipette'`, or a volume written to a decimal place (`'25.0 mL'`) | a magnified meniscus to draw up and let down to the mark |
-| `add` with `amount: 'to 0.00 mL'`, `'to 250.0 mL'`, `'to the mark'` | the bulk goes in, then the meniscus is brought onto the mark |
-| `add` with `amount: '3 drops'`, `'a few drops'` | a dropper held over the vessel: the student taps it on the bench, one tap per drop (no panel opens) |
-| `add` a powder or solid, `amount: '2.00 g'`, `'about 2.5 g'` | a balance and a spatula |
-| `add` a powder or solid, `amount: '2 spatulas'` | one press per measure |
+| `add` with `mode: 'pipette'`, or a volume written to a decimal place (`'25.0 mL'`) | a pipette in a beaker of the stock: the S and E valves of its filler draw up and let down, with the meniscus under a magnifying glass |
+| `add` with `amount: 'to 0.00 mL'`, `'to 250.0 mL'`, `'to the mark'` | the bulk goes in, then the meniscus is brought onto the mark with the bottle (hold, or tap for a drop) and, on a burette, the tap |
+| `add` with `amount: '3 drops'`, `'a few drops'` | a dropper held over the vessel: one tap per drop |
+| `add` a powder or solid, `amount: '2.00 g'`, `'about 2.5 g'` | a spatula over the vessel: hold it to tip, tap it for a few grains; a balance under the vessel counts up |
+| `add` a powder or solid, `amount: '2 spatulas'` | one tap of the spatula per measure |
 | `pour` from one vessel into another | the vessel is held over the other: press and hold it on the bench to tip it, drag away to tip it further |
-| `use` of `glass-rod` or `stirrer` on a vessel, with "stir", "mix" or "dissolve" in the English title | a round pad to stir on; the rod on the bench follows the hand |
-| a `tap` or `use` whose effects switch a `burner`, `spiritBurner` or `hotplate` on | a gas tap or power dial and a temperature to hold in range |
+| `use` of `glass-rod` or `stirrer` on a vessel, with "stir", "mix" or "dissolve" in the English title | the rod itself, to take hold of and go round and round with |
+| a `tap` or `use` whose effects switch a `burner`, `spiritBurner` or `hotplate` on | the gas tap or power dial under the apparatus, to turn until the temperature stays in range |
 
-So write amounts the way the table shows and the right control appears. An amount the engine cannot
+So write amounts the way the table shows and the right operation follows. An amount the engine cannot
 read (`'1 strip'`, `'excess'`, `'2 × 10 mL'`) falls back to the one-click animation. The step's
 `effects` play when the operation succeeds. Words in the English title choose the heating range:
 "strongly" or "red heat" for a hot flame, "gently" or "warm" for a low one.
 
-`node scripts/skills.mjs` drives these controls with a real mouse and a real touch screen.
+`node scripts/skills.mjs` works all of them with a real mouse and a real touch screen.
 
 A `use` step that tops a volumetric flask up with a dropper gets the meniscus view with
 `action: { type: 'use', tool: 'dropper', on: 'vflask', skill: 'mark' }`.
@@ -420,13 +422,21 @@ action: {
 plots a live curve (gas volume, temperature, absorbance against time). Use `trace.append: true` with the same
 `title` to overlay several runs.
 
-### Sliders
+### Knobs and handles
+
+A value the student sets is a control on a piece of apparatus.
 
 ```js
 controls: [{ id: 'voltage', label: 'Voltage', min: 0, max: 12, step: 1, value: 0, unit: 'V',
+  on: 'psu',               // the item it belongs to: a knob appears under it
+  with: ['cell'],          // what else has to be in shot while it is turned
   apply: (v, api) => { api.set('psu', { reading: v.toFixed(1), on: v > 0 ? 1 : 0 }); api.set('cell', { bubbles: v / 12 }); } }],
 // a step: { title: 'Set the supply to 6 V', action: { type: 'set', control: 'voltage', value: 6 } }
 ```
+
+With `travel` (bench units from the lowest to the highest value) the control is a handle that is pulled up and
+down instead: the item's kind has to say where the handle is (`handle` in `src/engine/kinds.js`; the `piston` has
+one). In practice mode the value to set is shown beside it. Without `on`, a plain slider appears under the bench.
 
 ## The particle view
 

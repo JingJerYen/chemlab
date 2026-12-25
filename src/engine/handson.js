@@ -884,6 +884,10 @@ export function liveKnob(sc, id, o) {
       const c = at();
       return { x0: Math.min(x0 - 30, c.x - 170), x1: Math.max(x1 + 30, c.x + 170), top: top - 34, bottom: c.y + size() * 1.42 + 7 };
     },
+    /** Where captions would be in the way. */
+    covers() {
+      return this.show ? { ...at(), r: size() * 1.42 } : null;
+    },
     /** @param {CanvasRenderingContext2D} g */
     draw(g, t) {
       if (!this.show) return;
