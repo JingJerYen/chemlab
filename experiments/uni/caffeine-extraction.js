@@ -213,7 +213,7 @@ export default defineExperiment({
     },
     {
       title: tr('Remove the stopper and run off the lower layer into the flask', '取下瓶塞，把下層液體放入錐形瓶'),
-      detail: tr('Click the funnel to open the tap. Stop before the froth at the boundary reaches the tap. In the lab you would extract the tea with a second 20 cm³ of dichloromethane and combine the extracts.', '點一下分液漏斗來打開活栓。在交界處的泡沫流到活栓之前就要停下來。在實驗室裡，還會再用 20 cm³ 二氯甲烷萃取茶湯一次，並把兩次的萃取液合併。'),
+      detail: tr('Click the funnel. Take the stopper out first, then open the tap. Stop before the froth at the boundary reaches the tap. In the lab you would extract the tea with a second 20 cm³ of dichloromethane and combine the extracts.', '點一下分液漏斗。先拿掉瓶塞，再打開活栓。在交界處的泡沫流到活栓之前就要停下來。在實驗室裡，還會再用 20 cm³ 二氯甲烷萃取茶湯一次，並把兩次的萃取液合併。'),
       hints: [tr('The layer you want is the denser one.', '你要的是密度較大的那一層。')],
       action: { type: 'tap', item: 'funnel' },
       effects: [

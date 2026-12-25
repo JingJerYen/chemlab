@@ -179,7 +179,7 @@ export default defineExperiment({
     },
     {
       title: tr('Remove the stopper and run off the lower aqueous layer', '取下瓶塞，放出下層的水層'),
-      detail: tr('Click the funnel to open the tap. Slow down as the boundary nears the tap and close it just as the boundary reaches it.', '點一下分液漏斗以打開活栓。界面接近活栓時要放慢流速，界面一到活栓就立刻關上。'),
+      detail: tr('Click the funnel. Take the stopper out first, then open the tap. Slow down as the boundary nears the tap and close it just as the boundary reaches it.', '點一下分液漏斗。先拿掉瓶塞，再打開活栓。界面接近活栓時要放慢流速，界面一到活栓就立刻關上。'),
       hints: [tr('The denser layer is at the bottom. Which liquid has the higher density, water or the ester?', '密度較大的液層在下面。水和酯，哪一個的密度比較大？')],
       action: { type: 'tap', item: 'funnel' },
       effects: [

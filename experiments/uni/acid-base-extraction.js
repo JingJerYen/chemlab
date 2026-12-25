@@ -159,7 +159,7 @@ export default defineExperiment({
     },
     {
       title: tr('Remove the stopper and run off the lower aqueous layer', '取下瓶塞，放出下層的水層'),
-      detail: tr('Click the funnel to open the tap. Close it as the boundary reaches the tap. In the lab you would extract once more with fresh sodium hydroxide and combine the two extracts.', '點一下分液漏斗以打開活栓。界面一到活栓就關上。在實驗室中，你還會用新的氫氧化鈉溶液再萃取一次，並把兩次的萃取液合併。'),
+      detail: tr('Click the funnel. Nothing runs until the stopper is out. Open the tap, and close it as the boundary reaches the tap. In the lab you would extract once more with fresh sodium hydroxide and combine the two extracts.', '點一下分液漏斗。瓶塞沒拿掉，液體流不下來。打開活栓，界面一到活栓就關上。在實驗室中，你還會用新的氫氧化鈉溶液再萃取一次，並把兩次的萃取液合併。'),
       action: { type: 'tap', item: 'funnel' },
       effects: [
         { on: 'funnel', set: { stopper: 0 }, over: 0.2 },

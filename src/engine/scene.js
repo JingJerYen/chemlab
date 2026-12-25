@@ -336,6 +336,7 @@ export class Scene {
     this.pulses.clear();
     this.focus = null;
     this.zoom = null;
+    this.dabs = {};
     for (const def of defs) {
       const kind = KINDS[def.kind];
       if (!kind) {

@@ -104,6 +104,8 @@ from memory.
 A step is not finished by clicking the right bottle. The student handles the apparatus, and how well they
 handle it is graded and has consequences:
 
+![Shaking a separating funnel on a phone: the pressure builds up until the tap is pressed](docs/screenshots/funnel.png)
+
 | Operation | What the student controls | What goes wrong |
 |---|---|---|
 | Pouring a volume | the bottle or cylinder itself: press and hold to pour, drag away to tip it further | tilted right over, it splashes; far too much and the portion is thrown away |
@@ -113,7 +115,13 @@ handle it is graded and has consequences:
 | Heating | the gas tap or hotplate dial, turned with a finger, with the temperature lagging behind | too hot and the contents spit |
 | Pouring from one vessel into another | the vessel: press and hold to tip it | poured too fast, some is lost |
 | Stirring | the rod: take hold of it and go round and round | too slow mixes nothing; too hard throws liquid out |
-| Setting a temperature or a volume | the knob of the bath, the handle of the piston | |
+| Shaking a separating funnel | the funnel in the hand, shaken up and down, and its tap to let the gas out | never vented, the pressure blows the stopper out; shaken too hard, a gentle wash turns into an emulsion |
+| Running a layer off | the stopper, then the tap: hold it to run, let go to stop | closed too late, the upper layer follows and it all goes back into the funnel; a column that runs dry has to be packed again |
+| Mixing in a closed vessel | the volumetric flask, turned upside down and back ten times; the tube, shaken; the flask, swirled (the vanadium solution changes colour as far as it has been swirled) | too few turns and it is not mixed; an open flask swirled too hard splashes |
+| Rinsing | the wash bottle: hold it to squirt, drag it over every part | too much water washes the product away |
+| Splints, flame tests, test paper | the splint, the wire loop or the glass rod, brought to its place | taken away too soon, there is nothing to be sure of: a flame is coloured only while the loop is in it |
+| Chromatography | the pencil along the ruler, the capillary on its cross | touched too long, the spot is large and runs as a smear; on the wrong cross, two samples mix |
+| Setting a temperature or a volume | the knob of the bath, the handle of the piston, the collar of the burner | |
 | Titrating | the tap (hold to run, tap for a drop, drag to open it further) and the flask (shake it, or press S) | a flask left standing keeps its old colour, so the endpoint is overshot before it is seen |
 | Choosing a chemical | | the wrong one really goes in: the contents are contaminated, thrown away and replaced |
 

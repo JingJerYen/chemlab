@@ -97,7 +97,7 @@ export default defineExperiment({
     },
     {
       title: tr('Swirl the flask until the tablets have dissolved', '搖晃錐形瓶，直到藥錠溶解'),
-      detail: tr('Click the flask to swirl it.', '點一下錐形瓶來搖晃它。'),
+      detail: tr('Click the flask and swirl it until no solid is left.', '點一下錐形瓶，搖晃到看不見固體為止。'),
       action: { type: 'tap', item: 'flask' },
       effects: [
         { on: 'flask', set: { stir: 1 }, over: 0.3 },

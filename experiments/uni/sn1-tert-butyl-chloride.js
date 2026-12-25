@@ -146,7 +146,7 @@ export default defineExperiment({
     },
     {
       title: tr('Remove the stopper and run off the lower acid layer', '取下瓶塞，放出下層的酸層'),
-      detail: tr('Click the funnel to open the tap. Close it just as the boundary reaches the tap.', '點一下分液漏斗以打開活栓。界面一到活栓就立刻關上。'),
+      detail: tr('Click the funnel. Take the stopper out first, then open the tap. Close it just as the boundary reaches the tap.', '點一下分液漏斗。先拿掉瓶塞，再打開活栓。界面一到活栓就立刻關上。'),
       action: { type: 'tap', item: 'funnel' },
       effects: [
         { on: 'funnel', set: { stopper: 0 }, over: 0.2 },

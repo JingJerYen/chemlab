@@ -17,7 +17,7 @@ export const STATE0 = {
   on: 0, flameColor: '', air: 1,
   reading: '', unit: '', flow: 0,
   receiverLevel: 0, receiverColor: C.water, pour: 0, pourColor: C.water, residue: 0, residueColor: '#f4f4f2',
-  plunger: 0, collected: 0, gasL: 0, gasR: 0, front: 0,
+  plunger: 0, collected: 0, gasL: 0, gasR: 0, front: 0, ruled: 1, marked: 0,
   deposit: 0, depositColor: '#c0703a', erode: 0,
   visible: 1, label: '', dx: 0, dy: 0, tilt: 0,
   // a piece of metal skating about on the surface: size 0–1, and how wildly it darts (0–1)
@@ -713,6 +713,26 @@ export function vesselBack(g, v, s) {
 }
 
 /**
+ * A rubber stopper in the mouth of a vessel (measured from the vessel's foot), or so far out of it.
+ * @param {CanvasRenderingContext2D} g @param {any} v @param {number} [out]
+ */
+export function bung(g, v, out = 0) {
+  const { rTop, hTop } = v;
+  g.beginPath();
+  g.moveTo(-rTop - 2.5, -hTop - 8 - out);
+  g.lineTo(rTop + 2.5, -hTop - 8 - out);
+  g.lineTo(rTop - 2, -hTop + 9 - out);
+  g.lineTo(-rTop + 2, -hTop + 9 - out);
+  g.closePath();
+  const gr = g.createLinearGradient(-rTop, 0, rTop, 0);
+  gr.addColorStop(0, '#5e2f22');
+  gr.addColorStop(0.4, '#a65a3c');
+  gr.addColorStop(1, '#4c241a');
+  g.fillStyle = gr;
+  g.fill();
+}
+
+/**
  * Contents, glass, highlights and whatever is happening above the mouth.
  * @param {CanvasRenderingContext2D} g
  * @param {Vessel} v
@@ -795,20 +815,7 @@ export function vesselFront(g, v, s, fx, t, seed) {
   }
 
   // bung or lid
-  if (s.stopper > 0.5) {
-    g.beginPath();
-    g.moveTo(-rTop - 2.5, -hTop - 8);
-    g.lineTo(rTop + 2.5, -hTop - 8);
-    g.lineTo(rTop - 2, -hTop + 9);
-    g.lineTo(-rTop + 2, -hTop + 9);
-    g.closePath();
-    const gr = g.createLinearGradient(-rTop, 0, rTop, 0);
-    gr.addColorStop(0, '#5e2f22');
-    gr.addColorStop(0.4, '#a65a3c');
-    gr.addColorStop(1, '#4c241a');
-    g.fillStyle = gr;
-    g.fill();
-  }
+  if (s.stopper > 0.5) bung(g, v);
   if (s.lid > 0.5) {
     const wide = rTop + 7;
     g.fillStyle = v.material === 'glass' || !v.material ? 'rgba(214,236,250,0.55)' : '#eef1f3';

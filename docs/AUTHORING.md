@@ -136,7 +136,7 @@ waterBath 228×100. Use `scale` for a smaller or larger version (a 100 mL beaker
 | `buchner` | Vacuum filtration. Same keys as `filtration`, plus `on` (vacuum). |
 | `hofmann` | Hofmann voltameter with two electrodes. `gasL`, `gasR` 0..1, `bubbles`, `level`, `color`. `props: { capacity: 40 }` (mL shown at full). |
 | `column` | Chromatography column on a stand; put a beaker or flask at the same x to collect. `props: { bands: [{ color, rf }] }`, state `front` 0..1 (how far the bands have run), `flow`, `level`. |
-| `paper` | Chromatography paper or TLC plate. `props: { spots: [{ x: -0.6, color, rf }, { x: 0, parts: [{ color, rf }, { color, rf }], label: 'M' }] }` with `x` from -1 to 1 across the sheet; `plate: true` for a TLC plate; `uv: true` hides spots until `glow` is set. State `front` 0..1. Can be dragged, e.g. `place` it `in` a beaker of solvent. |
+| `paper` | Chromatography paper or TLC plate. `props: { spots: [{ x: -0.6, color, rf }, { x: 0, parts: [{ color, rf }, { color, rf }], label: 'M' }] }` with `x` from -1 to 1 across the sheet; `plate: true` for a TLC plate; `uv: true` hides spots until `glow` is set. A spot with no `color` is a pencil cross with nothing on it yet. State `front` 0..1; `ruled` 0..1 (how much of the baseline and its crosses is drawn, 1 unless the step that rules it starts from `state: { ruled: 0 }`); `marked` 0..1 (the line along the solvent front). Can be dragged, e.g. `place` it `in` a beaker of solvent. |
 | `gasSyringe` | On its own stand (leave `y` at 0). `plunger` 0..1, `props: { capacity: 100 }` (mL). Connect with a `tube`. |
 | `gasCollect` | Trough with an inverted measuring cylinder. `collected` 0..1, `bubbles`, `gasColor`. `props: { capacity: 100 }`. Connect with a `tube`. |
 | `piston` | Gas trapped under a piston. `plunger` 0..1 (height), `temp`, `on` (heating), `props: { n: 24, weights: 0 }`. |
@@ -279,7 +279,23 @@ What it reads:
 | `add` a powder or solid, `amount: '2 spatulas'` | one tap of the spatula per measure |
 | `pour` from one vessel into another | the vessel is held over the other: press and hold it on the bench to tip it, drag away to tip it further |
 | `use` of `glass-rod` or `stirrer` on a vessel, with "stir", "mix" or "dissolve" in the English title | the rod itself, to take hold of and go round and round with |
-| a `tap` or `use` whose effects switch a `burner`, `spiritBurner` or `hotplate` on | the gas tap or power dial under the apparatus, to turn until the temperature stays in range |
+| a `tap` or `use` whose effects switch a `burner`, `spiritBurner`, `hotplate`, `distillation` or `reflux` on, and leave it on | the gas tap or power dial under the apparatus, to turn until the temperature stays in range |
+| a `tap` on a `burner` whose effects open its air hole (`air`) | the collar, to turn |
+| a `use` of `stopper` (or a `tap`) on a `sepFunnel`, with "shake" or "invert" | the funnel upside down in the hand, to shake up and down, and its tap to let the gas out; with "gently" in the title, shaking hard makes an emulsion |
+| a `use` of `stopper` on a `volumetric`, with "invert" | the flask, to turn upside down and back ten times |
+| a `tap` on a `testTube` or `boilingTube` with "shake", or on a `flask` with "swirl" or "shake" | the vessel, to shake or swirl |
+| a `wait` whose title begins with "Swirl" or "Keep swirling" and whose effects set `stir` on one vessel | that vessel, to swirl: the other effects follow the hand |
+| a `tap` on a `sepFunnel` or `column` whose effects set its `flow` | the stopper to take out first (when the effects set `stopper` to 0), then the tap; the levels the effects end on are where it has to be closed |
+| a `use` of `wash-bottle` | the bottle, to squirt with and move until every part has been rinsed; with "a little" in the title, too much water is a slip |
+| a `use` of `splint-lit`, `splint-glow` or `loop` | the splint or the loop, to bring to its place; a stoppered tube has its bung taken out first. A `flameColor` on a burner lasts as long as the loop is in the flame |
+| a `use` of a test paper, with "damp" or "hold" | the paper, to hold in the gas |
+| a `use` of a test paper, without those words | a glass rod, to dip in the solution and touch to the paper |
+| a `use` of a tool with the id `pestle` | the pestle, to go round and round with |
+| a `use` of `pencil` on a `paper` | the pencil, to draw along a ruler: the baseline, or the solvent front once `front` is above 0 |
+| an `add` or `use` on a `paper` with `lane: 'A'` in the action | a capillary, to touch for a moment to the cross with that label (`dabs: 2` for two touches, drying in between). A spot left to spread stays large and runs as a smear |
+
+Shaking, draining, rinsing, grinding and turning a collar do not play the step's `effects` by the clock: the
+bench is where the effects would have it for as far as the hand has got, and stops when the hand stops.
 
 So write amounts the way the table shows and the right operation follows. An amount the engine cannot
 read (`'1 strip'`, `'excess'`, `'2 × 10 mL'`) falls back to the one-click animation. The step's

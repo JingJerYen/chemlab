@@ -418,7 +418,9 @@ part('installing', async (check) => {
   await ctx.close();
 });
 
-failed += await sideBySide(args.length ? parts.filter((p) => args.some((a) => p.name.includes(a))) : parts);
+// (not `failed += await …`: that adds to the count as it stood before the parts ran)
+const broken = await sideBySide(args.length ? parts.filter((p) => args.some((a) => p.name.includes(a))) : parts);
+failed += broken;
 
 await browser.close();
 server.close();

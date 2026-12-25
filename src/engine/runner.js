@@ -29,9 +29,10 @@ const SMALL = new Set(['testTube', 'boilingTube', 'vial', 'cuvette', 'watchGlass
  * @param {any} a an add action
  * @param {{form: string}} r
  * @param {string} [kind] the kind of apparatus it goes into
- * @returns {'bottle' | 'dropper' | 'pipette' | 'cylinder' | 'spatula' | 'tweezers'}
+ * @returns {'bottle' | 'dropper' | 'pipette' | 'cylinder' | 'spatula' | 'tweezers' | 'capillary'}
  */
 export function viaFor(a, r, kind) {
+  if (a.lane) return 'capillary';
   const how = a.mode || r.form;
   const amt = parseAmount(a.amount);
   if (how === 'gas') return 'bottle';
@@ -46,7 +47,7 @@ export function viaFor(a, r, kind) {
 }
 
 /** What each of them can pick up. */
-export const CARRIES = { dropper: 'wet', pipette: 'wet', cylinder: 'wet', spatula: 'dry', tweezers: 'dry' };
+export const CARRIES = { capillary: 'wet', dropper: 'wet', pipette: 'wet', cylinder: 'wet', spatula: 'dry', tweezers: 'dry' };
 
 /** Compact key for a performed action, used by WrongRule patterns. */
 export function actionKey(p) {
@@ -353,6 +354,8 @@ export class Runner {
     // during a titration a click on the flask swirls it
     if (this.session && this.session.kind === 'titrate' && p.type === 'tap' && p.item === this.session.a.flask) return this.session.swirl(), true;
     const st = this.step;
+    // a flask to be swirled for some minutes is simply taken hold of
+    if (p.type === 'tap' && this.swirls && [p.item, ...(p.also || [])].includes(this.swirls)) return void (await this.doWait()), true;
     const cands = this.candidates(p);
     const hit = cands.find((c) => this.matches(st.action, c));
     if (hit) {
@@ -443,6 +446,9 @@ export class Runner {
     return 'open';
   }
 
+  /** What clings to the wire loop between picking it up and the flame. @type {any} */
+  onLoop = null;
+
   /** Throw away what was drawn up and take the beaker off the bench. */
   dropDrawn() {
     const d = this.drawn;
@@ -490,7 +496,7 @@ export class Runner {
   /**
    * A hands-on operation has been judged.
    * @param {any} s the skill
-   * @param {{grade: 'great' | 'ok' | 'bad', say: string, actual: string}} v
+   * @param {import('./skill.js').Verdict} v
    */
   skillDone(s, v) {
     const st = s.st;
@@ -502,7 +508,7 @@ export class Runner {
       this.emit('mistake', {});
       if (s.fails < 2) {
         s.fails++;
-        this.toast('bad', tr(`${v.say} That portion is thrown away: do this step again with a fresh one.`, `${v.say}這一份只能倒掉：換一份新的，把這個步驟重做一次。`));
+        this.toast('bad', v.say + (v.again || tr(' That portion is thrown away: do this step again with a fresh one.', '這一份只能倒掉：換一份新的，把這個步驟重做一次。')));
         s.reset();
         this.emit('skill', s);
         return;
@@ -546,13 +552,18 @@ export class Runner {
     }
     let fired = !!s.fired;
     let end = s.end || 0;
-    let firedAt = sc.time;
+    let firedAt = s.firedAt || sc.time;
     const fire = () => {
       if (fired) return;
       fired = true;
       firedAt = sc.time;
       end = this.applyEffects(st.effects);
     };
+    if (spec.then === 'done' && !s.firedAt) {
+      // the hand has already taken everything where the step leaves it
+      await sc.wait(s.end || 0.3);
+      return void this.completeStep(st, { note: s.note });
+    }
     if (spec.then === 'animate') {
       const r = this.reagents.get(a.reagent);
       if (r) {
@@ -838,6 +849,18 @@ export class Runner {
     return via === 'bottle' ? null : [...this.tools.values()].find((t) => t.icon === via) || null;
   }
 
+  /**
+   * What a tool on the rack can take from a bottle: 'wet', 'dry', or null. One that hangs there filled already
+   * (a capillary of a sample, a dropper of distillate) is not dipped into anything else.
+   * @param {{id: string, icon: string} | null | undefined} t
+   * @returns {string | null}
+   */
+  carries(t) {
+    const what = t ? /** @type {Record<string, string>} */ (CARRIES)[t.icon] : null;
+    if (!t || !what) return null;
+    return t.id === t.icon || this.exp.steps.some((s) => s.action.type === 'add' && this.viaOf(s.action) === t.icon) ? what : null;
+  }
+
   /** How the reagent is seen going in. @param {any} a */
   howOf(a) {
     const r = this.reagents.get(a.reagent);
@@ -871,6 +894,7 @@ export class Runner {
       case 'place':
         return { text: tr(`Drag the ${b(sc.nameOf(a.item))} onto the ${b(sc.nameOf(a.at))}.`, zh`把${b(sc.nameOf(a.item))}拖到${b(sc.nameOf(a.at))}上。`), items: [a.item, a.at], shelf: null };
       case 'wait':
+        if (this.swirls) return { text: tr(`Click the ${b(sc.nameOf(this.swirls))} on the bench and swirl it by hand.`, zh`點一下實驗桌上的${b(sc.nameOf(this.swirls))}，親手搖晃它。`), items: [this.swirls], shelf: null };
         return { text: tr(`Press the ${b(a.label)} clock at the corner of the bench.`, zh`按一下實驗桌角落的時鐘：${b(a.label)}。`), items: [], shelf: null };
       case 'choose':
         return { text: tr(`The answer is: ${b(a.options[a.answer])}`, `答案是：${b(a.options[a.answer])}`), items: [], shelf: null };
@@ -910,10 +934,18 @@ export class Runner {
 
   /* ---------------------------------------------------------------- dock actions */
 
+  /** The vessel to be swirled by hand in a step that would otherwise be a wait, if this is one. @returns {string | null} */
+  get swirls() {
+    const st = this.step;
+    const spec = !this.done && st && st.action.type === 'wait' && this.handsOn ? skillFor(this, st) : null;
+    return spec ? spec.id : null;
+  }
+
   async doWait() {
     const st = this.step;
-    if (this.busy || this.done || st.action.type !== 'wait') return;
+    if (this.busy || this.done || st.action.type !== 'wait' || (this.session && this.session.skill)) return;
     this.closeIn(st);
+    if (this.swirls && !this.scene.instant) return void this.openSkill(st, skillFor(this, st));
     this.setBusy(true);
     let end = 0;
     const t0 = this.scene.time;
@@ -1082,7 +1114,11 @@ export class Runner {
       return;
     }
     switch (a.type) {
-      case 'wait': return void (await this.doWait());
+      case 'wait': {
+        await this.doWait();
+        if (this.session && this.session.skill) await this.session.auto();
+        return;
+      }
       case 'choose': return void (await this.answer(a.answer));
       case 'input': return void (await this.submit(this.expected(a)));
       case 'set': return void (await this.setControl(a.control, a.value, true));

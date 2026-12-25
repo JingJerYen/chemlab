@@ -510,7 +510,427 @@ part('stopwatch and clock', async (check) => {
   await w.ctx.close();
 });
 
-/* 11. What was measured carries through. */
+/* 11. A separating funnel in the hand: shaken and vented, then the lower layer run off. */
+/** The operation just worked is over: its step is done. */
+const over = () => !skill();
+for (const phone of DEVICES) {
+  const tag = nameOf(phone);
+  part(`${tag}: separating funnel`, async (check) => {
+    const t = await open('sn1-tert-butyl-chloride', { phone });
+    check(`${tag}: a stoppered funnel is taken into the hand, tap within reach`, (await t.until('shake')) && (await t.grips()).join() === 'vent,shake', (await t.grips()).join());
+    const a = await t.S();
+    await t.still();
+    check(`${tag}: the view closes in on the funnel`, (await t.zoomed()) > 1.2, `${(await t.zoomed()).toFixed(1)} times larger`);
+    if (phone) {
+      // both hands: the tap held open while the funnel is shaken
+      await t.down(await t.where('vent'), 2);
+      await t.rattle('shake', () => skill().slips > 0);
+      await t.up(2);
+      check(`${tag}: shaking with the tap open sprays out of the stem`, /tap is open/i.test(await t.toast()), await t.toast());
+      await t.when(() => !skill().venting);
+    }
+    let vents = 0;
+    for (let i = 0; i < 12 && (await t.S()).index === a.index && !(await t.page.evaluate(() => !!skill()?.out)); i++) {
+      if ((await t.S()).p < 1) await t.rattle('shake', () => !skill() || skill().gas > 0.62 || skill().p >= 1);
+      if (i === 1) await t.shot(`${tag}-funnel-shaken`);
+      if (await t.page.evaluate(() => !!skill() && !skill().out && skill().gas > 0.08)) {
+        await t.hold('vent', () => !skill() || skill().gas < 0.03);
+        vents++;
+      }
+    }
+    await t.settle(a.index + 1);
+    let s = await t.S();
+    check(`${tag}: shaken and vented in good time, the funnel goes back to its ring`, s.index === a.index + 1 && vents >= 2 && s.fails === 0 && s.tech[s.tech.length - 1] === (phone ? 'ok' : 'great'), `vented ${vents} times, grades ${s.tech.join(',')}`);
+
+    check(`${tag}: the stopper is in the way of running a layer off`, (await t.until('drain')) && (await t.grips()).join() === 'stopper', (await t.grips()).join());
+    const b = await t.S();
+    await t.tap('stopper');
+    await t.when(() => /** @type {any} */ (window).chemlab.screen.scene.grips.some((/** @type {any} */ g) => g.id === 'tap'));
+    await t.hold('tap', () => skill().p > 0.55, { away: 70 });
+    await t.shot(`${tag}-funnel-drain`);
+    s = await t.S();
+    const left = await t.page.evaluate(() => skill().it.s.level);
+    await t.page.waitForTimeout(250);
+    check(`${tag}: letting go of the tap stops the flow part of the way down`, s.index === b.index && Math.abs((await t.S()).p - s.p) < 0.05 && left > 0.02, `${Math.round(s.p * 100)} % run off`);
+    await t.hold('tap', () => skill().p >= 0.972);
+    await t.settle(b.index + 1);
+    s = await t.S();
+    check(`${tag}: closed at the boundary, the layers are cleanly parted`, s.index === b.index + 1 && s.tech[s.tech.length - 1] === 'great', `grades ${s.tech.join(',')}, score ${s.score}`);
+    check(`${tag}: separating funnel: no errors`, t.errors.length === 0, t.errors.slice(0, 2).join(' | '));
+    await t.ctx.close();
+  });
+}
+part('a separating funnel handled badly', async (check) => {
+  const t = await open('sn1-tert-butyl-chloride');
+  await t.until('shake');
+  const a = await t.S();
+  await t.rattle('shake', () => !!skill().out);
+  await t.shot('desktop-funnel-blown');
+  await t.when(() => skill().fails > 0);
+  let s = await t.S();
+  check('a funnel that is never vented blows its stopper out', s.index === a.index && s.score === a.score - 6 && /stopper blows out/.test(await t.toast()), await t.toast());
+  check('and is filled again to start over', s.p === 0 && (await t.grips()).join() === 'vent,shake');
+  await t.page.evaluate(() => skill().auto());
+  await t.until('drain');
+  const b = await t.S();
+  await t.tap('stopper');
+  await t.when(() => /** @type {any} */ (window).chemlab.screen.scene.grips.some((/** @type {any} */ g) => g.id === 'tap'));
+  await t.hold('tap', () => skill().fails > 0, { away: 110 });
+  s = await t.S();
+  check('a tap left open lets the upper layer through: it is poured back and run off again', s.index === b.index && s.p < 0.05 && s.score === b.score - 6 && /Pour it all back/.test(await t.toast()), await t.toast());
+  await t.hold('tap', () => skill().p > 0.88, { away: 30 });
+  await t.page.waitForTimeout(300);
+  await t.pad('ok');
+  await t.settle(b.index + 1);
+  s = await t.S();
+  check('stopping early leaves some of the layer behind: accepted, marked down', s.index === b.index + 1 && s.tech[s.tech.length - 1] === 'ok');
+  // the second shaking has to be gentle
+  await t.until('shake');
+  await t.rattle('shake', () => skill().slips > 0, { hz: 4.5, far: 80 });
+  check('a wash that has to be shaken gently is beaten into an emulsion', /emulsion/.test(await t.toast()), await t.toast());
+  check('separating funnel, badly: no errors', t.errors.length === 0, t.errors.slice(0, 2).join(' | '));
+  await t.ctx.close();
+});
+part('a chromatography column', async (check) => {
+  const t = await open('column-chromatography-pigments');
+  check('the tap of the column is what is held', (await t.until('drain')) && (await t.grips()).join() === 'tap');
+  const a = await t.S();
+  await t.hold('tap', () => skill().fails > 0, { away: 110 });
+  check('a column that runs dry is packed again', (await t.S()).p < 0.05 && /cracks/.test(await t.toast()), await t.toast());
+  await t.hold('tap', () => skill().p > 0.7, { away: 60 });
+  await t.hold('tap', () => skill().p >= 0.972);
+  await t.settle(a.index + 1);
+  const s = await t.S();
+  check('stopped at the sand', s.index === a.index + 1 && s.tech[s.tech.length - 1] === 'great', `grades ${s.tech.join(',')}`);
+  check('column: no errors', t.errors.length === 0, t.errors.slice(0, 2).join(' | '));
+  await t.ctx.close();
+});
+
+/* 12. Mixing in the hand: a volumetric flask turned over, a tube shaken, a flask swirled, tablets ground. */
+for (const phone of DEVICES) {
+  const tag = nameOf(phone);
+  part(`${tag}: inverting a volumetric flask`, async (check) => {
+    const t = await open('standard-solution', { phone });
+    check(`${tag}: the stoppered flask is taken into the hand`, (await t.until('shake')) && (await t.grips()).join() === 'shake');
+    const a = await t.S();
+    await t.rattle('shake', () => skill().n >= 3, { hz: 1.1, far: 60 });
+    await t.shot(`${tag}-flask-inverted`);
+    if (!phone) {
+      await t.pad('ok');
+      check('three inversions are not enough', (await t.S()).index === a.index && /Only \d/.test(await t.toast()), await t.toast());
+    }
+    await t.rattle('shake', () => !skill() || !!skill().out, { hz: 1.1, far: 60 });
+    await t.settle(a.index + 1);
+    const s = await t.S();
+    check(`${tag}: ten inversions mix it`, s.index === a.index + 1 && s.tech[s.tech.length - 1] === 'great');
+    check(`${tag}: inverting: no errors`, t.errors.length === 0, t.errors.slice(0, 2).join(' | '));
+    await t.ctx.close();
+  });
+}
+part('grinding, swirling and shaking a tube', async (check) => {
+  let t = await open('redox-titration-permanganate');
+  check('tablets are ground with the pestle', (await t.until('grind')) && (await t.grips()).join() === 'rod');
+  let a = await t.S();
+  await t.circle('rod', 1.2, () => skill().p > 0.5);
+  await t.shot('desktop-grind');
+  await t.circle('rod', 1.2, () => !skill() || skill().p >= 1);
+  await t.settle(a.index + 1);
+  check('ground to a powder', (await t.S()).index === a.index + 1);
+
+  check('a flask is swirled by its neck', (await t.until('shake')) && (await t.grips()).join() === 'shake');
+  a = await t.S();
+  await t.rattle('shake', () => skill().slips > 0, { side: true, hz: 4.5, far: 80 });
+  check('swirled too hard, it splashes out of the open mouth', /splashes out/.test(await t.toast()), await t.toast());
+  await t.rattle('shake', () => !skill() || skill().p >= 1, { side: true, hz: 1.6, far: 26 });
+  await t.settle(a.index + 1);
+  let s = await t.S();
+  check('and then takes a note in the results', s.index === a.index + 1 && s.tech[s.tech.length - 1] === 'ok');
+  check('grinding and swirling: no errors', t.errors.length === 0, t.errors.slice(0, 2).join(' | '));
+  await t.ctx.close();
+
+  t = await open('saponification-soap');
+  check('a tube is shaken in the hand', (await t.until('shake')) && (await t.grips()).join() === 'shake');
+  a = await t.S();
+  await t.rattle('shake', () => !skill() || skill().p >= 1);
+  await t.settle(a.index + 1);
+  s = await t.S();
+  check('until the soap lathers', s.index === a.index + 1 && s.tech[s.tech.length - 1] === 'great');
+  check('shaking a tube: no errors', t.errors.length === 0, t.errors.slice(0, 2).join(' | '));
+  await t.ctx.close();
+});
+
+part('a reaction that goes as far as it is swirled', async (check) => {
+  const t = await open('vanadium-oxidation-states', { phone: true });
+  await t.upTo('wait');
+  const colour = () => t.page.evaluate(() => /** @type {any} */ (window).chemlab.screen.scene.item('flask').s.color.slice(0, 3));
+  const start = await colour();
+  let a = await t.S();
+  const f = await t.item('flask');
+  await t.page.touchscreen.tap(f.x, f.y);
+  await t.when(() => !!skill());
+  check('touching the flask takes it into the hand: no clock to press', (await t.S()).kind === 'shake' && (await t.grips()).join() === 'shake');
+  await t.rattle('shake', () => skill().p > 0.5, { side: true, hz: 1.6, far: 26 });
+  // (the liquid goes on turning for a moment)
+  await t.page.waitForTimeout(1100);
+  const half = await colour();
+  await t.page.waitForTimeout(500);
+  check('the colour stops changing when the hand stops', (await colour()).every((x, i) => Math.abs(x - half[i]) < 3) && (await t.S()).index === a.index, half.map(Math.round).join());
+  await t.shot('phone-vanadium');
+  await t.rattle('shake', () => !skill() || skill().p >= 1, { side: true, hz: 1.6, far: 26 });
+  await t.settle(a.index + 1);
+  const end = await colour();
+  let s = await t.S();
+  check('green goes to blue as far as it has been swirled', s.index === a.index + 1 && s.tech[s.tech.length - 1] === 'great' && end[2] > start[2] + 20 && half[2] > start[2] && half[2] < end[2], `${start.map(Math.round)} → ${half.map(Math.round)} → ${end.map(Math.round)}`);
+  await t.upTo('wait');
+  a = await t.S();
+  await t.pad('wait');
+  await t.when(() => !!skill());
+  await t.rattle('shake', () => skill().slips > 0, { side: true, hz: 4.5, far: 80 });
+  check('too hard, and the plug gets wet', /wets the plug/.test(await t.toast()), await t.toast());
+  s = await t.S();
+  check('swirled: no errors', s.index === a.index && t.errors.length === 0, t.errors.slice(0, 2).join(' | '));
+  await t.ctx.close();
+});
+
+/* 13. The wash bottle. */
+for (const phone of DEVICES) {
+  const tag = nameOf(phone);
+  part(`${tag}: rinsing`, async (check) => {
+    const t = await open('separating-sand-and-salt', { phone });
+    check(`${tag}: the wash bottle is held over the funnel`, (await t.until('rinse')) && (await t.grips()).join() === 'wash');
+    const a = await t.S();
+    if (!phone) {
+      await t.hold('wash', () => skill().slips > 0);
+      check('squirting on and on at one place wastes the solid', /a lot of water/.test(await t.toast()), await t.toast());
+    }
+    // to and fro over the whole width
+    const c = await t.where('wash');
+    await t.down(c);
+    const wide = await t.page.evaluate(() => skill().live.span / /** @type {any} */ (window).chemlab.screen.scene.px(1));
+    for (let i = 0; i < 400 && (await t.page.evaluate(() => !!skill() && skill().p < 0.999)); i++) {
+      await t.move(c.x + Math.sin(i / 9) * wide, c.y);
+      if (i === 24) await t.shot(`${tag}-rinse`);
+      await t.page.waitForTimeout(12);
+    }
+    await t.up();
+    await t.settle(a.index + 1);
+    const s = await t.S();
+    check(`${tag}: moved about, it rinses every part`, s.index === a.index + 1 && s.tech[s.tech.length - 1] === (phone ? 'great' : 'ok'), `grades ${s.tech.join(',')}`);
+    check(`${tag}: rinsing: no errors`, t.errors.length === 0, t.errors.slice(0, 2).join(' | '));
+    await t.ctx.close();
+  });
+}
+
+/* 14. Flames, splints and test paper: brought to the place by hand. */
+const toRing = () => ({ from: skill().live.tip, to: skill().live.goal });
+for (const phone of DEVICES) {
+  const tag = nameOf(phone);
+  part(`${tag}: flame tests`, async (check) => {
+    const t = await open('flame-tests', { phone });
+    check(`${tag}: the collar of the burner is turned by hand`, (await t.until('collar')) && (await t.grips()).join() === 'collar');
+    let a = await t.S();
+    const c = await t.where('collar');
+    await t.down(c);
+    await t.move(c.x + 30, c.y, 1, 6);
+    const half = await t.page.evaluate(() => skill().it?.s.air ?? /** @type {any} */ (window).chemlab.screen.scene.item(skill().spec.id).s.air);
+    check(`${tag}: half open, the flame is between yellow and blue`, half > 0.1 && half < 0.95, `air ${half.toFixed(2)}`);
+    await t.move(c.x + 220, c.y, 1, 8);
+    await t.up();
+    await t.settle(a.index + 1);
+    check(`${tag}: open, it is blue`, await t.page.evaluate(() => /** @type {any} */ (window).chemlab.screen.scene.item('burner').s.air === 1));
+
+    check(`${tag}: the loop is dipped by hand`, (await t.until('reach')) && (await t.grips()).join() === 'tool');
+    a = await t.S();
+    await t.carry('tool', toRing);
+    await t.when(() => !skill() || skill().fired);
+    await t.up();
+    await t.settle(a.index + 1);
+
+    // on to the lithium salt in the flame
+    await t.page.evaluate(async () => {
+      const r = /** @type {any} */ (window).chemlab.screen.runner;
+      r.scene.timeScale = 6;
+      while (r.index < 5) await r.autoStep();
+      r.scene.timeScale = 1;
+    });
+    await t.until('reach');
+    a = await t.S();
+    const flame = () => t.page.evaluate(() => /** @type {any} */ (window).chemlab.screen.scene.item('burner').s.flameColor[3]);
+    await t.carry('tool', toRing);
+    await t.when(() => !!skill() && (skill().lum || 0) > 0.9);
+    const lit = await flame();
+    await t.shot(`${tag}-flame`);
+    // out again too soon
+    const h = await t.page.evaluate(() => { const L = skill().live; return { from: L.tip, to: { x: L.tip.x + 90, y: L.tip.y - 40 } }; });
+    await t.page.evaluate((h) => { /** @type {any} */ (window).__away = h; }, h);
+    await t.carry('tool', () => /** @type {any} */ (window).__away);
+    await t.when(() => skill().slips > 0);
+    check(`${tag}: the flame is coloured only while the loop is in it`, lit > 0.6 && (await flame()) < 0.1 && /Too short/.test(await t.toast()), `${lit.toFixed(2)}, then ${(await flame()).toFixed(2)}`);
+    await t.carry('tool', toRing);
+    await t.when(() => !skill());
+    await t.up();
+    await t.settle(a.index + 1);
+    let s = await t.S();
+    check(`${tag}: held there long enough, the colour counts`, s.index === a.index + 1 && s.score === 100, `score ${s.score}`);
+    await t.page.waitForTimeout(1100);
+    check(`${tag}: and the flame is blue again`, (await flame()) < 0.06);
+    check(`${tag}: flame tests: no errors`, t.errors.length === 0, t.errors.slice(0, 2).join(' | '));
+    await t.ctx.close();
+  });
+}
+part('splints and test paper', async (check) => {
+  let t = await open('electrolysis-of-water');
+  check('a tube of gas has its bung taken out first', (await t.until('reach')) && (await t.grips()).join() === 'stopper', (await t.grips()).join());
+  let a = await t.S();
+  await t.tap('stopper');
+  await t.when(() => /** @type {any} */ (window).chemlab.screen.scene.grips.some((/** @type {any} */ g) => g.id === 'tool'));
+  await t.carry('tool', toRing);
+  await t.when(() => !skill() || skill().fired);
+  await t.shot('desktop-splint');
+  await t.when(() => !skill());
+  await t.up();
+  await t.settle(a.index + 1);
+  check('the burning splint at the mouth does the test', (await t.S()).index === a.index + 1);
+  check('splints: no errors', t.errors.length === 0, t.errors.slice(0, 2).join(' | '));
+  await t.ctx.close();
+
+  t = await open('mohr-chloride-titration');
+  check('a solution is brought to the paper on a glass rod', (await t.until('spot')) && (await t.grips()).join() === 'tool');
+  a = await t.S();
+  await t.carry('tool', () => ({ from: skill().live.tip, to: skill().live.strip }));
+  await t.page.waitForTimeout(300);
+  check('a dry rod leaves nothing on the paper', !(await t.page.evaluate(() => skill().fired)));
+  await t.carry('tool', () => ({ from: skill().live.tip, to: skill().live.dip }));
+  await t.when(() => skill().live.wet);
+  await t.carry('tool', () => ({ from: skill().live.tip, to: { x: skill().live.strip.x + 4, y: skill().live.strip.y - 8 } }));
+  await t.when(() => !skill() || skill().fired);
+  await t.shot('desktop-spot');
+  await t.up();
+  await t.settle(a.index + 1);
+  check('a wet one does the test', (await t.S()).index === a.index + 1);
+  check('test paper: no errors', t.errors.length === 0, t.errors.slice(0, 2).join(' | '));
+  await t.ctx.close();
+});
+
+/* 15. A chromatogram: pencil line, spots from a capillary, the front marked. */
+for (const phone of DEVICES) {
+  const tag = nameOf(phone);
+  part(`${tag}: ruling and spotting`, async (check) => {
+    const t = await open('paper-chromatography', { phone });
+    const sheet = (id) => t.page.evaluate((id) => { const s = /** @type {any} */ (window).chemlab.screen.scene.item(id).s; return { ruled: s.ruled, marked: s.marked }; }, id);
+    check(`${tag}: the sheet starts blank, with the pencil at the ruler`, (await t.until('rule')) && (await t.grips()).join() === 'pencil' && (await sheet('p0')).ruled === 0);
+    let a = await t.S();
+    const line = async () => {
+      const c = await t.where('pencil');
+      const w = await t.page.evaluate(() => skill().live.width / /** @type {any} */ (window).chemlab.screen.scene.px(1));
+      await t.down(c);
+      await t.move(c.x, c.y + 70, 1, 3);
+      await t.move(c.x + w * 0.5, c.y + 70, 1, 8);
+      await t.page.waitForTimeout(60);
+      const half = await t.page.evaluate(() => skill().p);
+      await t.shot(`${tag}-ruling`);
+      await t.move(c.x + w * 1.2, c.y + 70, 1, 8);
+      await t.when(() => !skill());
+      await t.up();
+      return half;
+    };
+    const half = await line();
+    await t.settle(a.index + 1);
+    check(`${tag}: the line follows the pencil along the ruler`, half > 0.25 && half < 0.75 && (await sheet('p1')).ruled === 1, `half way: ${half.toFixed(2)}`);
+
+    // the capillary comes off the rack and is filled at the bottle of dye
+    await t.page.evaluate(async () => {
+      const r = /** @type {any} */ (window).chemlab.screen.runner;
+      while (r.step.action.type !== 'add') await r.autoStep();
+    });
+    a = await t.S();
+    const pick = (id) => (phone ? t.page.locator(`[data-chip="${id}"]`).tap() : t.page.click(`[data-chip="${id}"]`));
+    await pick('capillary');
+    await pick('red');
+    const p = await t.item('p1');
+    if (phone) await t.page.touchscreen.tap(p.x, p.y);
+    else await t.page.mouse.click(p.x, p.y);
+    await t.when(() => !!skill());
+    check(`${tag}: a capillary taken from the rack and dipped in the dye spots the paper`, (await t.S()).kind === 'dab' && (await t.grips()).join() === 'capillary', JSON.stringify(await t.S()));
+    const touchDown = async (ms) => {
+      await t.carry('capillary', toRing);
+      await t.when(() => !skill() || skill().on);
+      await t.page.waitForTimeout(ms);
+      await t.up();
+    };
+    await touchDown(120);
+    await t.shot(`${tag}-spotting`);
+    await t.settle(a.index + 1);
+    let s = await t.S();
+    check(`${tag}: touched for an instant, the spot is small`, s.index === a.index + 1 && s.tech[s.tech.length - 1] === 'great', await t.toast());
+
+    await t.until('dab');
+    a = await t.S();
+    if (!phone) {
+      // onto the cross of the sample before
+      await t.page.evaluate(() => { const L = skill().live; const it = skill().it || /** @type {any} */ (window).chemlab.screen.scene.item(skill().spec.id); const first = it.props.spots[0]; const k = it.sc; /** @type {any} */ (window).__first = { x: L.goal.x + (first.x - it.props.spots[1].x) * ((it.props.width || 66) / 2 - 9) * k, y: L.goal.y }; });
+      await t.carry('capillary', () => ({ from: skill().live.tip, to: /** @type {any} */ (window).__first }));
+      await t.when(() => skill().slips > 0);
+      check('the wrong cross would mix two samples', /mix there/.test(await t.toast()), await t.toast());
+    }
+    await touchDown(2200);
+    await t.settle(a.index + 1);
+    s = await t.S();
+    const big = await t.page.evaluate(() => /** @type {any} */ (window).chemlab.screen.scene.dabs);
+    check(`${tag}: left touching, the spot spreads and stays large`, s.tech[s.tech.length - 1] === 'ok' && big.B > 1.25 && big.R < 1.1 && /too large/.test(await t.toast()), JSON.stringify(big));
+
+    check(`${tag}: the solvent front is marked with the pencil too`, await t.until('rule'));
+    a = await t.S();
+    await line();
+    await t.settle(a.index + 1);
+    check(`${tag}: ruling and spotting: no errors`, t.errors.length === 0, t.errors.slice(0, 2).join(' | '));
+    await t.ctx.close();
+  });
+}
+part('two dabs, drying in between', async (check) => {
+  const t = await open('tlc-analgesics');
+  await t.page.evaluate(async () => {
+    const r = /** @type {any} */ (window).chemlab.screen.runner;
+    r.scene.timeScale = 6;
+    while (!r.step.action.lane) await r.autoStep();
+    r.scene.timeScale = 1;
+  });
+  await t.page.click('[data-chip="cap-a"]');
+  check('a capillary that is filled already is not sent to a bottle first', !/bottle/.test(await t.toast()), await t.toast());
+  const plate = await t.item('plate');
+  await t.page.mouse.click(plate.x, plate.y);
+  await t.when(() => !!skill());
+  check('a capillary on a TLC plate', (await t.S()).kind === 'dab' && (await t.grips()).join() === 'capillary');
+  const a = await t.S();
+  await t.tap('capillary');
+  await t.carry('capillary', toRing);
+  await t.when(() => skill().on);
+  await t.page.waitForTimeout(100);
+  await t.up();
+  await t.page.waitForTimeout(200);
+  let s = await t.S();
+  check('one touch is not the end of it', s.index === a.index && s.n === 1, `${s.n} of 2`);
+  await t.when(() => skill().live.wet < 0.3);
+  await t.carry('capillary', toRing);
+  await t.when(() => !skill() || skill().on);
+  await t.page.waitForTimeout(100);
+  await t.up();
+  await t.settle(a.index + 1);
+  s = await t.S();
+  check('two short touches make a neat spot', s.index === a.index + 1 && s.tech[s.tech.length - 1] === 'great', await t.toast());
+  check('a still is heated with its own knob', await (async () => {
+    const u = await open('simple-distillation');
+    const ok = (await u.until('heat')) && (await u.grips()).join() === 'knob-still';
+    const g = (await u.grips()).join();
+    await u.page.evaluate(() => skill().auto());
+    await u.ctx.close();
+    return ok || g;
+  })() === true);
+  check('dabs: no errors', t.errors.length === 0, t.errors.slice(0, 2).join(' | '));
+  await t.ctx.close();
+});
+
+/* 16. What was measured carries through. */
 const finishOff = async (t) => {
   await t.page.evaluate(() => /** @type {any} */ (window).chemlab.screen.runner.autoplay(10));
   await t.page.waitForSelector('.sheet.results', { timeout: 120000 });
@@ -595,7 +1015,9 @@ for (const phone of DEVICES) {
 }
 
 const chosen = args.length ? parts.filter((p) => args.some((a) => p.name.includes(a))) : parts;
-failed += await sideBySide(chosen, jobs);
+// (not `failed += await …`: that adds to the count as it stood before the parts ran)
+const broken = await sideBySide(chosen, jobs);
+failed += broken;
 await browser.close();
 server.close();
 console.log(failed ? `\n${failed} check(s) failed` : '\nAll hands-on checks passed');

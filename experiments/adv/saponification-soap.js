@@ -284,7 +284,7 @@ export default defineExperiment({
     },
     {
       title: tr('Stopper the soft water tube and shake it for 10 seconds', '塞住軟水試管，搖動 10 秒'),
-      detail: tr('Click the tube.', '點一下試管。'),
+      detail: tr('Click the tube and shake it hard.', '點一下試管，用力搖晃。'),
       action: { type: 'tap', item: 'tS' },
       effects: [
         { on: 'tS', set: { stopper: 1 }, over: 0.2 },

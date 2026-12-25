@@ -1,6 +1,6 @@
 // @ts-check
 // Short-lived animations layered over the bench: pouring a reagent, using a tool, tipping one vessel into another.
-import { clamp, css, cssA, parseColor, shade } from './color.js';
+import { clamp, css, cssA, mix, parseColor, shade } from './color.js';
 import { fmtText } from './chem.js';
 import { drawFlame, FONT, GLASS, glow, MONO, rr, tag } from './draw-util.js';
 import { portOf } from './kinds.js';
@@ -519,6 +519,82 @@ export function pipette(g, x, tipY, col, fill, over = 0, teat = true) {
   g.fill();
 }
 
+/** A wooden splint, burning or glowing at its tip. @param {CanvasRenderingContext2D} g @param {number} x @param {number} y @param {boolean} lit */
+export function drawSplint(g, x, y, lit, t) {
+  g.strokeStyle = '#c9a06a';
+  g.lineWidth = 4;
+  g.lineCap = 'round';
+  g.beginPath();
+  g.moveTo(x + 86, y - 44);
+  g.lineTo(x, y);
+  g.stroke();
+  g.strokeStyle = '#2c2420';
+  g.beginPath();
+  g.moveTo(x + 9, y - 4.6);
+  g.lineTo(x, y);
+  g.stroke();
+  if (lit) drawFlame(g, x, y, 26, '#ffb030', t, { inner: '#fff0b0', cone: false, wide: 0.3 });
+  else glow(g, x, y, 13 + Math.sin(t * 9) * 2, '#ff5a1e', 0.95);
+}
+
+/**
+ * A nichrome wire loop in its holder.
+ * @param {CanvasRenderingContext2D} g @param {number} x @param {number} y @param {boolean} hot
+ * @param {number} [tilt] turned about the loop, to go down into something
+ * @param {any} [load] colour of what clings to it
+ */
+export function drawLoop(g, x, y, hot, tilt = 0, load = null) {
+  g.save();
+  g.translate(x, y);
+  g.rotate(tilt);
+  g.translate(-x, -y);
+  if (load) {
+    g.fillStyle = css(load);
+    g.beginPath();
+    g.arc(x, y, 4.4, 0, 7);
+    g.fill();
+  }
+  g.lineCap = 'round';
+  g.strokeStyle = '#c5ccd4';
+  g.lineWidth = 1.6;
+  g.beginPath();
+  g.moveTo(x + 6, y);
+  g.lineTo(x + 70, y - 10);
+  g.stroke();
+  g.beginPath();
+  g.arc(x, y, 5, 0, 7);
+  g.stroke();
+  g.fillStyle = '#39434e';
+  rr(g, x + 68, y - 16, 40, 9, 4);
+  g.fill();
+  g.restore();
+  if (hot) glow(g, x, y, 10, '#ff8a3c', 0.7);
+}
+
+/** What test papers look like before they are used. @type {Record<string, string>} */
+export const PAPERS = { 'litmus-red': '#e2607a', 'litmus-blue': '#5b7bd6', 'ph-paper': '#e8c95a' };
+
+/** A strip of test paper in tweezers. @param {CanvasRenderingContext2D} g @param {number} x @param {number} y @param {any} dry @param {any} wet the colour of its damp end */
+export function drawPaper(g, x, y, dry, wet) {
+  g.strokeStyle = '#aeb9c4';
+  g.lineWidth = 2.4;
+  g.lineCap = 'round';
+  g.beginPath();
+  g.moveTo(x + 52, y - 66);
+  g.lineTo(x + 6, y - 26);
+  g.moveTo(x + 58, y - 60);
+  g.lineTo(x + 8, y - 24);
+  g.stroke();
+  g.save();
+  g.translate(x, y);
+  g.rotate(0.5);
+  g.fillStyle = css(dry);
+  g.fillRect(-4, -36, 8, 36);
+  g.fillStyle = css(wet);
+  g.fillRect(-4, -18, 8, 18);
+  g.restore();
+}
+
 /**
  * A tool applied to an item.
  * @param {any} sc
@@ -571,22 +647,7 @@ export function toolActor(sc, targetId, tool, o = {}) {
         draw(g, u, t) {
           const a = approach(u);
           g.globalAlpha = alpha(u);
-          const tx = m.x + 3 + (1 - a) * 70;
-          const ty = m.y - 6 - (1 - a) * 46;
-          g.strokeStyle = '#c9a06a';
-          g.lineWidth = 4;
-          g.lineCap = 'round';
-          g.beginPath();
-          g.moveTo(tx + 86, ty - 44);
-          g.lineTo(tx, ty);
-          g.stroke();
-          g.strokeStyle = '#2c2420';
-          g.beginPath();
-          g.moveTo(tx + 9, ty - 4.6);
-          g.lineTo(tx, ty);
-          g.stroke();
-          if (tool === 'splint-lit') drawFlame(g, tx, ty, 26, '#ffb030', t, { inner: '#fff0b0', cone: false, wide: 0.3 });
-          else glow(g, tx, ty, 13 + Math.sin(t * 9) * 2, '#ff5a1e', 0.95);
+          drawSplint(g, m.x + 3 + (1 - a) * 70, m.y - 6 - (1 - a) * 46, tool === 'splint-lit', t);
           g.globalAlpha = 1;
         },
       };
@@ -629,28 +690,14 @@ export function toolActor(sc, targetId, tool, o = {}) {
         draw(g, u) {
           const a = approach(u);
           g.globalAlpha = alpha(u);
-          const tx = m.x + (1 - a) * 90;
-          const ty = (isBurner ? m.y - 14 : m.y - 8) - (1 - a) * 30;
-          g.strokeStyle = '#c5ccd4';
-          g.lineWidth = 1.6;
-          g.beginPath();
-          g.moveTo(tx + 6, ty);
-          g.lineTo(tx + 70, ty - 10);
-          g.stroke();
-          g.beginPath();
-          g.arc(tx, ty, 5, 0, 7);
-          g.stroke();
-          g.fillStyle = '#39434e';
-          rr(g, tx + 68, ty - 16, 40, 9, 4);
-          g.fill();
-          if (a > 0.9) glow(g, tx, ty, 10, '#ff8a3c', 0.7);
+          drawLoop(g, m.x + (1 - a) * 90, (isBurner ? m.y - 14 : m.y - 8) - (1 - a) * 30, a > 0.9);
           g.globalAlpha = 1;
         },
       };
     case 'litmus-red':
     case 'litmus-blue':
     case 'ph-paper': {
-      const from = tool === 'litmus-red' ? '#e2607a' : tool === 'litmus-blue' ? '#5b7bd6' : '#e8c95a';
+      const from = PAPERS[tool];
       return {
         ...base,
         dur: 2.1,
@@ -660,25 +707,7 @@ export function toolActor(sc, targetId, tool, o = {}) {
           g.globalAlpha = alpha(u);
           const tx = m.x + (1 - a) * 60;
           const ty = m.y - 6 - (1 - a) * 44 + (it && it.kind.vessel && it.s.level > 0.05 && !isGasTest(it) ? a * depth * 0.5 : 0);
-          g.strokeStyle = '#aeb9c4';
-          g.lineWidth = 2.4;
-          g.lineCap = 'round';
-          g.beginPath();
-          g.moveTo(tx + 52, ty - 66);
-          g.lineTo(tx + 6, ty - 26);
-          g.moveTo(tx + 58, ty - 60);
-          g.lineTo(tx + 8, ty - 24);
-          g.stroke();
-          const k = ramp(u, 0.42, 0.62);
-          const c = o.color ? [0, 1, 2].map((i) => parseColor(from)[i] + (parseColor(o.color)[i] - parseColor(from)[i]) * k) : parseColor(from);
-          g.save();
-          g.translate(tx, ty);
-          g.rotate(0.5);
-          g.fillStyle = css(from);
-          g.fillRect(-4, -36, 8, 36);
-          g.fillStyle = `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`;
-          g.fillRect(-4, -18, 8, 18);
-          g.restore();
+          drawPaper(g, tx, ty, from, o.color ? mix(from, o.color, ramp(u, 0.42, 0.62)) : from);
           g.globalAlpha = 1;
         },
       };

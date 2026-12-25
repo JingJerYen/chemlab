@@ -8,24 +8,27 @@ import { liveAdd, livePour } from './actors.js';
 import { levelPerMm, liveDraw, liveKnob, liveLevel, liveStir, roundGrip } from './handson.js';
 import { clamp } from './color.js';
 import { parseAmount } from './live.js';
+import { Progress, Skill } from './skill.js';
+import { handlingFor, makeHandling } from './handling.js';
+import { DabSkill, RuleSkill, sheetFor } from './sheet.js';
 
 export { parseAmount };
 
-/** @typedef {'great' | 'ok' | 'bad'} Grade */
-/** @typedef {{grade: Grade, say: string, actual: string}} Verdict */
-
 const NARROW = new Set(['testTube', 'boilingTube', 'burette', 'volumetric', 'cylinder', 'vial', 'cuvette', 'sepFunnel']);
-const HEATERS = new Set(['burner', 'spiritBurner', 'hotplate']);
+const HEATERS = new Set(['burner', 'spiritBurner', 'hotplate', 'distillation', 'reflux']);
 const STIRRERS = new Set(['glass-rod', 'stirrer']);
 
 /**
  * Which hands-on operation, if any, a step calls for.
  * @param {import('./runner.js').Runner} runner
  * @param {import('../types').Step} st
+ * @returns {any} what the operation is told: its kind, when it comes in the step, and what to aim for
  */
 export function skillFor(runner, st) {
   const a = /** @type {any} */ (st.action);
   const sc = runner.scene;
+  const onSheet = sheetFor(runner, st);
+  if (onSheet) return onSheet;
   if (a.type === 'add') {
     const r = runner.reagents.get(a.reagent);
     const target = sc.item(a.to);
@@ -56,6 +59,9 @@ export function skillFor(runner, st) {
     const title = (sourcesOf(st.title)[0] || st.title).toLowerCase();
     if (it && it.kind.vessel && /stir|mix|dissolv/.test(title)) return { kind: 'stir', when: 'before', then: 'wait', gentle: /gentl/.test(title) };
   }
+  if (a.type === 'use' && a.tool === 'pestle' && sc.item(a.on)) return { kind: 'grind', when: 'before', then: 'done' };
+  const inHand = handlingFor(runner, st);
+  if (inHand) return inHand;
   // topping a volumetric flask up to its mark with a dropper
   if (a.type === 'use' && a.skill === 'mark') return { kind: 'meniscus', when: 'after', lower: false, amt: { type: 'fill' }, short: shortOf(st, a.on, sc.item(a.on)) };
   if (a.type === 'tap' || a.type === 'use') {
@@ -63,10 +69,13 @@ export function skillFor(runner, st) {
     for (const e of st.effects || []) {
       if (!('on' in e) || !(Number(e.set.on) > 0)) continue;
       const it = sc.item(e.on);
-      if (it && HEATERS.has(it.def.kind) && !(it.s.on > 0.02)) {
+      // left on at the end of the step: one that is switched off again within it runs by itself
+      const last = (st.effects || []).filter((q) => 'on' in q && q.on === e.on && 'on' in q.set).pop();
+      const stays = !!last && 'on' in last && Number(last.set.on) > 0.1;
+      if (it && stays && HEATERS.has(it.def.kind) && !(it.s.on > 0.05)) {
         const title = (sourcesOf(st.title)[0] || st.title).toLowerCase();
         const band = /strong|roar|red heat|vigorous/.test(title) ? [0.74, 0.94] : /gentl|warm|low/.test(title) ? [0.32, 0.54] : [0.5, 0.72];
-        return { kind: 'heat', when: 'after', heater: e.on, final: e.set.on, band, flame: it.def.kind !== 'hotplate' };
+        return { kind: 'heat', when: 'after', heater: e.on, final: e.set.on, band, flame: it.def.kind === 'burner' || it.def.kind === 'spiritBurner' };
       }
     }
   }
@@ -93,7 +102,11 @@ export function makeSkill(runner, st, spec) {
     case 'weigh': return new WeighSkill(runner, st, spec);
     case 'meniscus': return new MeniscusSkill(runner, st, spec);
     case 'stir': return new StirSkill(runner, st, spec);
-    default: return new HeatSkill(runner, st, spec);
+    case 'grind': return new GrindSkill(runner, st, spec);
+    case 'rule': return new RuleSkill(runner, st, spec);
+    case 'dab': return new DabSkill(runner, st, spec);
+    case 'heat': return new HeatSkill(runner, st, spec);
+    default: return /** @type {Skill} */ (makeHandling(runner, st, spec));
   }
 }
 
@@ -102,130 +115,7 @@ const num = (v, d) => v.toFixed(d);
 /** How far below its mark a vessel is left by the bulk of the liquid, for the last of it to be added by hand (mm). */
 const SHORT = -15;
 
-/* ------------------------------------------------------------------ shared machinery */
-
-class Skill {
-  /** @param {import('./runner.js').Runner} runner @param {import('../types').Step} st @param {any} spec */
-  constructor(runner, st, spec) {
-    this.skill = true;
-    this.kind = /** @type {string} */ (spec.kind);
-    this.r = runner;
-    this.st = st;
-    this.spec = spec;
-    this.a = /** @type {any} */ (st.action);
-    this.state = 'running';
-    /** Times the operation had to be started again. */
-    this.fails = 0;
-    /** Something went wrong on the way (a splash, a boil-over): the best grade is then "ok". */
-    this.slips = 0;
-    this.idle = 0;
-    /** @type {any} */
-    this.timer = null;
-    /** @type {any} */
-    this.live = null;
-    /** What the notebook says about how it went. */
-    this.note = '';
-    /** One line on how it is worked, for the strip under the bench and for the hint button. */
-    this.benchTip = '';
-    this.fired = false;
-    this.perfect = false;
-  }
-
-  /** Called once the dock is on screen. */
-  begin() {
-    let last = performance.now();
-    this.timer = setInterval(() => {
-      const now = performance.now();
-      const dt = Math.min(0.1, (now - last) / 1000);
-      last = now;
-      if (this.state !== 'running') return;
-      this.tick(dt);
-      this.r.emit('skill', this);
-    }, 33);
-  }
-
-  /** @param {number} _dt */
-  tick(_dt) {}
-
-  hold(live) {
-    this.live = live;
-    this.r.scene.live.push(live);
-  }
-
-  letGo() {
-    const sc = this.r.scene;
-    if (this.live) {
-      this.live.end && this.live.end();
-      sc.live = sc.live.filter((l) => l !== this.live);
-      this.live = null;
-    }
-  }
-
-  quiet() {
-    loop('pour', 0);
-    loop('trickle', 0);
-    loop('sizzle', 0);
-  }
-
-  /** Stop everything this operation started. */
-  close() {
-    clearInterval(this.timer);
-    this.timer = null;
-    this.quiet();
-    this.letGo();
-  }
-
-  /** A slip on the way: costs a little, and is remembered when the result is graded. */
-  slip(text, cost = 2) {
-    this.slips++;
-    this.r.penalise(cost);
-    this.r.toast('warn', text);
-  }
-
-  /** @param {Verdict} v */
-  finish(v) {
-    if (this.state !== 'running') return;
-    if (v.grade === 'great' && this.slips) {
-      v = { grade: 'ok', actual: tr(`${v.actual}, with a spill on the way`, `${v.actual}，但中途濺出`), say: tr('The amount is right, but some was splashed on the way.', '量是對的，但過程中濺出了一些。') };
-    }
-    this.quiet();
-    this.r.skillDone(this, v);
-  }
-
-  /** What was really delivered, for the rest of the experiment to work with. @returns {any} */
-  get measured() {
-    return null;
-  }
-
-  /**
-   * Decisions that are not a movement of the hand ("that is on the mark"): buttons at the corner of the bench,
-   * offered while they make sense.
-   * @returns {{id: string, label: string, run: () => void, primary?: boolean}[]}
-   */
-  get pads() {
-    return [];
-  }
-
-  /** Start the operation again with fresh material. */
-  reset() {
-    this.state = 'running';
-    this.idle = 0;
-    this.slips = 0;
-  }
-
-  /** What a perfect student would do. Used by tests and demos. */
-  async auto() {
-    // played for the student: exactly the amount the method asks for
-    this.perfect = true;
-    this.finish({ grade: 'great', say: '', actual: this.targetText });
-    const idx = this.r.index;
-    for (let i = 0; i < 300 && this.r.index === idx && !this.r.done; i++) await this.r.scene.wait(0.1);
-  }
-
-  get targetText() {
-    return this.a.amount || '';
-  }
-}
+/* ------------------------------------------------------------------ pouring */
 
 /**
  * Pouring is worked on the bench itself: a press on what is held tips it (a gentle stream), dragging the
@@ -511,7 +401,7 @@ export class StirSkill extends Skill {
     this.t = 0;
     this.vessel = runner.scene.item(this.a.on);
     this.keepStir = (st.effects || []).some((e) => 'on' in e && e.on === this.a.on && 'stir' in e.set);
-    this.hold(liveStir(runner.scene, this.a.on));
+    this.hold(liveStir(runner.scene, this.a.on, spec.kind === 'grind'));
     const L = this.live;
     L.cue = tr('Hold the rod and go round and round', '按住玻璃棒繞圈');
     this.benchTip = tr('Hold the stirring rod and go round and round. Keep the speed in the green band: too slow does nothing, too fast throws liquid out.', '按住玻璃棒繞圈攪拌。速度保持在綠色範圍內：太慢沒有效果，太快會把液體甩出去。');
@@ -568,12 +458,17 @@ export class StirSkill extends Skill {
     this.kick = 0.45;
   }
 
-  tick(dt) {
+  /** How fast the hand is going, smoothed. @param {number} dt */
+  feel(dt) {
     this.speed += (this.raw - this.speed) * Math.min(1, dt * 7);
     // a hand that stops sends no more movement: its speed dies away by itself
     if (this.kick > 0) this.kick -= dt;
     else this.raw *= Math.pow(0.004, dt);
-    const v = this.speed;
+    return this.speed;
+  }
+
+  tick(dt) {
+    const v = this.feel(dt);
     if (this.vessel) this.vessel.s.stir = clamp(v / STIR.hi);
     this.showMeter();
     if (v > 0.4 || this.p > 0) this.t += dt;
@@ -619,6 +514,86 @@ export class StirSkill extends Skill {
 
   close() {
     if (this.vessel && !this.keepStir) this.r.scene.set(this.a.on, { stir: 0 }, 0.7);
+    super.close();
+  }
+}
+
+/** Grinding a solid with a pestle: the same movement, and the lumps break up as it goes on. */
+export class GrindSkill extends StirSkill {
+  constructor(runner, st, spec) {
+    super(runner, st, spec);
+    const id = this.a.on;
+    this.prog = new Progress(runner.scene, st.effects, (e) => runner.applyEffects([{ ...e, delay: 0 }]), (item, key) => item === id && key === 'solidKind');
+    this.was = this.vessel.s.solidKind;
+    /** What the lumps turn into, half-way through. */
+    this.fine = this.was;
+    for (const e of st.effects || []) if ('on' in e && e.on === id && e.set.solidKind) this.fine = e.set.solidKind;
+    this.crunch = 0;
+    const L = this.live;
+    L.cue = tr('Hold the pestle and grind round and round', '按住杵繞圈研磨');
+    L.grips[0].name = tr('Grind: press the space bar steadily', '研磨：有節奏地按空白鍵');
+    this.benchTip = tr('Hold the pestle and go round and round until there are no lumps left. Too hard and pieces jump out of the mortar.', '按住杵繞圈研磨，直到沒有顆粒為止。太用力的話，碎片會跳出研缽。');
+    this.showMeter();
+  }
+
+  showMeter() {
+    if (!this.live) return;
+    const v = this.speed;
+    const how = v < 0.4 ? '' : v < STIR.lo ? tr(' · too slow', '・太慢') : v > STIR.hi ? tr(' · too hard', '・太猛') : '';
+    this.live.meter = { text: tr(`Ground ${Math.round(this.p * 100)} %${how}`, `已磨細 ${Math.round(this.p * 100)} %${how}`), frac: this.p, lo: 0.985, hi: 1, over: v > STIR.hi };
+  }
+
+  tick(dt) {
+    const v = this.feel(dt);
+    if (v >= STIR.lo && v <= STIR.hi) this.p = Math.min(1, this.p + dt / 3.4);
+    this.prog.at(this.p);
+    this.vessel.s.solidKind = this.p < 0.5 ? this.was : this.fine;
+    this.showMeter();
+    this.crunch -= dt * v;
+    if (v > STIR.lo && this.crunch <= 0) {
+      this.crunch = 1.1;
+      sfx('grains');
+    }
+    this.fast = v > STIR.hi ? this.fast + dt : Math.max(0, this.fast - dt * 2);
+    if (this.fast > 0.45) {
+      this.fast = -1;
+      const sc = this.r.scene;
+      const m = sc.mouthOf(this.a.on);
+      sc.burst(m.x, m.y, this.vessel.s.solidColor, { n: 12, speed: 150 });
+      sfx('clink');
+      this.slip(tr('Too hard: pieces of the tablets jump out of the mortar and are lost.', '太用力了，藥錠的碎片跳出研缽，損失了一些。'));
+    }
+    if (this.p >= 1) {
+      this.finish(this.slips
+        ? { grade: 'ok', actual: tr('ground too hard: some was lost', '研磨太用力，損失了一些'), say: tr('Fine enough, but some of the tablets was lost on the way: the result will be a little low.', '磨得夠細了，但過程中損失了一些藥錠：結果會稍微偏低。') }
+        : { grade: 'great', actual: tr('ground to a fine powder', '磨成細粉'), say: '' });
+    }
+  }
+
+  get targetText() {
+    return tr('grind to a powder', '磨成粉末');
+  }
+
+  get measured() {
+    return null;
+  }
+
+  async auto() {
+    this.fired = true;
+    await super.auto();
+  }
+
+  reset() {
+    super.reset();
+    this.prog.rewind();
+    this.vessel.s.solidKind = this.was;
+  }
+
+  close() {
+    this.prog.at(1);
+    this.vessel.s.solidKind = this.fine;
+    this.fired = true;
+    this.end = 0.3;
     super.close();
   }
 }

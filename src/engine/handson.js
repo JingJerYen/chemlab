@@ -43,7 +43,7 @@ export function pill(g, sc, x, y, text, align = 0, o = {}) {
 }
 
 /** What a magnifying glass is looking at: a small ring there, and two lines of sight. @param {CanvasRenderingContext2D} g @param {number} x @param {number} y @param {number} r @param {Pt} at */
-function sight(g, x, y, r, at) {
+export function sight(g, x, y, r, at) {
   const d = Math.hypot(at.x - x, at.y - y) || 1;
   const nx = -(at.y - y) / d;
   const ny = (at.x - x) / d;
@@ -63,7 +63,7 @@ function sight(g, x, y, r, at) {
 }
 
 /** The rim and handle of a magnifying glass. @param {CanvasRenderingContext2D} g @param {boolean} ok */
-function rim(g, x, y, r, ok) {
+export function rim(g, x, y, r, ok) {
   g.save();
   g.lineCap = 'round';
   g.strokeStyle = '#6b4a2f';
@@ -622,7 +622,7 @@ export function liveLevel(sc, targetId, reagent, level) {
  * @param {number} open 0–1 @param {any} color what runs through @param {number} t
  * @param {boolean} [tube] with the glass above and below it
  */
-function stopcock(g, x, y, k, open, color, t, tube = true) {
+export function stopcock(g, x, y, k, open, color, t, tube = true) {
   const c = parseColor(color);
   g.save();
   g.translate(x, y);
@@ -756,10 +756,54 @@ export function liveTitrate(sc, s) {
 
 /* ------------------------------------------------------------------ stirring */
 
-/** A stirring rod held in a vessel: it goes where the hand takes it. @param {any} sc @param {string} targetId */
-export function liveStir(sc, targetId) {
+/** A glass rod from its tip to its other end. @param {CanvasRenderingContext2D} g @param {number} x @param {number} y @param {number} x1 @param {number} y1 */
+export function glassRod(g, x, y, x1, y1) {
+  g.lineCap = 'round';
+  g.strokeStyle = 'rgba(226,240,250,0.9)';
+  g.lineWidth = 3.4;
+  g.beginPath();
+  g.moveTo(x1, y1);
+  g.lineTo(x, y);
+  g.stroke();
+  g.strokeStyle = 'rgba(255,255,255,0.55)';
+  g.lineWidth = 1;
+  g.beginPath();
+  g.moveTo(x1 - 1, y1 + 2);
+  g.lineTo(x - 1, y - 2);
+  g.stroke();
+}
+
+/** A porcelain pestle standing on its head at (x, y). @param {CanvasRenderingContext2D} g @param {number} lean */
+function drawPestle(g, x, y, lean) {
+  g.save();
+  g.translate(x, y);
+  g.rotate(lean);
+  const gr = g.createLinearGradient(-9, 0, 9, 0);
+  gr.addColorStop(0, '#aeb7bd');
+  gr.addColorStop(0.4, '#f7f9fa');
+  gr.addColorStop(1, '#a3adb4');
+  g.fillStyle = gr;
+  g.beginPath();
+  g.moveTo(-9, -7);
+  g.quadraticCurveTo(-9, 2, 0, 2);
+  g.quadraticCurveTo(9, 2, 9, -7);
+  g.quadraticCurveTo(8, -16, 4.4, -24);
+  g.lineTo(5.6, -84);
+  g.quadraticCurveTo(0, -92, -5.6, -84);
+  g.lineTo(-4.4, -24);
+  g.quadraticCurveTo(-8, -16, -9, -7);
+  g.closePath();
+  g.fill();
+  g.strokeStyle = 'rgba(40,52,62,0.35)';
+  g.lineWidth = 0.8;
+  g.stroke();
+  g.restore();
+}
+
+/** A stirring rod (or a pestle) held in a vessel: it goes where the hand takes it. @param {any} sc @param {string} targetId @param {boolean} [pestle] */
+export function liveStir(sc, targetId, pestle = false) {
   const m = mouthOf(sc, targetId);
-  const depth = depthOf(m);
+  const depth = pestle ? 20 : depthOf(m);
   const born = sc.time;
   const it = sc.item(targetId);
   return {
@@ -775,7 +819,7 @@ export function liveStir(sc, targetId) {
     grips: [],
     /** The upper half of the rod, where a hand would hold it. */
     spot() {
-      return { x: m.x + this.x * m.w * 0.3 + 15, y: m.y + depth - 100 };
+      return pestle ? { x: m.x + this.x * m.w * 0.3 + 22, y: m.y + depth - 62 } : { x: m.x + this.x * m.w * 0.3 + 15, y: m.y + depth - 100 };
     },
     onRod(/** @type {number} */ x, /** @type {number} */ y) {
       const b = sc.bbox(it, 16);
@@ -785,7 +829,7 @@ export function liveStir(sc, targetId) {
     },
     region() {
       const b = sc.bbox(it);
-      return { x0: Math.min(b[0], m.x - 40) - 130, x1: Math.max(b[2], m.x + 40) + 130, top: Math.min(m.y - 96, m.y + depth - 176) };
+      return { x0: Math.min(b[0], m.x - 40) - 130, x1: Math.max(b[2], m.x + 40) + 130, top: pestle ? m.y - 104 : Math.min(m.y - 96, m.y + depth - 176) };
     },
     /** @param {CanvasRenderingContext2D} g */
     draw(g, t) {
@@ -794,19 +838,8 @@ export function liveStir(sc, targetId) {
       const tipY = m.y - 30 + a * (depth + 20) + this.y * 4;
       g.save();
       g.globalAlpha = a;
-      g.strokeStyle = 'rgba(226,240,250,0.9)';
-      g.lineWidth = 3.4;
-      g.lineCap = 'round';
-      g.beginPath();
-      g.moveTo(cx + 24 - this.x * 10, tipY - 150);
-      g.lineTo(cx, tipY);
-      g.stroke();
-      g.strokeStyle = 'rgba(255,255,255,0.55)';
-      g.lineWidth = 1;
-      g.beginPath();
-      g.moveTo(cx + 23 - this.x * 10, tipY - 148);
-      g.lineTo(cx - 1, tipY - 2);
-      g.stroke();
+      if (pestle) drawPestle(g, cx, tipY, 0.36 - this.x * 0.2);
+      else glassRod(g, cx, tipY, cx + 24 - this.x * 10, tipY - 150);
       g.restore();
       if (this.cue && !this.held) {
         // round and round: an arrow that goes the way the hand should

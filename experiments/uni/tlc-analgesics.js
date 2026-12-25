@@ -7,11 +7,11 @@ const FRONT_MM = 60;
 const mm = (rf) => Math.round(rf * FRONT_MM);
 
 /** One step: spot a sample on its lane with its own capillary. */
-function spot(tool, lane, what, label, extra = {}) {
+function spot(tool, lane, what, label, extra = {}, dabs = 2) {
   return {
     title: tr(`Spot ${what} on lane ${lane}`, `在 ${lane} 道點上${what}`),
     detail: tr('Touch the capillary to the baseline for an instant so that the spot is no more than 2 mm across. Let it dry, then touch again once or twice.', '用毛細管在起始線上輕點一下就移開，讓斑點的直徑不超過 2 mm。等它乾了以後，再點一到兩次。'),
-    action: /** @type {const} */ ({ type: 'use', tool, on: 'plate' }),
+    action: /** @type {const} */ ({ type: 'use', tool, on: 'plate', lane, dabs }),
     effects: [{ on: 'plate', set: { label } }, { sfx: /** @type {const} */ ('drop') }],
     observe: tr('A small damp spot that dries in seconds and leaves nothing visible in daylight.', '出現一個小小的濕點，幾秒內就乾了，在日光下看不出任何痕跡。'),
     ...extra,
@@ -61,7 +61,7 @@ export default defineExperiment({
   scene: [
     { id: 'vial', kind: 'vial', x: 120, scale: 1.3, label: tr('Crushed tablet X', '磨碎的藥錠 X'), state: { solid: 0.4, solidKind: 'powder', solidColor: C.white } },
     {
-      id: 'plate', kind: 'paper', x: 270, scale: 1.5, label: tr('TLC plate', 'TLC 片'),
+      id: 'plate', kind: 'paper', x: 270, scale: 1.5, label: tr('TLC plate', 'TLC 片'), state: { ruled: 0 },
       props: {
         plate: true, uv: true,
         spots: [
@@ -117,7 +117,7 @@ export default defineExperiment({
       detail: tr('Hold the plate by its edges, press lightly so that the silica is not scratched off, and mark four lanes: A, P, C and X.', '拿 TLC 片時只碰邊緣，下筆要輕，以免刮掉矽膠，並在起始線上標出 A、P、C、X 四道。'),
       hints: [tr('The line must not dissolve in the solvent or move with it.', '這條線不能溶於溶劑，也不能跟著溶劑移動。')],
       action: { type: 'use', tool: 'pencil', on: 'plate' },
-      effects: [{ on: 'plate', set: { label: tr('Plate, baseline ruled', '已畫起始線') } }],
+      effects: [{ on: 'plate', set: { ruled: 1, label: tr('Plate, baseline ruled', '已畫起始線') }, over: 0.6 }],
       observe: tr('A faint pencil line with four labelled lanes.', '一條淡淡的鉛筆線，上面標了四道的位置。'),
       explain: tr('Graphite is insoluble and stays where it is. Fingerprints on the silica would show up as extra spots.', '石墨不溶於溶劑，會留在原處。矽膠上若沾到指紋，會多出不該有的斑點。'),
       wrong: [{ if: 'use:pen>plate', say: tr('Ink is a mixture of dyes that would dissolve in the solvent and run up the plate with your samples.', '墨水是多種染料的混合物，會溶在溶劑裡，跟著樣品一起往上跑。') }],
@@ -130,7 +130,7 @@ export default defineExperiment({
     spot('cap-x', 'X', tr('the tablet X extract', '藥錠 X 的萃取液'), tr('Spotted: A P C X', '已點樣：A P C X'), {
       detail: tr('Dip the capillary into the clear liquid above the settled solid. Spot three or four times, drying in between, because the extract is dilute.', '把毛細管伸進沉降固體上方的澄清液中吸取。萃取液的濃度較低，所以要點三到四次，每次都等乾了再點。'),
       explain: tr('Small, concentrated spots give compact, well separated spots after the run. Large ones smear into each other.', '斑點又小又濃，展開後才會集中而且分得開。斑點太大就會拖尾、互相重疊。'),
-    }),
+    }, 3),
     {
       title: tr('Pour ethyl ethanoate into the tank to a depth of about 5 mm', '在展開槽中倒入乙酸乙酯，深度約 5 mm'),
       action: { type: 'add', reagent: 'eluent', to: 'tank', amount: '10 cm³' },
@@ -182,7 +182,7 @@ export default defineExperiment({
       action: { type: 'use', tool: 'pencil', on: 'plate' },
       effects: [
         { on: 'tank', set: { lid: 0 }, over: 0.2 },
-        { on: 'plate', set: { dx: -200, dy: 12, label: tr('Front marked', '已標前緣') }, over: 0.9 },
+        { on: 'plate', set: { dx: -200, dy: 12, marked: 1, label: tr('Front marked', '已標前緣') }, over: 0.9 },
       ],
       observe: tr('The wet region ends in a sharp line, which is marked in pencil before the solvent evaporates.', '濕潤區域的上緣是一條清楚的界線，趁溶劑還沒揮發，用鉛筆把它標出來。'),
       explain: tr('The front becomes invisible within a minute as the plate dries, and without it no Rf value can be calculated.', 'TLC 片變乾後，溶劑前緣不到一分鐘就看不見了；沒有它就算不出 Rf 值。'),

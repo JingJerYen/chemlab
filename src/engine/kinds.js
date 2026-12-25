@@ -58,6 +58,7 @@ for (const [name, v] of Object.entries(VESSELS)) {
     defaults: name === 'waterBath' ? { level: 0.72 } : name === 'iceBath' ? { level: 0.6, solid: 0.9, solidKind: 'ice', temp: 0 } : name === 'trough' ? { level: 0.7 } : {},
     mouth: () => ({ x: 0, y: -V.hTop, w: V.rTop * 2 }),
     back(g, it) {
+      if (it.worked === 'away') return;
       vesselBack(g, v, it.s);
       if (name === 'calorimeter') {
         // outer support beaker
@@ -73,6 +74,8 @@ for (const [name, v] of Object.entries(VESSELS)) {
       }
     },
     draw(g, it, t) {
+      // in the student's hands (see held.js), it is not where it stood
+      if (it.worked === 'away') return;
       vesselFront(g, v, it.s, it.fx, t, it.seed);
       if (name === 'volumetric') {
         // the graduation mark on the neck: level 1 brings the meniscus exactly here
@@ -136,20 +139,24 @@ KINDS.sepFunnel = {
     g.beginPath();
     g.ellipse(0, -262, 34, 6, 0, 0, Math.PI * 2);
     g.stroke();
-    // stem and tap
-    glassTube(g, [[0, -217], [0, -172]], 8, it.s.flow > 0.02 ? it.s.color : null);
+    if (it.worked === 'away') return;
+    // stem and tap; once the lower layer is out, the upper one follows
+    const runs = it.s.level > 0.004 ? it.s.color : it.s.color2;
+    glassTube(g, [[0, -217], [0, -172]], 8, it.s.flow > 0.02 ? runs : null);
     g.save();
     g.translate(0, -217);
     vesselBack(g, v, it.s);
     vesselFront(g, v, it.s, it.fx, t, it.seed);
     g.restore();
-    g.fillStyle = '#d7e2ea';
-    rr(g, -13, -216, 26, 8, 3);
-    g.fill();
-    g.fillStyle = it.s.flow > 0.02 ? '#58d68d' : '#e36a5c';
-    rr(g, it.s.flow > 0.02 ? -3 : -13, it.s.flow > 0.02 ? -223 : -214, it.s.flow > 0.02 ? 6 : 26, it.s.flow > 0.02 ? 22 : 4, 2);
-    g.fill();
-    drops(g, it, 0, -170, 105, it.s.color, t);
+    if (it.worked !== 'tap') {
+      g.fillStyle = '#d7e2ea';
+      rr(g, -13, -216, 26, 8, 3);
+      g.fill();
+      g.fillStyle = it.s.flow > 0.02 ? '#58d68d' : '#e36a5c';
+      rr(g, it.s.flow > 0.02 ? -3 : -13, it.s.flow > 0.02 ? -223 : -214, it.s.flow > 0.02 ? 6 : 26, it.s.flow > 0.02 ? 22 : 4, 2);
+      g.fill();
+    }
+    drops(g, it, 0, -170, 105, runs, t);
   },
   update(it, dt, t) {
     updateVessel(VESSELS.sepFunnel, it.s, it.fx, dt, t);
@@ -211,20 +218,40 @@ KINDS.burner = {
     g.fillStyle = metal(g, -10, 10, '#77838f');
     rr(g, -10, -40, 20, 16, 3);
     g.fill();
-    g.fillStyle = s.air > 0.5 ? '#141c24' : '#4e5964';
+    // the hole in the collar comes round to the one in the tube
+    const air = clamp(s.air);
+    g.save();
+    rr(g, -10, -40, 20, 16, 3);
+    g.clip();
+    g.fillStyle = '#141c24';
     g.beginPath();
-    g.ellipse(0, -32, 4, 5, 0, 0, Math.PI * 2);
+    g.ellipse((1 - air) * 15, -32, 4, 5, 0, 0, Math.PI * 2);
     g.fill();
+    g.restore();
     g.fillStyle = '#68737e';
     g.fillRect(-8.5, -92, 17, 3);
     if (s.on > 0.02) {
-      const tint = parseColor(s.flameColor)[3] > 0.05;
-      const blue = s.air > 0.5;
-      const outer = tint ? s.flameColor : blue ? '#3f7dff' : '#ffb02a';
-      const inner = tint ? shade(s.flameColor, 0.45) : blue ? '#9fdcff' : '#fff1a8';
-      const hgt = s.on * (blue ? 74 : 92) * (tint ? 1.12 : 1);
-      drawFlame(g, 0, -91, hgt, outer, t, { inner, seed: it.seed % 100, wide: blue ? 0.2 : 0.25, cone: blue });
-      if (tint) drawFlame(g, 0, -91, hgt * 0.42, '#5a9bff', t, { inner: '#bfe6ff', seed: (it.seed % 100) + 3, wide: 0.2 });
+      const seed = it.seed % 100;
+      const tint = parseColor(s.flameColor)[3];
+      if (tint > 0.05) {
+        // a flame test: the blue flame gives way to the colour of the metal
+        if (tint < 0.6) drawFlame(g, 0, -91, s.on * 74, '#3f7dff', t, { inner: '#9fdcff', seed, wide: 0.2, cone: true });
+        const hgt = s.on * 83;
+        drawFlame(g, 0, -91, hgt, s.flameColor, t, { inner: shade(s.flameColor, 0.45), seed, wide: air > 0.5 ? 0.2 : 0.25, cone: air > 0.5 });
+        drawFlame(g, 0, -91, hgt * 0.42, '#5a9bff', t, { inner: '#bfe6ff', seed: seed + 3, wide: 0.2 });
+      } else {
+        // luminous and yellow without air, short and blue with it
+        const base = g.globalAlpha;
+        if (air < 0.98) {
+          g.globalAlpha = base * Math.pow(1 - air, 0.8);
+          drawFlame(g, 0, -91, s.on * (92 - 22 * air), '#ffb02a', t, { inner: '#fff1a8', seed, wide: 0.25, cone: false });
+        }
+        if (air > 0.02) {
+          g.globalAlpha = base * Math.pow(air, 0.6);
+          drawFlame(g, 0, -91, s.on * 74, '#3f7dff', t, { inner: '#9fdcff', seed, wide: 0.2, cone: true });
+        }
+        g.globalAlpha = base;
+      }
     }
   },
   mouth: (it) => ({ x: 0, y: -92 - it.s.on * 30, w: 16 }),
@@ -980,10 +1007,14 @@ function condenser(g, len, s, t, water) {
   void s;
 }
 
+/** The flask at the end of the condenser: which vessel, and at what size. @type {{v: any, k: number}} */
+export const RECEIVER = { v: VESSELS.flask, k: 0.68 };
+
 KINDS.distillation = {
   name: tr('distillation set-up', '蒸餾裝置'), w: 420, h: 280, box: [-230, -280, 180, 0], role: 'assembly',
   defaults: { level: 0.6, temp: 21 },
   mouth: (it) => ({ x: -160, y: -(it.props.column ? 320 : 240), w: 24 }),
+  port: (_it, name) => (name === 'receiver' ? { x: 120, y: -RECEIVER.v.hTop * RECEIVER.k } : null),
   draw(g, it, t) {
     const s = it.s;
     const up = it.props.column ? 80 : 0;
@@ -1068,10 +1099,10 @@ KINDS.distillation = {
     glassTube(g, [[bx - 4, by - 1], [bx + 22, by + 8], [bx + 24, by + 34]], 9, null);
     g.save();
     g.translate(120, 0);
-    g.scale(0.68, 0.68);
+    g.scale(RECEIVER.k, RECEIVER.k);
     const rec = sub({ level: s.receiverLevel, color: s.receiverColor });
-    vesselBack(g, VESSELS.flask, rec);
-    vesselFront(g, VESSELS.flask, rec, it.fx2, t, it.seed + 1);
+    vesselBack(g, RECEIVER.v, rec);
+    vesselFront(g, RECEIVER.v, rec, it.fx2, t, it.seed + 1);
     g.restore();
     if (s.flow > 0.02) {
       g.fillStyle = cssA(s.receiverColor, 0.9);
@@ -1477,14 +1508,16 @@ KINDS.column = {
     g.lineTo(3, bedBot + 18);
     g.lineTo(3, bedBot + 36);
     g.stroke();
-    g.fillStyle = '#d7e2ea';
-    rr(g, -8, bedBot + 18, 16, 8, 3);
-    g.fill();
-    const open = s.flow > 0.02;
-    g.fillStyle = open ? '#58d68d' : '#e36a5c';
-    if (open) rr(g, 8, bedBot + 12, 5, 20, 2);
-    else rr(g, 8, bedBot + 20, 18, 4.5, 2);
-    g.fill();
+    if (it.worked !== 'tap') {
+      g.fillStyle = '#d7e2ea';
+      rr(g, -8, bedBot + 18, 16, 8, 3);
+      g.fill();
+      const open = s.flow > 0.02;
+      g.fillStyle = open ? '#58d68d' : '#e36a5c';
+      if (open) rr(g, 8, bedBot + 12, 5, 20, 2);
+      else rr(g, 8, bedBot + 20, 18, 4.5, 2);
+      g.fill();
+    }
     drops(g, it, 0, bedBot + 38, 110, eluting || s.color, t);
   },
   update(it, dt) {
@@ -1492,15 +1525,25 @@ KINDS.column = {
   },
 };
 
+/**
+ * The measures of a sheet of chromatography paper or a coated plate, from the middle of its lower edge: its
+ * baseline, how far the solvent can run, and how high the solvent front stands now.
+ * @param {any} it
+ */
+export function sheetOf(it) {
+  const plate = !!it.props.plate;
+  const w = it.props.width || (plate ? 50 : 66);
+  const h = it.props.height || (plate ? 118 : 156);
+  const base = 18;
+  const run = h - base - 14;
+  return { plate, w, h, base, run, front: base + clamp(it.s.front) * run };
+}
+
 KINDS.paper = {
   name: tr('chromatography paper', '層析濾紙'), w: 70, h: 158, role: 'assembly', movable: true,
-  draw(g, it) {
+  draw(g, it, _t, sc) {
     const s = it.s;
-    const plate = !!it.props.plate;
-    const w = it.props.width || (plate ? 50 : 66);
-    const h = it.props.height || (plate ? 118 : 156);
-    const base = 18;
-    const run = h - base - 14;
+    const { plate, w, h, base, run } = sheetOf(it);
     it.kindH = h;
     if (!plate && it.parent) {
       g.strokeStyle = '#b98b54';
@@ -1532,23 +1575,39 @@ KINDS.paper = {
       g.stroke();
       g.setLineDash([]);
     }
-    g.strokeStyle = 'rgba(70,70,76,0.75)';
-    g.lineWidth = 1;
-    g.beginPath();
-    g.moveTo(-w / 2 + 3, -base);
-    g.lineTo(w / 2 - 3, -base);
-    g.stroke();
+    // what has been drawn in pencil: from left to right, as far as the pencil has come
+    const pencil = (/** @type {number} */ y, /** @type {number} */ u) => {
+      if (u < 0.002) return;
+      g.strokeStyle = 'rgba(70,70,76,0.75)';
+      g.lineWidth = 1;
+      g.beginPath();
+      g.moveTo(-w / 2 + 3, y);
+      g.lineTo(-w / 2 + 3 + (w - 6) * clamp(u), y);
+      g.stroke();
+    };
+    pencil(-base, s.ruled);
+    pencil(yF, s.marked);
     const spots = it.props.spots || [];
     for (const sp of spots) {
       const x = sp.x * (w / 2 - 9);
+      if ((x + w / 2 - 3) / (w - 6) > s.ruled) continue;
+      g.strokeStyle = 'rgba(70,70,76,0.75)';
+      g.lineWidth = 0.9;
+      g.beginPath();
+      g.moveTo(x, -base - 3);
+      g.lineTo(x, -base + 3);
+      g.stroke();
+      // a spot that was left to spread when it was put on stays large
+      const big = (sc && sc.dabs && sc.dabs[sp.label]) || 1;
       const parts = sp.parts || [{ color: sp.color, rf: sp.rf ?? 0 }];
       const hidden = it.props.uv && !uv;
       for (const part of parts) {
+        if (!part.color) continue;
         const y = -base - part.rf * clamp(s.front, 0, 1) * run;
         const stretch = 1 + s.front * part.rf * 0.9;
         g.fillStyle = hidden ? css(part.color, 0.06) : css(it.props.uv ? '#2c2c38' : part.color, s.front > 0.02 ? 0.85 : 1 / parts.length + 0.3);
         g.beginPath();
-        g.ellipse(x, y, 4.2, 3.6 * stretch, 0, 0, 7);
+        g.ellipse(x, y, 4.2 * big, 3.6 * stretch * big * (big > 1.25 ? 1 + s.front * 0.5 : 1), 0, 0, 7);
         g.fill();
       }
       if (sp.label) {

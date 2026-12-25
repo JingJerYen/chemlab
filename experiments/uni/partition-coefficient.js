@@ -150,7 +150,7 @@ export default defineExperiment({
     },
     {
       title: tr('Take out the stopper and run off the lower layer into the beaker', '取下瓶塞，把下層液體放入燒杯'),
-      detail: tr('Click the funnel to open the tap. Close it just before the boundary reaches the tap, so that no cyclohexane goes into the beaker.', '點一下分液漏斗，打開活栓。在界面快要到達活栓時關上，以免環己烷流入燒杯。'),
+      detail: tr('Click the funnel. Take the stopper out first, or nothing runs, then open the tap. Close it just before the boundary reaches the tap, so that no cyclohexane goes into the beaker.', '點一下分液漏斗。先拿掉瓶塞，否則液體流不下來，再打開活栓。在界面快要到達活栓時關上，以免環己烷流入燒杯。'),
       hints: [tr('Liquid will not run out of a closed vessel: air has to get in at the top.', '密閉容器裡的液體流不出來：上方必須讓空氣進得去。')],
       action: { type: 'tap', item: 'sep' },
       effects: [

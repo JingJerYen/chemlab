@@ -142,6 +142,44 @@ export async function hands(page, ctx, phone = false) {
     await up();
   };
 
+  /**
+   * Shake something up and down (or from side to side) for as long as it takes.
+   * @param {string} id
+   * @param {any} until runs in the page
+   * @param {{far?: number, hz?: number, side?: boolean, arg?: any, finger?: number}} [o] far: how far the hand goes (CSS px)
+   */
+  const rattle = async (id, until, o = {}) => {
+    const c = await where(id);
+    await down(c, o.finger);
+    const t0 = Date.now();
+    for (let i = 0; ; i++) {
+      const a = Math.sin(((Date.now() - t0) / 1000) * 2 * Math.PI * (o.hz ?? 2.2)) * (o.far ?? 45);
+      await move(o.side ? c.x + a : c.x, o.side ? c.y : c.y + a, o.finger);
+      if (i % 4 === 3 && (await page.evaluate(until, o.arg))) break;
+      if (Date.now() - t0 > 30000) throw new Error('shaking it did not get there');
+      await page.waitForTimeout(8);
+    }
+    await up(o.finger);
+  };
+
+  /**
+   * Carry a tool by its grip until its tip is where it is wanted, and keep hold of it (let go with `up`).
+   * @param {string} id
+   * @param {any} way runs in the page: where the tip is and where it should be, on the bench
+   */
+  const carry = async (id, way) => {
+    if (!fingers.has(1)) await down(await where(id));
+    const at = await page.evaluate(way);
+    const d = await page.evaluate(({ from, to }) => {
+      const sc = /** @type {any} */ (window).chemlab.screen.scene;
+      const a = sc.toClient(from.x, from.y);
+      const b = sc.toClient(to.x, to.y);
+      return { x: b.x - a.x, y: b.y - a.y };
+    }, at);
+    const p = /** @type {{x: number, y: number}} */ (fingers.get(1));
+    await move(p.x + d.x, p.y + d.y, 1, 10);
+  };
+
   /** To and fro, sideways. @param {string} id @param {number} n strokes @param {number} [finger] */
   const shake = async (id, n, finger) => {
     const p = await where(id);
@@ -171,7 +209,7 @@ export async function hands(page, ctx, phone = false) {
     await up();
   };
 
-  return { still, grips, where, item, down, move, up, when, hold, tap, pad, circle, shake, turn };
+  return { still, grips, where, item, down, move, up, when, hold, tap, pad, circle, rattle, carry, shake, turn };
 }
 
 /**

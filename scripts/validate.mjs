@@ -126,7 +126,8 @@ function check(exp, file) {
     if ((d.kind === 'wire' || d.kind === 'tube' || d.kind === 'saltBridge') && (!p.from || !p.to)) err(`item ${d.id}: ${d.kind} needs props.from and props.to`);
     if (d.kind === 'paper') for (const sp of p.spots || []) {
       if (!(sp.x >= -1 && sp.x <= 1)) err(`item ${d.id}: spot x must be between -1 and 1`);
-      for (const part of sp.parts || [sp]) color(part.color, `item ${d.id} spot`);
+      // (a cross with no colour has nothing on it yet)
+      for (const part of sp.parts || [sp]) if (part.color !== undefined) color(part.color, `item ${d.id} spot`);
     }
     if (d.kind === 'column') for (const b of p.bands || []) color(b.color, `item ${d.id} band`);
     if (d.kind === 'electrode' && p.metal && !/^[a-z]+$/.test(p.metal)) color(p.metal, `item ${d.id}.props.metal`);

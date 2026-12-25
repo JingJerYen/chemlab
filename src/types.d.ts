@@ -257,6 +257,9 @@ export interface ItemState {
   gasR: number;
   /** paper: 0–1 how far the solvent front has climbed. column: 0–1 how far the bands have travelled. */
   front: number;
+  /** Chromatography: how much of the pencil baseline (with its crosses), and of the line along the solvent front, has been drawn (0–1). */
+  ruled: number;
+  marked: number;
   /** electrode: 0–1 metal deposited / eaten away. */
   deposit: number;
   depositColor: Color;
@@ -343,6 +346,10 @@ export interface AddAction {
   to: string;
   /** Shown in the instruction chip, e.g. '25.0 mL', '3 drops', '1 spatula'. */
   amount?: string;
+  /** On chromatography paper: the label of the cross the spot goes on. It is put there with a capillary. */
+  lane?: string;
+  /** Touches it takes, drying in between (default 1). */
+  dabs?: number;
   /** Override the dispensing animation. */
   mode?: 'pour' | 'drops' | 'pipette' | 'powder' | 'solid' | 'gas';
   /** Name under which the amount the student really delivered is kept (see `Experiment.model`). */
@@ -356,6 +363,9 @@ export interface UseAction {
   on: string;
   /** 'mark': the student brings the meniscus onto the mark by hand (a dropper topping up a volumetric flask). */
   skill?: 'mark';
+  /** A capillary on a chromatography plate: the label of the lane it is spotted on, and touches it takes (default 1). */
+  lane?: string;
+  dabs?: number;
   /** Name under which the result is kept: for 'mark', the height above the mark in mm. */
   as?: string;
 }

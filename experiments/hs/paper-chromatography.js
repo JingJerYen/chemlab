@@ -1,7 +1,6 @@
 // @ts-check
 import { defineExperiment, C, tr } from '../../src/define.js';
 
-const BLANK = '#f1ecdf'; // the colour of the paper itself: a spot that has not been applied yet
 const RED = '#d9272e';
 const BLUE = '#1f6fd8';
 const YELLOW = '#eab308';
@@ -16,7 +15,7 @@ const WIDE = 92; // paper width in bench units, so that the four spots are well 
  * `run` gives the sheet that goes into the solvent: the green colouring is then drawn as its two dyes.
  */
 function spots(n, run = false) {
-  const col = (i, c) => (i < n ? c : BLANK);
+  const col = (i, c) => (i < n ? c : undefined); // a cross with nothing on it yet
   return [
     { x: X[0], color: col(0, RED), rf: RF.red, label: 'R' },
     { x: X[1], color: col(1, BLUE), rf: RF.blue, label: 'B' },
@@ -28,15 +27,15 @@ function spots(n, run = false) {
 }
 
 const swap = (from, to) => /** @type {import('../../src/types').Effect[]} */ ([
-  { on: from, set: { visible: 0 }, over: 0.35 },
-  { on: to, set: { visible: 1 }, over: 0.35 },
+  { on: to, set: { visible: 1 }, over: 0.12 },
+  { on: from, set: { visible: 0 }, over: 0.2, delay: 0.12 },
 ]);
 
 /** One step: touch a sample onto its pencil cross. */
 function spot(reagent, name, letter, from, to, extra = {}) {
   return {
     title: tr(`Spot the ${name} onto the cross labelled ${letter}`, `把${name}點在標示 ${letter} 的十字記號上`),
-    action: /** @type {const} */ ({ type: 'add', reagent, to: from, amount: tr('1 small spot', '1 小點') }),
+    action: /** @type {const} */ ({ type: 'add', reagent, to: from, amount: tr('1 small spot', '1 小點'), lane: letter }),
     effects: swap(from, to),
     ...extra,
   };
@@ -79,14 +78,14 @@ export default defineExperiment({
   tools: ['pencil', { id: 'pen', name: tr('Ballpoint pen', '原子筆'), icon: 'pencil' }],
   scene: [
     { id: 'tank', kind: 'beaker', x: 330, scale: 1.3, label: tr('Beaker', '燒杯') },
-    { id: 'p0', kind: 'paper', x: 540, label: tr('Chromatography paper', '層析濾紙'), props: { width: WIDE } },
+    { id: 'p0', kind: 'paper', x: 540, label: tr('Chromatography paper', '層析濾紙'), props: { width: WIDE, spots: spots(0) }, state: { ruled: 0 } },
     { id: 'p1', kind: 'paper', x: 540, label: tr('Chromatography paper', '層析濾紙'), props: { width: WIDE, spots: spots(0) }, state: { visible: 0 } },
     { id: 'p2', kind: 'paper', x: 540, label: tr('Chromatography paper', '層析濾紙'), props: { width: WIDE, spots: spots(1) }, state: { visible: 0 } },
     { id: 'p3', kind: 'paper', x: 540, label: tr('Chromatography paper', '層析濾紙'), props: { width: WIDE, spots: spots(2) }, state: { visible: 0 } },
     { id: 'p4', kind: 'paper', x: 540, label: tr('Chromatography paper', '層析濾紙'), props: { width: WIDE, spots: spots(3) }, state: { visible: 0 } },
     { id: 'p5', kind: 'paper', x: 540, label: tr('Chromatography paper', '層析濾紙'), props: { width: WIDE, spots: spots(4) }, state: { visible: 0 } },
     { id: 'paper', kind: 'paper', in: 'tank', props: { width: WIDE, spots: spots(4, true) }, state: { visible: 0, front: 0 } },
-    { id: 'gram', kind: 'paper', x: 540, label: tr('Chromatogram', '層析圖'), props: { width: WIDE, spots: spots(4, true) }, state: { visible: 0, front: 0.8 } },
+    { id: 'gram', kind: 'paper', x: 540, label: tr('Chromatogram', '層析圖'), props: { width: WIDE, spots: spots(4, true) }, state: { visible: 0, front: 0.8, marked: 1 } },
   ],
   micro: {
     caption: tr('The green spot is a mixture: two different kinds of dye particle, here called Y and B, sitting together on the paper.', '綠色的色點是混合物：兩種不同的色素粒子（這裡稱為 Y 和 B）一起附在濾紙上。'),
@@ -102,7 +101,11 @@ export default defineExperiment({
       detail: tr('The line goes about 2 cm from the bottom edge. Handle the paper by its edges only: grease from fingers spoils the run.', '起始線畫在離底端約 2 cm 處。只能拿濾紙的邊緣：手指上的油脂會影響層析結果。'),
       hints: [tr('The line must still be exactly where you drew it after the solvent has washed over it.', '溶劑流過之後，這條線必須還留在你原來畫的位置。')],
       action: { type: 'use', tool: 'pencil', on: 'p0' },
-      effects: swap('p0', 'p1'),
+      effects: [
+        { on: 'p0', set: { ruled: 1 }, over: 0.6 },
+        { on: 'p0', set: { visible: 0 }, over: 0.2, delay: 0.7 },
+        { on: 'p1', set: { visible: 1 }, over: 0.1, delay: 0.6 },
+      ],
       observe: tr('A pencil baseline with four evenly spaced, labelled starting points.', '一條鉛筆畫的起始線，上面有四個等距並標好字母的起點。'),
       wrong: [{ if: 'use:pen>*', say: tr('Pen ink is itself a mixture of dyes. It would dissolve in the solvent and travel up the paper with your samples. Graphite does not dissolve.', '原子筆的墨水本身就是色素的混合物，會溶在溶劑中，跟著你的樣品一起往上移動。石墨則不會溶解。') }],
     },

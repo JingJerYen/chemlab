@@ -3,7 +3,7 @@
 import { $, h, holdable, mount } from './dom.js';
 import { Scene } from '../engine/scene.js';
 import { Micro } from '../engine/micro.js';
-import { CARRIES, Runner } from '../engine/runner.js';
+import { Runner } from '../engine/runner.js';
 import { fmtHTML, rich, zh } from '../engine/chem.js';
 import { css } from '../engine/color.js';
 import { hush, setMuted, sfx, unlock } from '../engine/audio.js';
@@ -673,7 +673,7 @@ export function openLab(root, exp, opts) {
       return;
     }
     mount(el.pads, list.map((p) => h(`button.pad${p.primary ? '.primary' : ''}`, {
-      type: 'button', dataset: { pad: p.id }, html: (p.id === 'wait' ? icon('clock', 18) : '') + `<span>${rich(p.label)}</span>`,
+      type: 'button', dataset: { pad: p.id }, html: (p.id === 'wait' ? icon(runner.swirls ? 'hand' : 'clock', 18) : '') + `<span>${rich(p.label)}</span>`,
       onclick: () => {
         unlock();
         p.run();
@@ -724,7 +724,7 @@ export function openLab(root, exp, opts) {
         : tr(`The ${tool.name.toLowerCase()} still has ${had ? had.name : 'something'} in it. Dipping it in another bottle would contaminate the stock: use it or put it back first.`, zh`${tool.name}裡還有${had ? had.name : '別的藥品'}，再伸進另一瓶會污染整瓶試劑。先用掉或放回去。`));
     }
     const wet = r.form !== 'powder' && r.form !== 'solid';
-    if ((CARRIES[tool.icon] === 'wet') !== wet) {
+    if ((runner.carries(tool) === 'wet') !== wet) {
       return void toast('warn', wet
         ? tr(`A ${tool.name.toLowerCase()} cannot pick up a liquid.`, zh`${tool.name}不能用來取液體。`)
         : tr(`A ${tool.name.toLowerCase()} cannot pick up a solid.`, zh`${tool.name}不能用來取固體。`));
@@ -870,7 +870,7 @@ export function openLab(root, exp, opts) {
       if (d.moved) {
         const also = rest.map((o) => o.id);
         const tool = kind === 'use' ? runner.tools.get(id) : null;
-        const bottle = /** @type {HTMLElement | null} */ (!it && tool && CARRIES[tool.icon] ? document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-kind="add"]') : null);
+        const bottle = /** @type {HTMLElement | null} */ (!it && runner.carries(tool) ? document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-kind="add"]') : null);
         if (bottle) {
           // dropped on a bottle: it is in the hand, and full
           toggleArm();
@@ -884,7 +884,7 @@ export function openLab(root, exp, opts) {
     const toggleArm = (e) => {
       const held = ui.armed && ui.armed.kind === 'use' ? runner.tools.get(ui.armed.id) : null;
       // with a dropper, a pipette, a cylinder or a spatula in the hand, a bottle is where it gets filled
-      if (kind === 'add' && held && CARRIES[held.icon]) return void load(held, id, chip);
+      if (kind === 'add' && held && runner.carries(held)) return void load(held, id, chip);
       const was = ui.armed && ui.armed.id === id;
       disarm();
       if (was) return;
@@ -901,7 +901,7 @@ export function openLab(root, exp, opts) {
       showHand();
       renderGuide();
       const tool = kind === 'use' ? runner.tools.get(id) : null;
-      toast('info', tool && CARRIES[tool.icon]
+      toast('info', runner.carries(tool)
         ? tr(`Holding the ${(name || 'tool').toLowerCase()}. Click a bottle on the shelf to take some, or click apparatus to use it as it is.`, zh`拿著${name || '這件工具'}。點試劑架上的瓶子取用藥品；也可以直接點器材使用。`)
         : tr(
           `Now click the apparatus on the bench that should receive the ${name || 'item'}.`,
@@ -928,6 +928,7 @@ export function openLab(root, exp, opts) {
     pour: tr('Drag one piece of glassware onto another to pour its contents in.', '把一件玻璃器材拖到另一件上，把裡面的東西倒進去。'),
     place: tr('Drag a piece of apparatus onto the place it should go.', '把器材拖到它該放的位置。'),
     wait: tr('Press the clock at the corner of the bench. The wait is compressed to a couple of seconds.', '按實驗桌角落的時鐘。等待的時間會壓縮成幾秒鐘。'),
+    swirl: tr('Click the flask on the bench and swirl it by hand.', '點一下實驗桌上的錐形瓶，親手搖晃它。'),
     set: tr('Turn the knob or move the handle on the apparatus itself.', '直接轉動器材上的旋鈕，或拉動它的把手。'),
     timing: tr('Press the stopwatch at the corner of the bench to start it, and again to stop it.', '按實驗桌角落的碼錶開始計時，再按一次停止。'),
   };
@@ -1044,7 +1045,7 @@ export function openLab(root, exp, opts) {
       }
       default:
         // in exam mode the tip must not give away what kind of step comes next
-        parts.push(h('p.tip', null, ui.mode === 'exam' && !ui.revealed ? tr('Exam mode: carry out the next step on the bench from memory.', '測驗模式：憑記憶在實驗桌上做出下一個步驟。') : TIPS[a.type] || ''));
+        parts.push(h('p.tip', null, ui.mode === 'exam' && !ui.revealed ? tr('Exam mode: carry out the next step on the bench from memory.', '測驗模式：憑記憶在實驗桌上做出下一個步驟。') : runner.swirls ? TIPS.swirl : TIPS[a.type] || ''));
     }
     mount(el.dock, parts);
     if (a.type === 'input') $('#answer-input', el.dock)?.focus({ preventScroll: true });
