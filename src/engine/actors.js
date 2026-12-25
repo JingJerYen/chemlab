@@ -418,7 +418,7 @@ function cylinder(g, col) {
 }
 
 /** @param {CanvasRenderingContext2D} g */
-function dropper(g, x, tipY, col, fill) {
+function dropper(g, x, tipY, col, fill, squeeze = 0) {
   g.fillStyle = 'rgba(170,210,235,0.14)';
   g.strokeStyle = GLASS;
   g.lineWidth = 1.3;
@@ -438,10 +438,122 @@ function dropper(g, x, tipY, col, fill) {
   g.fillRect(x - 5, tipY - 40 * fill, 10, 40 * fill);
   g.restore();
   g.stroke();
-  g.fillStyle = '#a03a30';
+  // the teat: pinched flat between finger and thumb while it is squeezed
+  g.fillStyle = squeeze > 0.05 ? '#8a2f27' : '#a03a30';
   g.beginPath();
-  g.ellipse(x, tipY - 62, 7, 12, 0, 0, 7);
+  g.ellipse(x, tipY - 62, 7 - squeeze * 3.2, 12 + squeeze * 1.2, 0, 0, 7);
   g.fill();
+}
+
+/**
+ * The count beside something held in the hand ("2 / 3"), at a size that reads on a phone.
+ * @param {CanvasRenderingContext2D} g @param {any} sc @param {number} x @param {number} y
+ * @param {{n: number, of: string, over: boolean}} c
+ */
+function tally(g, sc, x, y, c) {
+  const fs = sc.labelSize() * 1.25;
+  const text = `${c.n} / ${c.of}`;
+  g.save();
+  g.font = `600 ${fs}px ${FONT}`;
+  g.textBaseline = 'middle';
+  g.textAlign = 'left';
+  const w = g.measureText(text).width + fs * 1.1;
+  const h = fs * 1.75;
+  // on the side of the dropper that has room
+  const left = x + w + 6 > sc.view[2];
+  const bx = left ? x - w : x;
+  rr(g, bx, y - h / 2, w, h, h / 2);
+  g.fillStyle = c.over ? 'rgba(150,40,30,0.92)' : 'rgba(10,18,26,0.82)';
+  g.fill();
+  g.strokeStyle = 'rgba(255,255,255,0.28)';
+  g.lineWidth = Math.max(0.6, fs * 0.07);
+  g.stroke();
+  g.fillStyle = '#f2f6f9';
+  g.fillText(text, bx + fs * 0.55, y + fs * 0.05);
+  g.restore();
+}
+
+/**
+ * How much has gone in, against the target: the figures and a bar with the band to stop in. Drawn beside
+ * what is held, at a size that reads on a phone; `side` is -1 to hang it to the left of x.
+ * @param {CanvasRenderingContext2D} g @param {any} sc @param {number} x @param {number} y
+ * @param {{text: string, frac: number, lo: number, hi: number, over: boolean}} m
+ * @param {number} [side]
+ */
+function meter(g, sc, x, y, m, side = 1) {
+  const fs = sc.labelSize() * 1.2;
+  g.save();
+  g.font = `600 ${fs}px ${FONT}`;
+  g.textBaseline = 'middle';
+  g.textAlign = 'left';
+  const w = Math.max(g.measureText(m.text).width + fs * 1.2, fs * 7);
+  const h = fs * 2.75;
+  if (side < 0 ? x - w < sc.view[0] + 4 : x + w > sc.view[2] - 4) side = -side;
+  const bx = side < 0 ? x - w : x;
+  const by = Math.max(y - h / 2, sc.view[1] + 4);
+  rr(g, bx, by, w, h, fs * 0.6);
+  g.fillStyle = 'rgba(10,18,26,0.86)';
+  g.fill();
+  g.strokeStyle = 'rgba(255,255,255,0.28)';
+  g.lineWidth = Math.max(0.6, fs * 0.07);
+  g.stroke();
+  g.fillStyle = m.over ? '#ff9a8a' : '#f2f6f9';
+  g.fillText(m.text, bx + fs * 0.6, by + fs * 0.95);
+  // the bar: a band to stop in, and how far it has got
+  const px = bx + fs * 0.6;
+  const pw = w - fs * 1.2;
+  const py = by + fs * 1.75;
+  const ph = fs * 0.5;
+  rr(g, px, py, pw, ph, ph / 2);
+  g.fillStyle = 'rgba(255,255,255,0.16)';
+  g.fill();
+  g.fillStyle = 'rgba(70,200,140,0.55)';
+  g.fillRect(px + pw * clamp(m.lo), py, pw * (clamp(m.hi) - clamp(m.lo)), ph);
+  if (m.frac > 0.004) {
+    rr(g, px, py, Math.max(ph, pw * clamp(m.frac)), ph, ph / 2);
+    g.fillStyle = m.over ? '#e8644f' : '#f2f6f9';
+    g.fill();
+  }
+  g.restore();
+}
+
+/**
+ * One line that says what to do with what is in the hand, until it has been done once.
+ * @param {CanvasRenderingContext2D} g @param {any} sc @param {number} x @param {number} y @param {string} text
+ * @param {number} [align] -1: ends at x, 0: centred on x, 1: starts at x
+ */
+function cue(g, sc, x, y, text, align = 0) {
+  const fs = sc.labelSize() * 1.05;
+  g.save();
+  g.font = `500 ${fs}px ${FONT}`;
+  g.textBaseline = 'middle';
+  g.textAlign = 'center';
+  const w = g.measureText(text).width + fs * 1.3;
+  const h = fs * 1.8;
+  const cx = clamp(x + (align * w) / 2, sc.view[0] + w / 2 + 4, Math.max(sc.view[0] + w / 2 + 4, sc.view[2] - w / 2 - 4));
+  const cy = Math.max(y, sc.view[1] + h / 2 + 4);
+  rr(g, cx - w / 2, cy - h / 2, w, h, h / 2);
+  g.fillStyle = 'rgba(194,24,91,0.92)';
+  g.fill();
+  g.fillStyle = '#fff';
+  g.fillText(text, cx, cy + fs * 0.04);
+  g.restore();
+}
+
+/** A ring that beats round the part to press, until it has been pressed once. */
+function beckon(g, x, y, r, t) {
+  const u = (t * 1.1) % 1;
+  g.save();
+  g.lineWidth = 1.6;
+  g.strokeStyle = `rgba(255,255,255,${0.85 - u * 0.75})`;
+  g.beginPath();
+  g.arc(x, y, r + u * 9, 0, 7);
+  g.stroke();
+  g.strokeStyle = 'rgba(255,255,255,0.8)';
+  g.beginPath();
+  g.arc(x, y, r, 0, 7);
+  g.stroke();
+  g.restore();
 }
 
 /** @param {CanvasRenderingContext2D} g */
@@ -927,6 +1039,32 @@ export function liveAdd(sc, targetId, reagent, how) {
     drops: [],
     /** @type {{age: number, x: number, s: number}[]} */
     grains: [],
+    /** 0–1: the teat is pinched. */
+    squeeze: 0,
+    pressed: false,
+    /** Drops or measures counted so far, when the student works it by pressing it on the bench. @type {{n: number, of: string, over: boolean} | null} */
+    count: null,
+    /** Amount against a target, when the student pours by pressing this on the bench. @type {{text: string, frac: number, lo: number, hi: number, over: boolean} | null} */
+    meter: null,
+    /** What to do with it, shown until it has been done once. */
+    cue: '',
+    /** Set by the skill that is worked by pressing this on the bench. @type {null | (() => void)} */
+    press: null,
+    /** The finger has moved (CSS pixels from where it came down). @type {null | ((dx: number, dy: number) => void)} */
+    drag: null,
+    /** @type {null | (() => void)} */
+    release: null,
+    /** Is this bench point on the dropper or spatula (with room for a thumb), or on the vessel under it? */
+    hit(x, y) {
+      const m = mouthOf(sc, targetId);
+      const it = sc.item(targetId);
+      const b = it ? sc.bbox(it) : [m.x - 30, m.y, m.x + 30, m.y + 60];
+      const r = 34;
+      if (how === 'drops' || how === 'pipette') return x > m.x - r - 14 && x < m.x + r + 14 && y > m.y - 130 && y < Math.max(b[3], m.y + 40);
+      // a bottle or a cylinder, held to the right of the mouth and tipped over it
+      if (how === 'pour') return x > m.x - 60 && x < m.x + 130 && y > m.y - 170 && y < Math.max(b[3], m.y + 40);
+      return x > m.x - r && x < m.x + 96 && y > m.y - 80 && y < Math.max(b[3], m.y + 40);
+    },
     drop() {
       this.drops.push({ age: 0 });
     },
@@ -936,6 +1074,7 @@ export function liveAdd(sc, targetId, reagent, how) {
     update(dt) {
       for (const d of this.drops) d.age += dt;
       for (const d of this.grains) d.age += dt;
+      this.squeeze += ((this.pressed ? 1 : 0) - this.squeeze) * Math.min(1, dt * (this.pressed ? 30 : 12));
       this.drops = this.drops.filter((d) => d.age < 0.42);
       this.grains = this.grains.filter((d) => d.age < 0.5);
     },
@@ -948,17 +1087,28 @@ export function liveAdd(sc, targetId, reagent, how) {
         const lipX = m.x + 9;
         const lipY = m.y - 18 - (1 - this.tilt) * 20;
         if (this.flow > 0.01) stream(g, lipX - 2, lipY + 2, m.x, m.y + depth, col, 1.6 + this.flow * 4.4, t);
+        g.save();
         g.translate(lipX, lipY);
         g.rotate(-0.25 - this.tilt * 1.5);
         from(g, col, label);
+        g.restore();
+        if (this.meter) {
+          // the container hangs from its lip until it is tipped
+          if (this.cue && !this.pressed) beckon(g, lipX + 20, lipY + 46, 30, t);
+          meter(g, sc, m.x - 34, m.y - 74, this.meter, -1);
+          if (this.cue) cue(g, sc, lipX + 58, lipY + 46, this.cue, 1);
+        }
       } else if (how === 'pipette') {
         const tipY = m.y - 10;
         if (this.flow > 0.01) stream(g, m.x, tipY, m.x, m.y + depth, col, 2.2, t);
         leaning(g, m.x, tipY, leanOver(sc, targetId, m), (px, py) => pipette(g, px, py, col, this.fill));
+        if (this.meter) meter(g, sc, m.x + 22, tipY - 70, this.meter);
+        if (this.cue) cue(g, sc, m.x, tipY - 130, this.cue);
       } else if (how === 'drops') {
         const tipY = m.y - 16;
         if (this.flow > 0.01) stream(g, m.x, tipY + 2, m.x, m.y + depth, col, 2.4, t);
-        leaning(g, m.x, tipY, leanOver(sc, targetId, m), (px, py) => dropper(g, px, py, col, this.fill));
+        const lean = leanOver(sc, targetId, m);
+        leaning(g, m.x, tipY, lean, (px, py) => dropper(g, px, py, col, this.fill, this.squeeze));
         g.fillStyle = cssA(col, Math.max(0.75, parseColor(col)[3]));
         for (const d of this.drops) {
           const q = d.age / 0.42;
@@ -966,6 +1116,18 @@ export function liveAdd(sc, targetId, reagent, how) {
           g.ellipse(m.x, tipY + 3 + q * q * depth, 2.4, 3.6, 0, 0, 7);
           g.fill();
         }
+        // the teat, where the leaning dropper has carried it
+        const tx = m.x + Math.sin(lean) * 62;
+        const ty = tipY - Math.cos(lean) * 62;
+        if (this.count) {
+          if (!this.count.n && !this.pressed) beckon(g, tx, ty, 16, t);
+          tally(g, sc, tx + 20, ty, this.count);
+        }
+        if (this.meter) {
+          if (this.cue && !this.pressed) beckon(g, tx, ty, 16, t);
+          meter(g, sc, tx + 20, ty + 6, this.meter);
+        }
+        if (this.cue) cue(g, sc, tx - 22, ty, this.cue, -1);
       } else {
         g.save();
         g.translate(m.x + 6, m.y - 20);
@@ -988,6 +1150,11 @@ export function liveAdd(sc, targetId, reagent, how) {
           const q = gr.age / 0.5;
           g.fillRect(m.x - 4 + gr.x * (0.4 + q), m.y - 16 + q * q * (depth + 16), gr.s, gr.s);
         }
+        if (this.count) {
+          if (!this.count.n && !this.pressed) beckon(g, m.x + 12, m.y - 22, 18, t);
+          tally(g, sc, m.x + 40, m.y - 46, this.count);
+        }
+        if (this.cue) cue(g, sc, m.x + 20, m.y - 78, this.cue);
       }
     },
   };
@@ -1016,6 +1183,24 @@ export function livePour(sc, fromId, toId) {
     tilt: 0,
     flow: 0,
     lip,
+    pressed: false,
+    /** @type {{text: string, frac: number, lo: number, hi: number, over: boolean} | null} */
+    meter: null,
+    cue: '',
+    /** @type {null | (() => void)} */
+    press: null,
+    /** @type {null | ((dx: number, dy: number) => void)} */
+    drag: null,
+    /** @type {null | (() => void)} */
+    release: null,
+    /** On the vessel being tipped, or the one under it. */
+    hit(x, y) {
+      const b = sc.bbox(src, 24);
+      if (x > b[0] && x < b[2] && y > b[1] && y < b[3]) return true;
+      const to = sc.item(toId);
+      const c = to ? sc.bbox(to, 10) : null;
+      return !!c && x > c[0] && x < c[2] && y > c[1] && y < c[3];
+    },
     update() {
       const move = ease(clamp((sc.time - born) / 0.4));
       src.ax = dx * move;
@@ -1030,6 +1215,12 @@ export function livePour(sc, fromId, toId) {
     },
     /** @param {CanvasRenderingContext2D} g */
     draw(g, t) {
+      if (this.meter) {
+        const b = sc.bbox(src);
+        if (this.cue && !this.pressed) beckon(g, (b[0] + b[2]) / 2, (b[1] + b[3]) / 2, 26, t);
+        meter(g, sc, m0.x - 30, lip.y - 40, this.meter, -1);
+        if (this.cue) cue(g, sc, (b[0] + b[2]) / 2, b[1] - 22, this.cue);
+      }
       if (this.flow <= 0.01) return;
       const depth = depthOf(m0);
       if (!dry) stream(g, lip.x - 2, lip.y + 3, m0.x, m0.y + depth, col, 1.8 + this.flow * 4.2, t);
