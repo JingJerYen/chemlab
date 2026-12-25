@@ -2,6 +2,7 @@
 // finger drag, press-and-hold), and checks that the page does not scroll sideways.
 // Run with `node scripts/touch.mjs`.
 import { createRequire } from 'node:module';
+import { hands } from './hands.mjs';
 process.env.PORT = '0';
 const { ready, server } = await import('./serve.mjs');
 const require = createRequire(import.meta.url);
@@ -14,6 +15,7 @@ const page = await ctx.newPage();
 // the step flow is tested one tap per step; scripts/skills.mjs covers the hands-on operations by touch
 await page.addInitScript(() => localStorage.getItem('chemlab:v1') || localStorage.setItem('chemlab:v1', JSON.stringify({ handsOn: false })));
 const cdp = await ctx.newCDPSession(page);
+const hand = await hands(page, ctx, true);
 const errors = [];
 page.on('pageerror', (e) => errors.push(String(e.stack || e)));
 page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
@@ -25,17 +27,8 @@ const check = (name, ok, note = '') => {
 };
 const state = () => page.evaluate(() => { const r = /** @type {any} */ (window).chemlab.screen.runner; return { index: r.index, score: r.score, done: r.done }; });
 const settle = (i) => page.waitForFunction((i) => { const r = /** @type {any} */ (window).chemlab.screen.runner; return r.index >= i || r.done; }, i, { timeout: 15000 });
-/** Centre of a bench item in viewport coordinates, scrolled into view first. */
-const pos = async (id) => {
-  await page.evaluate(() => /** @type {any} */ (window).chemlab.screen.scene.cv.scrollIntoView({ block: 'center' }));
-  return page.evaluate((id) => {
-    const sc = /** @type {any} */ (window).chemlab.screen.scene;
-    const b = sc.bbox(sc.item(id));
-    const r = sc.cv.getBoundingClientRect();
-    const [x0, y0, x1, y1] = sc.view;
-    return { x: r.left + (((b[0] + b[2]) / 2 - x0) / (x1 - x0)) * r.width, y: r.top + (((b[1] + b[3]) / 2 - y0) / (y1 - y0)) * r.height };
-  }, id);
-};
+/** Centre of a bench item in viewport coordinates, once the camera has come to rest. */
+const pos = hand.item;
 const touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map((p) => ({ x: Math.round(p.x), y: Math.round(p.y), id: 1 })) });
 const tapChip = (id) => page.locator(`[data-chip="${id}"]`).tap();
 const tapItem = async (id) => { const p = await pos(id); await page.touchscreen.tap(p.x, p.y); };
@@ -76,17 +69,13 @@ check('tap a bottle, then tap the apparatus', (await state()).index === 1);
   const c = await chip.boundingBox();
   const start = { x: c.x + 24, y: c.y + 18 };
   await touch('touchStart', [start]);
-  // the bench may be off-screen above the shelf: drag up towards it in steps, as a finger would
-  let p = await page.evaluate((id) => {
-    const sc = /** @type {any} */ (window).chemlab.screen.scene;
-    const b = sc.bbox(sc.item(id));
-    const r = sc.cv.getBoundingClientRect();
-    const [x0, y0, x1, y1] = sc.view;
-    return { x: r.left + (((b[0] + b[2]) / 2 - x0) / (x1 - x0)) * r.width, y: r.top + (((b[1] + b[3]) / 2 - y0) / (y1 - y0)) * r.height };
-  }, 'flask');
-  for (let i = 1; i <= 12; i++) {
-    await touch('touchMove', [{ x: start.x + ((p.x - start.x) * i) / 12, y: start.y + ((p.y - start.y) * i) / 12 }]);
-    await page.waitForTimeout(16);
+  let p = start;
+  // picking the tool up again puts the whole bench back in view, so the flask is somewhere else once it moves
+  for (let i = 1; i <= 24; i++) {
+    const to = await page.evaluate(() => { const sc = /** @type {any} */ (window).chemlab.screen.scene; const b = sc.bbox(sc.item('flask')); return sc.toClient((b[0] + b[2]) / 2, (b[1] + b[3]) / 2); });
+    p = { x: start.x + ((to.x - start.x) * Math.min(i, 16)) / 16, y: start.y + ((to.y - start.y) * Math.min(i, 16)) / 16 };
+    await touch('touchMove', [p]);
+    await page.waitForTimeout(24);
   }
   await page.waitForTimeout(80);
   await touch('touchEnd', []);
@@ -108,25 +97,39 @@ await page.locator('.options button').nth(right).tap();
 await settle(4);
 check('answer a question by tapping', (await state()).index === 4);
 
-// 4. press and hold the burette tap
+// 4. press and hold the burette tap, in the picture
 {
-  const fast = page.locator('.dock button:has-text("Hold: fast")');
-  await fast.scrollIntoViewIfNeeded();
-  const b = await fast.boundingBox();
   const sess = () => page.evaluate(() => { const x = /** @type {any} */ (window).chemlab.screen.runner.session; return { v: x.v, veq: x.veq }; });
-  await touch('touchStart', [{ x: b.x + 20, y: b.y + 20 }]);
-  await page.waitForFunction(() => { const x = /** @type {any} */ (window).chemlab.screen.runner.session; return x.v > x.veq - 3; }, null, { timeout: 30000 });
-  await touch('touchEnd', []);
+  await hand.hold('tap', () => { const x = /** @type {any} */ (window).chemlab.screen.runner.session; return x.v > x.veq - 3; }, { away: 120 });
   const held = await sess();
-  check('press and hold runs the burette', held.v > 5, `${held.v.toFixed(2)} mL delivered`);
-  for (let i = 0; i < 300; i++) {
+  check('press and hold the tap runs the burette', held.v > 5, `${held.v.toFixed(2)} mL delivered`);
+  await hand.hold('tap', () => { const x = /** @type {any} */ (window).chemlab.screen.runner.session; return x.v > x.veq - 0.6; });
+  for (let i = 0; i < 60; i++) {
     const { v, veq } = await sess();
     if (v >= veq) break;
-    await page.locator('.dock button:has-text("One drop")').tap();
+    await hand.tap('tap');
   }
-  await page.locator('.dock button:has-text("Record endpoint")').tap();
+  await hand.pad('end');
   await settle(5);
   check('endpoint recorded by touch', (await state()).index === 5);
+}
+
+// 4a. a number is typed on keys in the page: the phone's own keyboard would cover half the bench
+{
+  const input = page.locator('#answer-input');
+  const kb = await input.evaluate((x) => { const i = /** @type {HTMLInputElement} */ (x); return { mode: i.inputMode, ro: i.readOnly }; });
+  const key = (k) => page.locator('.keypad .key', { hasText: k }).first().tap();
+  check('an answer has number keys in the page, and none from the system', (await page.locator('.keypad .key').count()) === 15 && kb.mode === 'none' && kb.ro, JSON.stringify(kb));
+  const seen = await page.evaluate(() => { const d = document.querySelector('.dock').getBoundingClientRect(); const k = [...document.querySelectorAll('.keypad .key')].map((x) => x.getBoundingClientRect()); return k.every((r) => r.bottom <= innerHeight && r.right <= innerWidth && r.width >= 40 && r.height >= 36) && d.height <= innerHeight; });
+  check('all the keys are on the screen and large enough for a finger', seen);
+  const want = await page.evaluate(() => { const r = /** @type {any} */ (window).chemlab.screen.runner; return r.expected(r.step.action).toFixed(4); });
+  for (const c of `${want}7`) await key(c);
+  await key('⌫');
+  check('the keys type a number', (await input.inputValue()) === want, await input.inputValue());
+  await page.locator('.dock button[type=submit]').tap();
+  await page.waitForSelector('.sheet.results', { timeout: 12000 });
+  check('and it is accepted', (await state()).done);
+  await page.locator('.sheet.results button', { hasText: 'Review the bench' }).tap();
 }
 
 // 4b. sideways phone: the bench is the whole screen

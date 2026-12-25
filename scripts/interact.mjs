@@ -1,13 +1,15 @@
 // End-to-end interaction test driven by real mouse gestures (the autoplay test in
 // playthrough.mjs calls the runner directly; this one goes through the UI the way a student does).
-//   node scripts/interact.mjs [--shots]
+//   node scripts/interact.mjs [part of a name ...] [--shots]
 import { createRequire } from 'node:module';
 import { mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
+import { hands, sideBySide } from './hands.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
-const shots = process.argv.includes('--shots');
+const args = process.argv.slice(2);
+const shots = args.includes('--shots') && args.splice(args.indexOf('--shots'), 1).length > 0;
 const out = resolve('shots/interact');
 if (shots) await mkdir(out, { recursive: true });
 
@@ -16,25 +18,28 @@ const { server, ready } = await import('./serve.mjs');
 const base = `http://localhost:${await ready}`;
 const browser = await chromium.launch();
 let failed = 0;
-const check = (name, ok, extra = '') => {
-  if (!ok) failed++;
-  console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${extra ? '  ' + extra : ''}`);
-};
+/** @type {{name: string, run: (say: (line: string) => void) => Promise<void>}[]} */
+const parts = [];
+/** @param {string} name @param {(check: (name: string, ok: any, extra?: string) => void) => Promise<void>} run */
+const part = (name, run) => parts.push({
+  name,
+  run: (say) => run((what, ok, extra = '') => {
+    if (!ok) failed++;
+    say(`${ok ? 'ok  ' : 'FAIL'} ${what}${extra ? '  ' + extra : ''}`);
+  }),
+});
 
 /** @param {import('playwright').Page} page */
-function helpers(page) {
+async function helpers(page) {
+  const hand = await hands(page, page.context());
   const state = () => page.evaluate(() => {
     const r = /** @type {any} */ (window).chemlab.screen.runner;
     return { index: r.index, score: r.score, done: r.done };
   });
-  /** Centre of a bench item in page coordinates. */
-  const pos = (id) => page.evaluate((id) => {
-    const sc = /** @type {any} */ (window).chemlab.screen.scene;
-    const b = sc.bbox(sc.item(id));
-    const r = sc.cv.getBoundingClientRect();
-    const [x0, y0, x1, y1] = sc.view;
-    return { x: r.left + (((b[0] + b[2]) / 2 - x0) / (x1 - x0)) * r.width, y: r.top + (((b[1] + b[3]) / 2 - y0) / (y1 - y0)) * r.height };
-  }, id);
+  /** Centre of a bench item in page coordinates, once the camera has come to rest. */
+  const pos = hand.item;
+  /** How much larger things are drawn than in the view of the whole bench. */
+  const zoomed = () => page.evaluate(() => { const sc = /** @type {any} */ (window).chemlab.screen.scene; return (sc.home[2] - sc.home[0]) / (sc.view[2] - sc.view[0]); });
   const settle = async (index, ms = 12000) => {
     await page.waitForFunction((i) => /** @type {any} */ (window).chemlab.screen.runner.index >= i || /** @type {any} */ (window).chemlab.screen.runner.done, index, { timeout: ms });
   };
@@ -76,7 +81,7 @@ function helpers(page) {
     if (shown) await coach.locator('button').click();
     return shown;
   };
-  return { state, pos, settle, dragChip, dragItem, clickItem, enter };
+  return { ...hand, state, pos, zoomed, settle, dragChip, dragItem, clickItem, enter };
 }
 
 async function open(id, viewport = { width: 1440, height: 900 }) {
@@ -87,11 +92,11 @@ async function open(id, viewport = { width: 1440, height: 900 }) {
   page.on('pageerror', (e) => errors.push(String(e.stack || e)));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   await page.goto(`${base}/#${id}`);
-  return { page, errors, ...helpers(page) };
+  return { page, errors, ...(await helpers(page)) };
 }
 
 /* 1. Titration: shelf drag, wrong move, click-to-arm, hint, question, burette, calculation. */
-{
+part('titration', async (check) => {
   const t = await open('acid-base-titration');
   const { page } = t;
   await page.waitForSelector('.sheet.intro');
@@ -123,6 +128,8 @@ async function open(id, viewport = { width: 1440, height: 900 }) {
   check('the pipette is on the rack and comes to hand', (await hand()) === 'Pipette');
   await page.click('[data-chip="hcl"]');
   check('clicking the bottle fills it', (await hand()) === 'Pipette · Hydrochloric acid' && /on 3Click/.test(await guide()), `${await hand()} | ${await guide()}`);
+  await t.still();
+  check('with the full pipette in the hand, the view closes in on where it goes', (await t.zoomed()) > 1.4, `${(await t.zoomed()).toFixed(1)} times larger`);
   await page.click('[data-chip="naoh"]');
   check('a full pipette is not dipped into another bottle', /contaminate/.test(await said()) && (await hand()) === 'Pipette · Hydrochloric acid', await said());
   await t.clickItem('flask');
@@ -158,26 +165,17 @@ async function open(id, viewport = { width: 1440, height: 900 }) {
   want -= 5;
   check('multiple choice: wrong then right', s.index === 4 && s.score === want, `score ${s.score}`);
 
-  const fast = await page.locator('.dock button:has-text("Hold: fast")').boundingBox();
-  const slow = await page.locator('.dock button:has-text("Hold: slow")').boundingBox();
   const sess = () => page.evaluate(() => { const x = /** @type {any} */ (window).chemlab.screen.runner.session; return { v: x.v, veq: x.veq }; });
-  await page.mouse.move(fast.x + 10, fast.y + 10);
-  await page.mouse.down();
-  await page.waitForFunction(() => { const x = /** @type {any} */ (window).chemlab.screen.runner.session; return x.v > x.veq - 4; }, null, { timeout: 30000 });
-  await page.mouse.up();
+  await t.hold('tap', () => { const x = /** @type {any} */ (window).chemlab.screen.runner.session; return x.v > x.veq - 4; }, { away: 130 });
   for (let i = 0; i < 200; i++) {
     const { v, veq } = await sess();
     if (v >= veq) break;
-    if (veq - v > 0.6) {
-      await page.mouse.move(slow.x + 10, slow.y + 10);
-      await page.mouse.down();
-      await page.waitForTimeout(250);
-      await page.mouse.up();
-    } else await page.click('.dock button:has-text("One drop")');
+    if (veq - v > 0.6) await t.hold('tap', () => { const x = /** @type {any} */ (window).chemlab.screen.runner.session; return x.v > x.veq - 0.5; });
+    else await t.tap('tap');
   }
   if (shots) await page.screenshot({ path: `${out}/titration-endpoint.png` });
   const { v, veq } = await sess();
-  await page.click('text=Record endpoint');
+  await t.pad('end');
   await t.settle(5);
   s = await t.state();
   check('burette: hold to run, finish dropwise, endpoint accepted', s.index === 5 && s.score === want, `delivered ${v.toFixed(2)} mL, equivalence ${veq.toFixed(2)} mL`);
@@ -191,10 +189,10 @@ async function open(id, viewport = { width: 1440, height: 900 }) {
   if (shots) await page.screenshot({ path: `${out}/titration-results.png` });
   check('no console errors (titration)', t.errors.length === 0, t.errors.join(' | '));
   await page.close();
-}
+});
 
 /* 2. Moving apparatus on the bench: drag an item, click an instrument, use a tool. */
-{
+part('hydrate', async (check) => {
   const t = await open('water-of-crystallisation');
   const { page } = t;
   await t.enter();
@@ -225,10 +223,10 @@ async function open(id, viewport = { width: 1440, height: 900 }) {
   if (shots) { await page.waitForTimeout(1200); await page.screenshot({ path: `${out}/hydrate-heating.png` }); }
   check('no console errors (hydrate)', t.errors.length === 0, t.errors.join(' | '));
   await page.close();
-}
+});
 
 /* 3. Touch-sized layout: the same gestures on a phone-sized viewport. */
-{
+part('small window', async (check) => {
   const t = await open('acid-base-titration', { width: 844, height: 390 });
   const { page } = t;
   await t.enter();
@@ -240,10 +238,65 @@ async function open(id, viewport = { width: 1440, height: 900 }) {
   check('phone layout: the current step is shown above the bench', await page.locator('.now').isVisible());
   check('no console errors (phone)', t.errors.length === 0, t.errors.join(' | '));
   await page.close();
-}
+});
 
-/* 3b. The shelf and the rack: things to pick up, not a list. */
-{
+/* 3a. The camera: it closes in on where the work is, and shows the whole bench when asked. */
+part('camera', async (check) => {
+  const t = await open('exothermic-endothermic');
+  const { page } = t;
+  await t.enter();
+  check('the lab opens on the whole bench', Math.abs((await t.zoomed()) - 1) < 0.02);
+  await page.click('[data-chip="cylinder"]');
+  await page.click('[data-chip="hcl"]');
+  await t.still();
+  const close = await t.zoomed();
+  check('with the right chemical in the hand, the view closes in on where it goes', close > 1.4, `${close.toFixed(1)} times larger`);
+  await page.keyboard.press('Escape');
+  await t.still();
+  check('putting it back shows the whole bench again', Math.abs((await t.zoomed()) - 1) < 0.02);
+  // an empty spot high up above the apparatus
+  const c = await page.locator('canvas.bench').boundingBox();
+  const spot = { x: c.x + c.width * 0.9, y: c.y + c.height * 0.2 };
+  await page.mouse.move(spot.x, spot.y);
+  await page.mouse.wheel(0, -500);
+  await t.still();
+  const wheel = await t.zoomed();
+  check('the wheel zooms in', wheel > 1.5, `${wheel.toFixed(1)} times larger`);
+  const view = () => page.evaluate(() => /** @type {any} */ (window).chemlab.screen.scene.view.slice());
+  const v0 = await view();
+  await page.mouse.down();
+  await page.mouse.move(spot.x - 90, spot.y + 40, { steps: 5 });
+  await page.mouse.up();
+  await t.still();
+  const v1 = await view();
+  check('dragging the empty bench moves the view', v1[0] > v0[0] + 10 || v1[1] < v0[1] - 10, `${Math.round(v1[0] - v0[0])}, ${Math.round(v1[1] - v0[1])}`);
+  await page.mouse.dblclick(spot.x, spot.y);
+  await t.still();
+  check('a double click on the empty bench shows everything again', Math.abs((await t.zoomed()) - 1) < 0.02, `${(await t.zoomed()).toFixed(2)}`);
+  check('no console errors (camera)', t.errors.length === 0, t.errors.join(' | '));
+  await page.close();
+});
+
+/* 3b. The particles: put away until somebody asks for them. */
+part('particles', async (check) => {
+  const t = await open('acid-base-titration');
+  const { page } = t;
+  await t.enter();
+  const running = () => page.evaluate(() => /** @type {any} */ (window).chemlab.screen.runner.micro.running);
+  check('no particles beside the bench, and none are moving', (await page.locator('.micro-cv').count()) === 0 && !(await running()));
+  await page.evaluate(async () => { const r = /** @type {any} */ (window).chemlab.screen.runner; r.scene.timeScale = 6; await r.autoStep(); await r.autoStep(); r.scene.timeScale = 1; });
+  await page.click('.tabs button:has-text("Particles")');
+  await page.waitForTimeout(200);
+  const names = await page.evaluate(() => [...document.querySelectorAll('.legend .sp')].map((x) => x.textContent));
+  check('the Particles tab shows what is in the flask by now', (await page.locator('.micro-cv').isVisible()) && (await running()) && names.length > 0, names.join(', '));
+  await page.click('.tabs button:has-text("Data")');
+  check('and they stop when the tab is left', !(await running()));
+  check('no console errors (particles)', t.errors.length === 0, t.errors.join(' | '));
+  await page.close();
+});
+
+/* 3c. The shelf and the rack: things to pick up, not a list. */
+part('shelves', async (check) => {
   const t = await open('gas-tests');
   const { page } = t;
   await t.enter();
@@ -273,10 +326,29 @@ async function open(id, viewport = { width: 1440, height: 900 }) {
   check('the shelf and rack move to where they leave the bench largest', !wide.strips && tall.strips, `wide: ${wide.strips ? 'along' : 'beside'}, tall: ${tall.strips ? 'along' : 'beside'}`);
   check('no console errors (shelf)', t.errors.length === 0, t.errors.join(' | '));
   await page.close();
-}
+});
+
+/* 3d. With the keyboard alone: everything on the bench is a button that shows while it has the focus. */
+part('keyboard', async (check) => {
+  const t = await open('activation-energy');
+  const { page } = t;
+  await t.enter();
+  await page.evaluate(async () => { const r = /** @type {any} */ (window).chemlab.screen.runner; r.scene.timeScale = 6; while (r.step.action.type !== 'set') await r.autoStep(); r.scene.timeScale = 1; });
+  const R = () => page.evaluate(() => { const r = /** @type {any} */ (window).chemlab.screen.runner; const c = r.exp.controls[0]; return { v: r.controls[c.id], step: c.step, want: r.step.action.value, index: r.index }; });
+  const a = await R();
+  await page.locator('.bench-list .grip').first().focus();
+  await page.keyboard.press('ArrowUp');
+  const b = await R();
+  check('the arrow keys turn a knob one step at a time', b.v === a.v + a.step, `${a.v} to ${b.v}`);
+  for (let i = 0; i < 80 && (await R()).index === a.index; i++) await page.keyboard.press('ArrowUp');
+  await t.settle(a.index + 1);
+  check('and setting it that way completes the step', (await t.state()).index === a.index + 1);
+  check('no console errors (keyboard)', t.errors.length === 0, t.errors.join(' | '));
+  await page.close();
+});
 
 /* 4. Catalog: filter, search, open an experiment, go back. */
-{
+part('catalog', async (check) => {
   const page = await browser.newPage({ viewport: { width: 1280, height: 860 }, deviceScaleFactor: 1 });
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e.stack || e)));
@@ -296,10 +368,10 @@ async function open(id, viewport = { width: 1440, height: 900 }) {
   check('back returns to the catalog', true);
   check('no console errors (catalog)', errors.length === 0, errors.join(' | '));
   await page.close();
-}
+});
 
-/* 6. Installing: a manifest with icons, an install button, and a copy that opens with no connection. */
-{
+/* 5. Installing: a manifest with icons, an install button, and a copy that opens with no connection. */
+part('installing', async (check) => {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
   const page = await ctx.newPage();
   const errors = [];
@@ -344,7 +416,9 @@ async function open(id, viewport = { width: 1440, height: 900 }) {
   check('with no connection the app still opens, in the language asked for, on an experiment', off.n > 70 && off.intro && /zh/.test(off.lang), JSON.stringify(off));
   check('no console errors (installing)', errors.length === 0, errors.join(' | '));
   await ctx.close();
-}
+});
+
+failed += await sideBySide(args.length ? parts.filter((p) => args.some((a) => p.name.includes(a))) : parts);
 
 await browser.close();
 server.close();

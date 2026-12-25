@@ -39,6 +39,8 @@ export function openLab(root, exp, opts) {
     graphSeen: false,
     /** The camera has closed in on where what is in the hand goes. */
     aimed: false,
+    /** It is being dragged there right now: the picture must not move under the finger. */
+    carried: false,
     /** @type {any} */
     toastTimer: 0,
     /** @type {any} */
@@ -762,7 +764,7 @@ export function openLab(root, exp, opts) {
    * @param {boolean} on
    */
   function aim(on) {
-    if (on === ui.aimed) return;
+    if (on === ui.aimed || ui.carried) return;
     ui.aimed = on;
     runner.look(on ? runner.itemsOf(runner.step, true) : null);
   }
@@ -834,6 +836,7 @@ export function openLab(root, exp, opts) {
       if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 7) {
         drag.moved = true;
         drag.load = ui.armed && ui.armed.kind === 'use' && ui.armed.id === id ? ui.armed.load || null : null;
+        ui.carried = true;
         disarm();
         drag.ghost = /** @type {HTMLElement} */ (chip.cloneNode(true));
         drag.ghost.classList.add('ghost');
@@ -855,9 +858,12 @@ export function openLab(root, exp, opts) {
       chip.classList.remove('dragging');
       scene.dropHover = null;
       if (d.ghost) d.ghost.remove();
+      // what it was dropped on, before the picture is free to move again
+      const [it, ...rest] = d.moved ? scene.itemsAtClient(e.clientX, e.clientY) : [];
+      ui.carried = false;
+      renderGuide();
       if (e.type === 'pointercancel') return;
       if (d.moved) {
-        const [it, ...rest] = scene.itemsAtClient(e.clientX, e.clientY);
         const also = rest.map((o) => o.id);
         const tool = kind === 'use' ? runner.tools.get(id) : null;
         const bottle = /** @type {HTMLElement | null} */ (!it && tool && CARRIES[tool.icon] ? document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-kind="add"]') : null);
