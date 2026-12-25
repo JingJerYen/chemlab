@@ -111,7 +111,6 @@ export function openLab(root, exp, opts) {
   mount(root, top, main, el.overlay, rotate);
   root.className = 'app lab-screen';
 
-  /** Where the browser allows it (not on an iPhone), go full screen and hold the screen sideways. */
   /**
    * On a phone, going into the lab takes the whole screen: the browser's bars and the system's status bar
    * go away, and where the browser allows it the screen is held sideways. Needs the tap it is called from.
@@ -147,6 +146,7 @@ export function openLab(root, exp, opts) {
     else if (c.right > b.right) box.scrollLeft += c.right - b.right + 4;
   }
 
+  /** Where the browser allows it (not on an iPhone), go full screen and hold the screen sideways. */
   async function goLandscape() {
     try {
       await document.documentElement.requestFullscreen();
@@ -202,6 +202,8 @@ export function openLab(root, exp, opts) {
   /* ------------------------------------------------------------ boot */
   function boot(at = 0) {
     runner = new Runner(exp, scene, micro, { mode: ui.mode, handsOn: store.handsOn });
+    // buttons left from an earlier run belong to things that are gone
+    benchKey = padKey = '-';
     // texts on this screen that quote a measurement follow what this run really measured
     setLive(() => runner.values);
     runner
@@ -359,6 +361,7 @@ export function openLab(root, exp, opts) {
             renderMode();
             renderProcedure();
             renderDock(); // its tip names the kind of step, which exam mode must hide
+            renderPads();
           },
         }, label)));
   }
@@ -449,7 +452,7 @@ export function openLab(root, exp, opts) {
               ? h('div.exam-box', null,
                   h('div.step-title', null, tr('What comes next?', '下一步是什麼？')),
                   h('p.step-detail', null, tr('Exam mode: carry out the next step from memory.', '測驗模式：憑記憶做出下一個步驟。')),
-                  h('button.btn.ghost.small', { type: 'button', html: icon('eye', 14) + `<span>${tr('Show instruction', '顯示步驟說明')}</span><em>−2</em>`, onclick: () => { ui.revealed = true; runner.penalise(2); renderProcedure(); renderDock(); } }))
+                  h('button.btn.ghost.small', { type: 'button', html: icon('eye', 14) + `<span>${tr('Show instruction', '顯示步驟說明')}</span><em>−2</em>`, onclick: () => { ui.revealed = true; runner.penalise(2); renderProcedure(); renderDock(); renderPads(); } }))
               : [
                   h('div.step-title', { html: rich(st.title) }),
                   chipFor(a) ? h('span.amount', null, chipFor(a)) : null,
@@ -641,14 +644,14 @@ export function openLab(root, exp, opts) {
     if (runner.done) list = [];
     else if (s && s.pads) list = s.pads;
     else if (a.type === 'wait' && !runner.busy) list = [{ id: 'wait', label: a.label, run: () => runner.doWait(), primary: true }];
-    const key = timing ? `watch:${timing.state}:${runner.index}` : list.map((p) => `${p.id}:${p.label}`).join('|');
+    const hidden = ui.mode === 'exam' && !ui.revealed;
+    const key = timing ? `watch:${timing.state}:${runner.index}:${hidden}` : list.map((p) => `${p.id}:${p.label}`).join('|');
     if (key === padKey) return;
     padKey = key;
     if (timing) {
       const { state } = timing;
       const auto = !!a.auto;
       const label = state === 'idle' ? (auto ? tr('Start logging', '開始記錄') : tr('Start', '開始')) : state === 'done' ? tr('Recorded', '已記錄') : auto ? tr('Logging…', '記錄中…') : tr('Stop', '停止');
-      const hidden = ui.mode === 'exam' && !ui.revealed;
       mount(el.pads,
         hidden ? null : h('p.pad-note', { html: rich(a.prompt) }),
         h(`button.watch.${state}`, {

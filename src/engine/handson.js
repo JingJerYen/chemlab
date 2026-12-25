@@ -961,7 +961,9 @@ export function liveSlide(sc, id, o) {
         x1 = Math.max(x1, b[2]);
         top = Math.min(top, b[1]);
       }
-      return { x0: x0 - 90, x1: x1 + 40, top: Math.min(top, it.wy - 300 * it.sc) - 8 };
+      // room for the handle at the top of its travel, and for what is written above it
+      const highest = at().y - (1 - o.get()) * o.travel * it.sc;
+      return { x0: x0 - 90, x1: x1 + 40, top: Math.min(top, highest - 56) };
     },
     /** @param {CanvasRenderingContext2D} g */
     draw(g, t) {

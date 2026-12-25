@@ -856,7 +856,6 @@ export class Scene {
     g.restore();
   }
 
-  /** @param {CanvasRenderingContext2D} g */
   /**
    * Caption size in bench units for a zoom of `k` canvas pixels per unit: about 12 CSS px, and never
    * under 10.5 CSS px, so captions stay readable on a phone.
@@ -910,6 +909,7 @@ export class Scene {
     return { list, rows: Math.max(1, rows.length) };
   }
 
+  /** @param {CanvasRenderingContext2D} g */
   labels(g) {
     const fs = this.labelSize();
     const lh = fs * 1.55;

@@ -6,7 +6,7 @@ export const SKIP_KEYS = new Set(['as', 'skill',
   // chemistry written in symbols
   'equations', 'equation', 'formula',
   // references to scene items, reagents, tools and controls
-  'reagent', 'to', 'tool', 'tools', 'item', 'from', 'at', 'how', 'in', 'on', 'if', 'burette', 'flask', 'control', 'meter',
+  'reagent', 'to', 'tool', 'tools', 'item', 'from', 'at', 'how', 'in', 'on', 'with', 'if', 'burette', 'flask', 'control', 'meter',
   'indicator', 'probe', 'of', 'fromPort', 'toPort', 'during', 'apply', 'acid', 'pip',
   // drawing data
   'icon', 'sfx', 'solid', 'solidKind', 'metal', 'medium', 'ease', 'by', 'side', 'shape', 'color', 'flame', 'gas', 'liquid',
