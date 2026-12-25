@@ -58,10 +58,10 @@ function run(r) {
     steps.push({
       title: tr(`Run ${r.n}: raise the water bath to ${r.celsius} °C`, `第 ${r.n} 次：將水浴升溫至 ${r.celsius} °C`),
       detail: tr(
-        'Use the slider under the bench. Clean tubes with fresh 10 mL portions of solutions A and B are put in the bath for you. Wait until the thermometer in tube A has stopped rising.',
-        '使用實驗桌下方的滑桿。水浴中已替你換上乾淨的試管，各裝有新的 10 mL 溶液 A 和溶液 B。等試管 A 中溫度計的讀數不再上升。',
+        'Turn the knob under the water bath. Clean tubes with fresh 10 mL portions of solutions A and B are put in the bath for you. Wait until the thermometer in tube A has stopped rising.',
+        '轉動水浴下方的旋鈕。水浴中已替你換上乾淨的試管，各裝有新的 10 mL 溶液 A 和溶液 B。等試管 A 中溫度計的讀數不再上升。',
       ),
-      hints: [tr('The water-bath temperature is set with the slider below the bench.', '水浴的溫度用實驗桌下方的滑桿設定。')],
+      hints: [tr('The water-bath temperature is set with the knob on the bench front under it.', '水浴的溫度用它下方的旋鈕設定。')],
       action: { type: 'set', control: 'temp', value: r.celsius, tolerance: 0 },
       effects: [
         { on: 'a', set: { level: 0.3, color: C.water, stir: 0 }, over: 0.5 },
@@ -187,7 +187,7 @@ export default defineExperiment({
   ],
   controls: [
     {
-      id: 'temp', label: tr('Water bath', '水浴'), min: 20, max: 60, step: 5, value: 20, unit: '°C',
+      id: 'temp', label: tr('Water bath', '水浴'), min: 20, max: 60, step: 5, value: 20, unit: '°C', on: 'bath',
       apply: (v, api) => {
         api.set('bath', { temp: v, vapor: v > 40 ? (v - 40) / 40 : 0 }, 0.5);
         api.set('a', { temp: v }, 2.4);
@@ -346,7 +346,7 @@ export default defineExperiment({
     { if: 'drag:a>b', say: tr('Pour tube B into tube A. Tube A holds the thermometer, so you can check the temperature of the mixture.', '要把試管 B 倒入試管 A。溫度計在試管 A 裡，這樣你才能確認混合液的溫度。') },
     { if: 'add:water>a', say: tr('Do not dilute it. Every run must use the same concentrations, so that only the temperature changes.', '不要稀釋。每一次實驗的濃度都必須相同，這樣才只有溫度改變。') },
     { if: 'add:water>b', say: tr('Do not dilute it. Every run must use the same concentrations, so that only the temperature changes.', '不要稀釋。每一次實驗的濃度都必須相同，這樣才只有溫度改變。') },
-    { if: 'tap:bath', say: tr('The bath temperature is set with the slider under the bench.', '水浴的溫度用實驗桌下方的滑桿設定。') },
+    { if: 'tap:bath', say: tr('The bath temperature is set with the knob under it.', '水浴的溫度用它下方的旋鈕設定。') },
   ],
   summary: [
     tr(

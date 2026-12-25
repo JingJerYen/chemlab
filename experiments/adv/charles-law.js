@@ -25,8 +25,8 @@ function reading(t, note) {
     {
       title: tr(`${t < 20 ? tr('Cool', '冷卻') : tr('Heat', '加熱')} the gas to ${t} °C`, `將氣體${t < 20 ? tr('Cool', '冷卻') : tr('Heat', '加熱')}到 ${t} °C`),
       detail: t < 20
-        ? tr('Move the temperature slider. In the lab this is a bath of melting ice. Wait until the piston has stopped moving.', '移動溫度滑桿。在實驗室裡，這相當於使用正在熔化的冰浴。等到活塞不再移動。')
-        : tr('Move the temperature slider, then wait until the piston has stopped moving. The piston is free to slide, so the pressure of the gas stays equal to the pressure outside.', '移動溫度滑桿，然後等到活塞不再移動。活塞可以自由滑動，所以氣體的壓力始終與外界壓力相等。'),
+        ? tr('Turn the temperature knob. In the lab this is a bath of melting ice. Wait until the piston has stopped moving.', '轉動溫度旋鈕。在實驗室裡，這相當於使用正在熔化的冰浴。等到活塞不再移動。')
+        : tr('Turn the temperature knob, then wait until the piston has stopped moving. The piston is free to slide, so the pressure of the gas stays equal to the pressure outside.', '轉動溫度旋鈕，然後等到活塞不再移動。活塞可以自由滑動，所以氣體的壓力始終與外界壓力相等。'),
       action: /** @type {const} */ ({ type: 'set', control: 'temp', value: t, tolerance: 0 }),
       settle: 1,
       observe: t < 20 ? tr(`The piston sinks as the gas contracts. The thermometer reads ${t} °C.`, `氣體收縮，活塞下沉。溫度計的讀數是 ${t} °C。`) : tr(`The piston rises as the gas expands. The thermometer reads ${t} °C.`, `氣體膨脹，活塞上升。溫度計的讀數是 ${t} °C。`),
@@ -72,7 +72,7 @@ export default defineExperiment({
   ],
   controls: [
     {
-      id: 'temp', label: tr('Temperature', '溫度'), min: 0, max: 100, step: 5, value: 20, unit: '°C',
+      id: 'temp', label: tr('Temperature', '溫度'), min: 0, max: 100, step: 5, value: 20, unit: '°C', on: 'piston', with: ['thermo', 'vol'],
       apply: (t, api) => {
         api.set('piston', { plunger: plunger(t), temp: t, on: t > 25 ? (t - 25) / 75 : 0 }, 0.7);
         api.set('thermo', { reading: t.toFixed(0) });
@@ -204,7 +204,7 @@ export default defineExperiment({
     },
   ],
   wrong: [
-    { if: 'tap:vol', say: tr('Change the temperature with the slider first, then let the piston settle before you take the next reading.', '先用滑桿改變溫度，等活塞靜止後再讀取下一個讀數。') },
+    { if: 'tap:vol', say: tr('Change the temperature with the knob first, then let the piston settle before you take the next reading.', '先用旋鈕改變溫度，等活塞靜止後再讀取下一個讀數。') },
   ],
   summary: [
     tr('At constant pressure a fixed amount of gas expands by the same volume for every degree of warming.', '在定壓下，定量的氣體每升高 1 度，膨脹的體積都相同。'),

@@ -6,6 +6,7 @@ import { INDICATORS, phCurve, stopsAt, zh } from './chem.js';
 import { clamp, mix } from './color.js';
 import { hush, sfx } from './audio.js';
 import { makeSkill, skillFor } from './skills.js';
+import { liveKnob, liveSlide, liveTitrate, roundGrip } from './handson.js';
 import { fill, parseAmount, valuesOf } from './live.js';
 
 export const TOOL_NAMES = {
@@ -71,6 +72,13 @@ export function gestureFor(a) {
   }
 }
 
+/**
+ * The same effects with one vessel left a little short of its mark, for the last of it to be added by hand.
+ * @param {import('../types').Effect[] | undefined} effects
+ * @param {{on: string, level: number, by: number} | null | undefined} short
+ */
+const shortened = (effects, short) => (short ? (effects || []).map((e) => ('on' in e && e.on === short.on && e.set.level === short.level ? { ...e, set: { ...e.set, level: short.level + short.by } } : e)) : effects);
+
 const wild = (pattern, key) => new RegExp('^' + pattern.split('*').map((s) => s.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*') + '$').test(key);
 
 export class Runner {
@@ -87,6 +95,10 @@ export class Runner {
     this.mode = opts.mode || 'practice';
     /** Counts the camera's moves, so that a close-up asked for since is not undone by an older step ending. */
     this.shot = 0;
+    /** The camera is on what this step works on from its beginning (a titration, a knob to turn). */
+    this.aimed = false;
+    /** The experiment's own knobs and handles, on the apparatus they belong to. @type {{def: import('../types').ControlDef, live: any}[]} */
+    this.knobs = [];
     /** Pouring, dropping, weighing and heating are done by hand and graded (off: one click does it). */
     this.handsOn = opts.handsOn !== false;
     /** How each hands-on operation went. */
@@ -204,17 +216,88 @@ export class Runner {
     this.scene.load(this.exp.scene);
     this.micro && this.micro.load(this.exp.micro);
     for (const c of this.exp.controls || []) c.apply && c.apply(c.value, this.controlApi(0));
+    this.mountControls();
     if (at > 0) this.fastForward(at);
     this.begin();
   }
 
   begin() {
     const st = this.step;
+    const a = /** @type {any} */ (st.action);
+    if (this.session && this.session.close) this.session.close();
     this.session = null;
+    this.aimed = false;
     this.dropDrawn();
-    if (st.action.type === 'titrate') this.session = new TitrationSession(this, st.action);
-    else if (st.action.type === 'timing') this.session = new TimingSession(this, st.action);
+    if (a.type === 'titrate') {
+      const s = new TitrationSession(this, a);
+      this.session = s;
+      s.open();
+      this.aimed = true;
+      this.closeIn(st);
+    } else if (a.type === 'timing') this.session = new TimingSession(this, a);
+    this.aimControls();
     this.emit('step', { index: this.index, step: st });
+  }
+
+  /* ---------------------------------------------------------------- knobs and handles */
+
+  /** What an experiment lets the student set (a temperature, a volume) is set on the apparatus itself. */
+  mountControls() {
+    const sc = this.scene;
+    this.knobs = [];
+    for (const c of this.exp.controls || []) {
+      if (!c.on || !sc.item(c.on)) continue;
+      const span = c.max - c.min;
+      const at = (/** @type {number} */ v) => (v - c.min) / span;
+      let raw = at(c.value);
+      const o = {
+        name: tr(`${c.label}: use the arrow keys`, `${c.label}：用方向鍵調整`),
+        // under the finger it moves smoothly; let go, it stands at the nearest step
+        get: () => (live && live.held ? raw : at(this.controls[c.id])),
+        set: (/** @type {number} */ f) => {
+          raw = f;
+          const v = Number((c.min + Math.round((f * span) / c.step) * c.step).toFixed(6));
+          if (v === this.controls[c.id]) return;
+          sfx('tick');
+          this.setControl(c.id, v, false);
+        },
+        done: () => {
+          raw = at(this.controls[c.id]);
+          this.setControl(c.id, this.controls[c.id], true);
+        },
+        press: () => {
+          raw = at(this.controls[c.id]);
+        },
+        step: c.step / span,
+        off: () => this.busy || this.done || !!this.session || !!this.drawn,
+      };
+      /** @type {any} */
+      const live = c.travel ? liveSlide(sc, c.on, { ...o, travel: c.travel }) : liveKnob(sc, c.on, o);
+      const say = (/** @type {number} */ v) => `${v}${c.unit ? ' ' + c.unit : ''}`;
+      live.update = () => {
+        const a = /** @type {any} */ (!this.done && this.step ? this.step.action : {});
+        const mine = a.type === 'set' && a.control === c.id;
+        const tol = mine ? a.tolerance ?? c.step : 0;
+        const told = mine && this.mode === 'practice';
+        live.band = told ? [at(a.value - Math.max(tol, c.step * 0.3)), at(a.value + Math.max(tol, c.step * 0.3))] : null;
+        live.text = told ? `${say(this.controls[c.id])} → ${say(a.value)}` : say(this.controls[c.id]);
+      };
+      this.knobs.push({ def: c, live });
+      sc.live.push(live);
+    }
+  }
+
+  /** The knob or handle this step is about asks to be used, and the camera is on it. */
+  aimControls() {
+    const a = /** @type {any} */ (this.step.action);
+    for (const k of this.knobs) {
+      const mine = a.type === 'set' && a.control === k.def.id;
+      k.live.show = mine ? [k.def.on, ...(k.def.with || [])] : null;
+      k.live.cue = !mine ? '' : k.def.travel ? tr('Hold and drag up or down', '按住上下拉') : tr('Turn the knob', '轉動旋鈕');
+      if (!mine) continue;
+      this.aimed = true;
+      this.look(k.live.show);
+    }
   }
 
   setBusy(b) {
@@ -297,7 +380,7 @@ export class Runner {
       if (fired) return;
       fired = true;
       firedAt = sc.time;
-      end = this.applyEffects(st.effects);
+      end = this.applyEffects(shortened(st.effects, spec && spec.when === 'after' ? spec.short : null));
     };
     switch (a.type) {
       case 'add': {
@@ -355,6 +438,8 @@ export class Runner {
     if (!spec || !spec.pipette) return false;
     this.scene.pulses.clear();
     this.openSkill(st, { ...spec, stage: 'draw' });
+    // the beaker and the pipette in it, close enough to work the filler with a finger
+    this.closeIn(st);
     return 'open';
   }
 
@@ -446,6 +531,7 @@ export class Runner {
       live.lift();
       this.session = null;
       this.drawn = { index: this.index, s, live };
+      this.look(this.mode === 'practice' ? this.itemsOf(st, true) : null);
       this.emit('skillclose', s);
       this.emit('drawn', s);
       return;
@@ -536,7 +622,13 @@ export class Runner {
   closeIn(st) {
     const ids = this.itemsOf(st);
     if (!ids.length || this.scene.instant) return;
+    this.look(ids);
+  }
+
+  /** Turn the camera to some apparatus, or (with nothing) back to the whole bench. @param {string[] | null} ids */
+  look(ids) {
     this.shot++;
+    if (this.scene.instant) return;
     this.scene.focusOn(ids);
   }
 
@@ -548,7 +640,7 @@ export class Runner {
   easeOut() {
     const sc = this.scene;
     const focus = sc.focus;
-    if (!focus) return;
+    if (!focus || this.aimed) return;
     const nx = this.done ? null : this.exp.steps[this.index];
     let keep = false;
     if (nx) {
@@ -694,9 +786,7 @@ export class Runner {
     if (this.done) return null;
     if (this.session && this.session.skill) {
       // the right thing is already in hand: what is left is doing it well, which no hint can do for you
-      this.toast('info', this.session.onBench
-        ? tr(`You have the right thing in hand. ${this.session.benchTip}`, `你已經拿對東西了。${this.session.benchTip}`)
-        : tr('You have the right thing in hand. Use the controls under the bench to finish the step.', '你已經拿對東西了。用實驗桌下方的控制項完成這個步驟。'));
+      this.toast('info', tr(`You have the right thing in hand. ${this.session.benchTip}`, `你已經拿對東西了。${this.session.benchTip}`));
       return null;
     }
     const st = this.step;
@@ -717,8 +807,8 @@ export class Runner {
         this.hintsUsed++;
       }
       this.scene.pulses.clear();
-      // a hint points at something on the bench: the whole bench has to be in view
-      this.scene.showAll();
+      // a hint points at something on the bench: the whole bench has to be in view, unless the camera is there already
+      if (!this.aimed) this.scene.showAll();
       for (const id of ex.items) this.scene.pulses.add(id);
       this.emit('pulse', ex);
     }
@@ -781,14 +871,21 @@ export class Runner {
       case 'place':
         return { text: tr(`Drag the ${b(sc.nameOf(a.item))} onto the ${b(sc.nameOf(a.at))}.`, zh`把${b(sc.nameOf(a.item))}拖到${b(sc.nameOf(a.at))}上。`), items: [a.item, a.at], shelf: null };
       case 'wait':
-        return { text: tr(`Press the ${b(a.label)} button under the bench.`, zh`按下實驗桌下方的${b(a.label)}按鈕。`), items: [], shelf: null };
+        return { text: tr(`Press the ${b(a.label)} clock at the corner of the bench.`, zh`按一下實驗桌角落的時鐘：${b(a.label)}。`), items: [], shelf: null };
       case 'choose':
         return { text: tr(`The answer is: ${b(a.options[a.answer])}`, `答案是：${b(a.options[a.answer])}`), items: [], shelf: null };
       case 'input':
         return { text: a.solution, items: [], shelf: null };
       case 'set': {
         const c = (this.exp.controls || []).find((x) => x.id === a.control);
-        return { text: tr(`Move the ${b(c ? c.label : a.control)} slider to ${b(a.value + (c && c.unit ? ' ' + c.unit : ''))}.`, zh`把${b(c ? c.label : a.control)}滑桿調到${b(a.value + (c && c.unit ? ' ' + c.unit : ''))}。`), items: [], shelf: null };
+        const what = b(c ? c.label : a.control);
+        const want = b(a.value + (c && c.unit ? ' ' + c.unit : ''));
+        return {
+          text: c && c.travel
+            ? tr(`Hold the handle on the ${b(this.scene.nameOf(c.on || ''))} and drag it until the ${what} is ${want}.`, zh`按住${b(this.scene.nameOf(c.on || ''))}的把手上下拉，直到${what}是${want}。`)
+            : tr(`Turn the knob until the ${what} is ${want}.`, zh`轉動旋鈕，把${what}調到${want}。`),
+          items: [], shelf: null,
+        };
       }
       case 'titrate': {
         const s = /** @type {TitrationSession} */ (this.session);
@@ -805,7 +902,7 @@ export class Runner {
         };
       }
       case 'timing':
-        return { text: tr(`Press ${b('Start')}, watch the bench closely, and press ${b('Stop')} the moment it happens. ${a.prompt}`, `按下${b('開始')}，仔細觀察實驗桌，變化一出現就立刻按${b('停止')}。${a.prompt}`), items: [], shelf: null };
+        return { text: tr(`Press the ${b('stopwatch')} to start it, watch the bench closely, and press it again the moment it happens. ${a.prompt}`, `按一下${b('碼錶')}開始計時，仔細觀察實驗桌，變化一出現就立刻再按一次。${a.prompt}`), items: [], shelf: null };
       default:
         return { text: '', items: [], shelf: null };
     }
@@ -1009,6 +1106,12 @@ export class Runner {
 
 /* ------------------------------------------------------------------ titration */
 
+/** Titrant from the tap, in mL per second: just open, and wide open. */
+const SLOW = 0.45;
+const FAST = 2.6;
+/** A press on the tap shorter than this (ms) is one drop. */
+const TAP = 230;
+
 export class TitrationSession {
   /**
    * @param {Runner} runner
@@ -1077,7 +1180,117 @@ export class TitrationSession {
     this.endColor = this.look(this.veq * 1.03 + 0.05).color;
     this.hasTurbidity = 'stops' in a.indicator && a.indicator.stops.some((s) => s.turbidity != null);
     if (this.y && a.graph) for (let v = 0; v <= this.v; v += 0.25) this.points.push([v, this.y(v)]);
+    /** @type {any} the tap and the flask, in the student's hands */
+    this.live = null;
+    this.benchTip = this.needSwirl
+      ? tr('Hold the tap to run titrant in, and drag away to open it further; a tap on it lets one drop fall. Swirl as you add: shake or tap the flask (or press S). A flask left standing does not show its true colour.', '按住活栓放出滴定液，往外拖開得更大；點一下滴一滴。邊加邊搖：晃動或點一下錐形瓶（也可以按 S 鍵）。放著不搖的錐形瓶，顯示的不是真正的顏色。')
+      : tr('Hold the tap to run titrant in, and drag away to open it further; a tap on it lets one drop fall. A magnetic stirrer keeps the solution mixed.', '按住活栓放出滴定液，往外拖開得更大；點一下滴一滴。磁攪拌器會讓溶液保持混勻。');
     this.sync();
+  }
+
+  /** The tap and the flask can be taken hold of from here on, one finger on each. */
+  open() {
+    const sc = this.r.scene;
+    if (sc.instant || !sc.item(this.a.burette) || !sc.item(this.a.flask)) return;
+    const L = (this.live = liveTitrate(sc, this));
+    L.cue = tr('Hold: runs in. Tap: one drop', '按住放液，點一下滴一滴');
+    L.swirlCue = tr('Swirl it', '搖一搖');
+    let t0 = 0;
+    let want = SLOW;
+    /** @type {any} */
+    let late = 0;
+    const run = () => {
+      clearTimeout(late);
+      late = 0;
+      if (L.held) this.flow(want);
+    };
+    let lastX = 0;
+    let travel = 0;
+    let swirled = 0;
+    L.grips = [
+      {
+        ...roundGrip(sc, 'tap', tr('Burette tap: hold to run titrant in, press briefly for one drop', '滴定管活栓：按住放液，短按滴一滴'), L.tap, 32, {
+          press: () => {
+            if (this.state !== 'running') return;
+            L.held = true;
+            L.cue = '';
+            t0 = performance.now();
+            want = SLOW;
+            late = setTimeout(run, TAP);
+          },
+          drag: (/** @type {number} */ dx, /** @type {number} */ dy) => {
+            const far = Math.hypot(dx, dy);
+            want = SLOW + (FAST - SLOW) * clamp((far - 16) / 100);
+            if (far > 16 || this.rate > 0) run();
+          },
+          release: () => {
+            const ran = this.rate > 0 || performance.now() - t0 >= TAP;
+            clearTimeout(late);
+            late = 0;
+            const was = L.held;
+            L.held = false;
+            if (ran) this.flow(0);
+            else if (was) this.drop();
+          },
+          nudge: (/** @type {number} */ by) => {
+            want = clamp(want + by * 0.4, SLOW, FAST);
+            if (L.held) run();
+          },
+        }),
+        off: () => this.state !== 'running',
+      },
+      {
+        id: 'flask', name: tr('Swirl the flask (S)', '搖晃錐形瓶（S）'), at: L.flask, hit: (x, y) => L.onFlask(x, y),
+        press: () => {
+          lastX = 0;
+          travel = 0;
+          swirled = 0;
+        },
+        drag: (dx) => {
+          // the flask goes with the hand; to and fro is a swirl
+          L.carry = clamp(dx * sc.px(1), -15, 15);
+          travel += Math.abs(dx - lastX);
+          lastX = dx;
+          const now = performance.now();
+          if (travel > 44 && now - swirled > 450) {
+            travel = 0;
+            swirled = now;
+            this.swirl();
+          }
+        },
+        release: () => {
+          L.carry = 0;
+          if (!swirled) this.swirl();
+        },
+        key: () => this.swirl(),
+        off: () => this.state !== 'running',
+      },
+    ];
+    sc.live.push(L);
+  }
+
+  /** Hands off. */
+  close() {
+    this.flow(0);
+    const L = this.live;
+    this.live = null;
+    if (!L) return;
+    L.held = false;
+    L.end();
+    const sc = this.r.scene;
+    sc.live = sc.live.filter((l) => l !== L);
+  }
+
+  /** Decisions about the result, offered at the corner of the bench. */
+  get pads() {
+    if (this.state === 'overshot') {
+      return [
+        { id: 'again', label: tr('Refill and repeat', '重新裝滿再做一次'), run: () => this.reset(), primary: true },
+        { id: 'keep', label: tr('Keep this result', '保留這次結果'), run: () => this.accept() },
+      ];
+    }
+    if (this.state !== 'running' || this.mode === 'volume' || this.v <= this.v0) return [];
+    return [{ id: 'end', label: this.mode === 'fraction' ? tr('Stop here', '停在這裡') : tr('Record endpoint', '記錄終點'), run: () => this.judge(), primary: true }];
   }
 
   /** Colour (and cloudiness) of the flask after v mL. */
@@ -1194,6 +1407,7 @@ export class TitrationSession {
       f.s.blushHold = false;
       f.s.blushKeep = false;
     }
+    if (this.live) this.live.shake = 1.3;
     if (!this.needSwirl) return;
     if (!sc.instant) sfx('glug');
     this.swirlUntil = performance.now() + 3200;
@@ -1290,12 +1504,13 @@ export class TitrationSession {
   }
 
   complete(note) {
-    this.flow(0);
+    this.close();
     if (this.vm !== this.v) {
       this.vm = this.v;
       this.sync(0.4);
     }
     this.state = 'done';
+    this.r.emit('titration', this);
     this.r.lastTitre = this.v;
     this.writeRecords();
     this.r.emit('data', this.r.data);

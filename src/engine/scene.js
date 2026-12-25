@@ -43,9 +43,15 @@ export class Scene {
     this.actors = [];
     /** @type {{at: number, fn: Function}[]} */
     this.timers = [];
-    /** Things held on the bench by the student for as long as they like: {draw(g, t), update?(dt, t)}. */
-    /** @type {any[]} */
+    /**
+     * Things worked by the student for as long as they like: {draw(g, t), update?(dt, t)}. One of them may name
+     * the part of the bench that has to be seen while it is worked (`region()`), and the parts of the drawing
+     * that can be taken hold of (`grips`, see `Grip` in actors.js).
+     * @type {any[]}
+     */
     this.live = [];
+    /** Called at the first touch of anything that is worked by hand (sound may start then). @type {(() => void) | null} */
+    this.onTouch = null;
     /** Flying droplets and sparks: {x, y, vx, vy, life, age, color, r, glow?}. */
     /** @type {any[]} */
     this.spray = [];
@@ -86,6 +92,8 @@ export class Scene {
     /** A closer view the student chose with two fingers or the wheel: the bench rectangle's corner and its zoom. @type {{z: number, x: number, y: number} | null} */
     this.zoom = null;
     this.refit = 0;
+    /** The close-up that was left to look at the whole bench. @type {string[] | null} */
+    this.was = null;
     this.interactive = opts.interactive !== false;
     /** Empty wall kept above the tallest item, for bottles, pipettes and tools to come in. */
     this.headroom = opts.headroom ?? 118;
@@ -192,6 +200,22 @@ export class Scene {
     let x0 = Infinity;
     let x1 = -Infinity;
     let top = Infinity;
+    const part = this.regionNow();
+    if (part) {
+      // the part of the bench being worked: all of it, as large as it goes
+      const wide = part.x1 - part.x0;
+      const mid = (part.x0 + part.x1) / 2;
+      let foot = part.bottom ?? BENCH + 40;
+      let kk = k0;
+      for (let pass = 0; pass < 3; pass++) {
+        kk = Math.min(cw / wide, ch / (foot - part.top), k0 * 5);
+        if (part.bottom != null || !this.showLabels) break;
+        const fs = this.labelSize(kk);
+        const rows = this.layoutLabels(this.g, fs, [mid - cw / kk / 2, 0, mid + cw / kk / 2, 0]).rows;
+        foot = BENCH + Math.max(34, 12 + rows * (fs * 1.55 + 2) + fs * 0.5);
+      }
+      return [mid - cw / kk / 2, foot - ch / kk, mid + cw / kk / 2, foot];
+    }
     for (const id of this.focus || []) {
       const it = this.items.get(id);
       if (!it || it.s.visible < 0.5) continue;
@@ -201,11 +225,6 @@ export class Scene {
       top = Math.min(top, b[1]);
     }
     if (!Number.isFinite(x0)) return null;
-    for (const l of this.live || []) {
-      if (!l.extent) continue;
-      x0 = Math.min(x0, l.extent[0]);
-      x1 = Math.max(x1, l.extent[1]);
-    }
     top = Math.min(top, BENCH - 30);
     const wNeed = Math.max(x1 - x0 + 170, 330);
     const cx = (x0 + x1) / 2;
@@ -226,6 +245,15 @@ export class Scene {
     const vw = cw / k;
     const vh = ch / k;
     return [cx - vw / 2, BENCH + front - vh, cx + vw / 2, BENCH + front];
+  }
+
+  /** The part of the bench that what is in the student's hands needs in shot. @returns {{x0: number, x1: number, top: number, bottom?: number} | null} */
+  regionNow() {
+    for (let i = this.live.length - 1; i >= 0; i--) {
+      const r = this.live[i].region ? this.live[i].region() : null;
+      if (r) return r;
+    }
+    return null;
   }
 
   /** Put the camera where it is heading, without the glide. */
@@ -263,12 +291,15 @@ export class Scene {
    */
   focusOn(ids) {
     this.focus = ids && ids.length ? ids.slice() : null;
+    this.was = null;
+    if (this.focus) this.zoom = null;
     this.refit = 0;
     this.frame();
   }
 
   /** Back to the whole bench: no close-up, and the student's own zoom is dropped. */
   showAll() {
+    this.was = this.focus;
     this.focus = null;
     this.zoom = null;
     this.frame();
@@ -832,7 +863,8 @@ export class Scene {
    */
   labelSize(k = this.dpr) {
     const d = Math.min(2.5, window.devicePixelRatio || 1);
-    return clamp((12.5 * d) / k, 9, Math.max(15, (10.5 * d) / k));
+    // close up, a caption keeps to a readable size instead of growing with the apparatus
+    return clamp((12.5 * d) / k, Math.min(9, (14 * d) / k), Math.max(15, (10.5 * d) / k));
   }
 
   /**
@@ -983,6 +1015,30 @@ export class Scene {
     return { x: v[0] + ((clientX - r.left) / r.width) * (v[2] - v[0]), y: v[1] + ((clientY - r.top) / r.height) * (v[3] - v[1]) };
   }
 
+  /** Bench coordinates → client (CSS pixel) coordinates. */
+  toClient(x, y) {
+    const r = this.cv.getBoundingClientRect();
+    const v = this.view;
+    return { x: r.left + ((x - v[0]) / (v[2] - v[0])) * r.width, y: r.top + ((y - v[1]) / (v[3] - v[1])) * r.height };
+  }
+
+  /** Bench units that measure `px` CSS pixels on the screen right now. */
+  px(px) {
+    return (px * Math.min(2.5, window.devicePixelRatio || 1)) / this.dpr;
+  }
+
+  /** Everything that can be taken hold of right now, what lies on top first. @returns {import('./actors.js').Grip[]} */
+  get grips() {
+    const out = [];
+    for (let i = this.live.length - 1; i >= 0; i--) for (const q of this.live[i].grips || []) if (!q.off || !q.off()) out.push(q);
+    return out;
+  }
+
+  /** What there is to take hold of at a bench point. */
+  gripAt(x, y) {
+    return this.grips.find((q) => q.hit(x, y)) || null;
+  }
+
   /** Items under a client point, smallest first (used by shelf drags). */
   itemsAtClient(clientX, clientY, pad = 14) {
     const r = this.cv.getBoundingClientRect();
@@ -1008,39 +1064,46 @@ export class Scene {
     let pinch = null;
     /** One finger on empty bench while zoomed in: the view slides with it. @type {{id: number, x: number, y: number, moved: boolean} | null} */
     let pan = null;
-    /** Something held in the hand that answers to a press (the teat of a dropper). @type {any} */
-    let held = null;
-    let grip = { x: 0, y: 0 };
+    /** What each finger has taken hold of: one hand on the tap, the other on the flask. @type {Map<number, {q: any, x: number, y: number}>} */
+    const held = new Map();
     let lastEmpty = 0;
     const frac = (x, y) => {
       const r = cv.getBoundingClientRect();
       return [(x - r.left) / r.width, (y - r.top) / r.height];
+    };
+    const letGo = (id) => {
+      const o = held.get(id);
+      held.delete(id);
+      if (o && o.q.release) o.q.release();
     };
     const drop = () => {
       if (press && press.it.drag) press.it.drag = null;
       press = null;
       pan = null;
       this.dropHover = null;
-      if (held) held.release && held.release();
-      held = null;
+      for (const id of [...held.keys()]) letGo(id);
     };
     const down = (e) => {
+      if (e.button) return;
       touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      if (touches.size === 2) {
-        // a second finger: whatever the first was doing stops, and the two of them zoom
+      const p = this.toBench(e.clientX, e.clientY);
+      const q = this.gripAt(p.x, p.y);
+      const second = touches.size > 1;
+      // two hands: each finger has hold of a different thing
+      const both = second && !!q && held.size === touches.size - 1 && ![...held.values()].some((o) => o.q === q);
+      if (second && !both) {
+        // otherwise a second finger stops whatever the first was doing, and the two of them zoom
         drop();
+        if (touches.size > 2) return;
         const [a, b] = [...touches.values()];
         pinch = { d: Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)), z: (this.home[2] - this.home[0]) / (this.view[2] - this.view[0]), p: this.toBench((a.x + b.x) / 2, (a.y + b.y) / 2) };
         return;
       }
-      if (touches.size > 2) return;
-      const p = this.toBench(e.clientX, e.clientY);
-      const live = this.live.find((l) => l.press && l.hit && l.hit(p.x, p.y));
-      if (live) {
-        held = live;
-        grip = { x: e.clientX, y: e.clientY };
-        live.press();
+      if (q) {
+        held.set(e.pointerId, { q, x: e.clientX, y: e.clientY });
         try { cv.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+        this.onTouch && this.onTouch();
+        q.press(p);
         return;
       }
       const under = this.hits(p.x, p.y);
@@ -1051,6 +1114,7 @@ export class Scene {
         if (now - lastEmpty < 340) {
           lastEmpty = 0;
           if (this.zoom || this.focus) this.showAll();
+          else if (this.was) this.focusOn(this.was);
           else {
             const [fx, fy] = frac(e.clientX, e.clientY);
             this.zoom = { z: 2, x: p.x - fx * (this.home[2] - this.home[0]) / 2, y: p.y - fy * (this.home[3] - this.home[1]) / 2 };
@@ -1093,14 +1157,16 @@ export class Scene {
         cv.style.cursor = 'grabbing';
         return;
       }
-      if (held) {
-        held.drag && held.drag(e.clientX - grip.x, e.clientY - grip.y);
+      const p = this.toBench(e.clientX, e.clientY);
+      const h = held.get(e.pointerId);
+      if (h) {
+        h.q.drag && h.q.drag(e.clientX - h.x, e.clientY - h.y, p);
+        cv.style.cursor = 'grabbing';
         return;
       }
-      const p = this.toBench(e.clientX, e.clientY);
       if (!press) {
         const it = this.locked ? null : this.hit(p.x, p.y);
-        cv.style.cursor = it || this.live.some((l) => l.press && l.hit && l.hit(p.x, p.y)) ? 'pointer' : 'default';
+        cv.style.cursor = this.gripAt(p.x, p.y) ? 'grab' : it ? 'pointer' : 'default';
         this.onHover && this.onHover(it);
         return;
       }
@@ -1128,11 +1194,7 @@ export class Scene {
         if (touches.size < 2) pinch = null;
         return;
       }
-      if (held) {
-        held.release && held.release();
-        held = null;
-        return;
-      }
+      if (held.has(e.pointerId)) return void letGo(e.pointerId);
       if (pan) {
         if (pan.moved) lastEmpty = 0;
         pan = null;
@@ -1162,6 +1224,9 @@ export class Scene {
     };
     /** @param {WheelEvent} e */
     const wheel = (e) => {
+      // where the page itself scrolls, the wheel scrolls it; with Ctrl (or a trackpad pinch) it zooms
+      const de = document.documentElement;
+      if (!e.ctrlKey && de.scrollHeight > de.clientHeight + 4) return;
       e.preventDefault();
       const z = (this.home[2] - this.home[0]) / (this.view[2] - this.view[0]);
       const [fx, fy] = frac(e.clientX, e.clientY);

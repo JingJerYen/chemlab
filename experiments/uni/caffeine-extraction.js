@@ -51,7 +51,7 @@ export default defineExperiment({
   ],
   controls: [
     {
-      id: 'heat', label: tr('Hotplate setting', '加熱板段數'), min: 0, max: 6, step: 1, value: 0,
+      id: 'heat', label: tr('Hotplate setting', '加熱板段數'), min: 0, max: 6, step: 1, value: 0, on: 'plate', with: ['beaker'],
       apply: (v, api) => {
         api.set('plate', { on: v / 6 });
       },
@@ -103,7 +103,7 @@ export default defineExperiment({
     },
     {
       title: tr('Turn the hotplate up to 5 and bring the mixture to the boil', '把加熱板調到 5，將混合物加熱到沸騰'),
-      detail: tr('Use the slider under the bench.', '使用實驗桌下方的滑桿。'),
+      detail: tr('Turn the knob under the hotplate.', '轉動加熱板下方的旋鈕。'),
       action: { type: 'set', control: 'heat', value: 5 },
       effects: [
         { on: 'beaker', set: { boil: 0.6, vapor: 0.5, color: 'rgba(140,78,26,0.80)', temp: 100 }, over: 2.2 },
@@ -137,7 +137,7 @@ export default defineExperiment({
     },
     {
       title: tr('Turn the hotplate off and cool the tea to room temperature', '關掉加熱板，讓茶湯冷卻到室溫'),
-      detail: tr('Set the slider to 0. In the lab the beaker is then stood in cold water until it is at 20 °C.', '把滑桿調到 0。在實驗室裡，接著要把燒杯放在冷水中，直到溫度降到 20 °C。'),
+      detail: tr('Turn the knob back to 0. In the lab the beaker is then stood in cold water until it is at 20 °C.', '把旋鈕轉回 0。在實驗室裡，接著要把燒杯放在冷水中，直到溫度降到 20 °C。'),
       hints: [tr('Dichloromethane boils at 40 °C. What would happen if it met hot tea?', '二氯甲烷的沸點是 40 °C。它如果碰到熱茶湯，會發生什麼事？')],
       action: { type: 'set', control: 'heat', value: 0 },
       effects: [

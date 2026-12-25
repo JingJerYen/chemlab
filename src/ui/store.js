@@ -3,8 +3,8 @@
 
 const KEY = 'chemlab:v1';
 
-/** @type {{done: Record<string, {score: number, stars: number}>, muted: boolean, mode: 'practice' | 'exam', coached: boolean, handsOn: boolean}} */
-let state = { done: {}, muted: false, mode: 'practice', coached: false, handsOn: true };
+/** @type {{done: Record<string, {score: number, stars: number}>, muted: boolean, mode: 'practice' | 'exam', coached: boolean, handsOn: boolean, told: string[]}} */
+let state = { done: {}, muted: false, mode: 'practice', coached: false, handsOn: true, told: [] };
 
 try {
   const raw = localStorage.getItem(KEY);
@@ -54,6 +54,13 @@ export const store = {
   set coached(v) {
     state.coached = v;
     save();
+  },
+  /** True the first time it is asked about a thing: whatever is explained once is explained only once. @param {string} what */
+  first(what) {
+    if (state.told.includes(what)) return false;
+    state.told.push(what);
+    save();
+    return true;
   },
   /** Keep the best result for an experiment. */
   complete(id, score, stars) {

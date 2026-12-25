@@ -96,10 +96,17 @@ export class Micro {
     this.draw();
   }
 
+  /** Let some time pass unseen. @param {number} seconds */
+  skip(seconds) {
+    for (let t = 0; t < seconds; t += 0.05) this.update(0.05);
+  }
+
   /** @param {Record<string, number>} counts */
   add(counts, quiet = false) {
     const def = this.def;
     if (!def) return;
+    // nobody was watching: what went in before has long reacted by now
+    if (!this.running && !quiet) this.skip(9);
     for (const [name, n] of Object.entries(counts)) {
       const sp = def.species[name];
       if (!sp) continue;

@@ -9,7 +9,7 @@ function reading(v) {
   return [
     {
       title: tr(`Push the piston in until the volume is ${v} mL`, `將活塞往內推，直到體積為 ${v} mL`),
-      detail: tr('Move the slider slowly so the gas stays at room temperature.', '慢慢移動滑桿，讓氣體維持在室溫。'),
+      detail: tr('Hold the plate on top of the piston and push it down slowly, so the gas stays at room temperature.', '按住活塞頂端的壓板慢慢往下推，讓氣體維持在室溫。'),
       action: /** @type {const} */ ({ type: 'set', control: 'volume', value: v }),
       settle: 0.4,
     },
@@ -47,7 +47,7 @@ export default defineExperiment({
   ],
   controls: [
     {
-      id: 'volume', label: tr('Volume', '體積'), min: 20, max: 60, step: 5, value: 60, unit: 'mL',
+      id: 'volume', label: tr('Volume', '體積'), min: 20, max: 60, step: 5, value: 60, unit: 'mL', on: 'piston', travel: 152, with: ['gauge'],
       apply: (v, api) => {
         api.set('piston', { plunger: (v - 10) / 50 });
         api.set('gauge', { reading: p(v) });

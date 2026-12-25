@@ -7,14 +7,29 @@ import { portOf } from './kinds.js';
 import { tr } from '../lang.js';
 
 /** Height of the bench top, as in scene.js (which imports this file). */
-const BENCH = 525;
+export const BENCH = 525;
 const lerp = (a, b, t) => a + (b - a) * t;
+
+/**
+ * A part of the drawing the student can take hold of: the teat of a dropper, a burette tap, a gas knob.
+ * @typedef {object} Grip
+ * @property {string} id
+ * @property {string} name  what pressing it does, for the keyboard and for screen readers
+ * @property {(x: number, y: number) => boolean} hit
+ * @property {() => {x: number, y: number}} at  the middle of it, in bench units
+ * @property {(p?: {x: number, y: number}) => void} press
+ * @property {(dx: number, dy: number, p: {x: number, y: number}) => void} [drag]  dx, dy: CSS pixels from where it was taken hold of
+ * @property {() => void} [release]
+ * @property {(by: number) => void} [nudge]  one step up (1) or down (-1), for the arrow keys
+ * @property {() => void} [key]  what the space bar does, when holding it down would make no sense
+ * @property {() => boolean} [off]  not there at the moment
+ */
 
 /**
  * How far a pipette or dropper has to lean to reach a mouth that something else stands over (a flask
  * under a burette): it comes in from the side with its tip in the neck, as a hand would bring it.
  */
-function leanOver(sc, targetId, m) {
+export function leanOver(sc, targetId, m) {
   for (const it of sc.items.values()) {
     if (it.id === targetId || it.kind.role === 'link' || it.s.visible < 0.5) continue;
     const b = sc.bbox(it);
@@ -24,13 +39,13 @@ function leanOver(sc, targetId, m) {
 }
 
 /** A burette or a volumetric flask is filled through a small funnel standing in its mouth. */
-function funnelFor(sc, targetId) {
+export function funnelFor(sc, targetId) {
   const it = sc.item(targetId);
   return !!it && (it.def.kind === 'burette' || it.def.kind === 'volumetric');
 }
 
 /** @param {CanvasRenderingContext2D} g */
-function funnel(g, x, y) {
+export function funnel(g, x, y) {
   g.save();
   g.strokeStyle = GLASS;
   g.fillStyle = 'rgba(170,210,235,0.16)';
@@ -49,7 +64,7 @@ function funnel(g, x, y) {
 }
 
 /** Draw something long about its tip, leaning by an angle. */
-function leaning(g, x, y, angle, fn) {
+export function leaning(g, x, y, angle, fn) {
   if (!angle) return void fn(x, y);
   g.save();
   g.translate(x, y);
@@ -60,7 +75,7 @@ function leaning(g, x, y, angle, fn) {
 
 const WIDE = /[\u3000-\u303f\u3400-\u9fff\uff00-\uffef]/;
 /** The start of a label, cut to the room n Latin characters take. A Chinese character is nearly twice as wide. */
-function clip(text, n) {
+export function clip(text, n) {
   if (!WIDE.test(text)) return text.slice(0, n);
   let out = '';
   let w = 0;
@@ -72,11 +87,11 @@ function clip(text, n) {
   return out;
 }
 
-const ease = (u) => (u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2);
+export const ease = (u) => (u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2);
 const ramp = (u, a, b) => clamp((u - a) / (b - a));
 
 /** Where to aim: the mouth of an item, in world coordinates. */
-function mouthOf(sc, id) {
+export function mouthOf(sc, id) {
   const p = portOf(sc, id, 'mouth');
   const it = p.item;
   const m = it && it.kind.mouth ? it.kind.mouth(it) : { w: 30 };
@@ -84,7 +99,7 @@ function mouthOf(sc, id) {
 }
 
 /** How far a stream falls inside the target. */
-function depthOf(m) {
+export function depthOf(m) {
   const it = m.it;
   if (!it) return 30;
   if (it.kind.vessel) return Math.max(14, it.kind.h * it.sc * 0.55);
@@ -92,7 +107,7 @@ function depthOf(m) {
 }
 
 /** @param {CanvasRenderingContext2D} g */
-function stream(g, x0, y0, x1, y1, color, width, t) {
+export function stream(g, x0, y0, x1, y1, color, width, t) {
   const c = parseColor(color);
   g.save();
   g.strokeStyle = cssA(c, Math.max(0.62, c[3]));
@@ -247,7 +262,7 @@ export function addActor(sc, targetId, reagent, mode) {
 }
 
 /** Reagent bottle, origin at the lip. @param {CanvasRenderingContext2D} g */
-function bottle(g, col, label) {
+export function bottle(g, col, label) {
   g.save();
   g.translate(0, 0);
   g.fillStyle = 'rgba(170,210,235,0.16)';
@@ -284,106 +299,6 @@ function bottle(g, col, label) {
   g.restore();
 }
 
-/**
- * A little of the stock, poured out into a clean beaker to pipette from: nothing is drawn up out of thin
- * air, and a pipette never goes into the stock bottle. It stands on the bench where there is room, as near
- * the vessel as it can, and stays until the pipette has been emptied.
- * @param {any} sc
- * @param {string} targetId
- * @param {import('../types').ReagentDef} reagent
- */
-export function liveDraw(sc, targetId, reagent) {
-  const col = reagent.color;
-  const label = clip(fmtText(reagent.formula || reagent.name), 7);
-  const born = sc.time;
-  const m = mouthOf(sc, targetId);
-  const half = 34;
-  const boxes = [...sc.items.values()].filter((it) => it.kind.role !== 'link' && it.s.visible >= 0.5).map((it) => sc.bbox(it));
-  // the stretches of bench that are taken, left to right, and the gaps between them
-  const taken = boxes.filter((b) => b[3] > BENCH - 60).map((b) => [b[0] - 10, b[2] + 10]).sort((a, b) => a[0] - b[0]);
-  const gaps = [];
-  let edge = sc.view[0] + 12;
-  for (const [lo, hi] of [...taken, [sc.view[2] - 12, Infinity]]) {
-    if (lo - edge >= 2 * half + 16) gaps.push([edge, lo]);
-    edge = Math.max(edge, hi);
-  }
-  let x = NaN;
-  for (const [lo, hi] of gaps) {
-    // in the middle of a small gap; in a wide one, a comfortable step from the nearer neighbour
-    const c = hi - lo <= 230 ? (lo + hi) / 2 : m.x < lo ? lo + half + 50 : m.x > hi ? hi - half - 50 : clamp(m.x, lo + half + 50, hi - half - 50);
-    if (Number.isNaN(x) || Math.abs(c - m.x) < Math.abs(x - m.x)) x = c;
-  }
-  /** @type {number[] | null} */
-  let extent = null;
-  if (Number.isNaN(x)) {
-    // nowhere in shot: it goes at the end of the row and the camera draws back
-    const lo = Math.min(...boxes.map((b) => b[0]));
-    x = lo - half - 26;
-    extent = [x - half - 10, x + half + 10];
-  }
-  const st = { x, tipY: BENCH - 12, fill: 0 };
-  sc.stock = st;
-  const live = {
-    extent,
-    fill: 0,
-    flow: 0,
-    /** the pipette is in the beaker (false once it is in the hand) */
-    dipped: true,
-    gone: 0,
-    update(dt) {
-      st.fill = this.fill;
-      if (this.gone) this.gone += dt;
-    },
-    /** The pipette comes out, full; the beaker stays where it is. */
-    lift() {
-      this.dipped = false;
-    },
-    end() {
-      if (sc.stock === st) sc.stock = null;
-    },
-    /** @param {CanvasRenderingContext2D} g */
-    draw(g, t) {
-      g.save();
-      g.globalAlpha = clamp((sc.time - born) / 0.3);
-      // the beaker
-      const w = half - 4;
-      const hgt = 72;
-      const y0 = BENCH - hgt;
-      const c = parseColor(col);
-      const level = 0.62 - this.fill * 0.2;
-      g.fillStyle = cssA(c, Math.max(0.5, c[3]));
-      g.fillRect(x - w + 1.5, BENCH - 2 - (hgt - 6) * level, 2 * w - 3, (hgt - 6) * level);
-      g.strokeStyle = GLASS;
-      g.lineWidth = 1.5;
-      g.fillStyle = 'rgba(170,210,235,0.10)';
-      g.beginPath();
-      g.moveTo(x - w - 3, y0);
-      g.lineTo(x - w, y0 + 3);
-      g.lineTo(x - w, BENCH - 5);
-      g.quadraticCurveTo(x - w, BENCH - 1, x - w + 4, BENCH - 1);
-      g.lineTo(x + w - 4, BENCH - 1);
-      g.quadraticCurveTo(x + w, BENCH - 1, x + w, BENCH - 5);
-      g.lineTo(x + w, y0);
-      g.fill();
-      g.stroke();
-      g.fillStyle = '#f4f2ea';
-      rr(g, x - 21, BENCH - 40, 42, 18, 2);
-      g.fill();
-      g.fillStyle = '#1c2430';
-      g.font = `600 10px ${FONT}`;
-      g.textAlign = 'center';
-      g.textBaseline = 'middle';
-      g.fillText(label, x, BENCH - 30.5);
-      if (this.dipped) {
-        if (this.flow > 0.01) stream(g, x, st.tipY - 2, x, BENCH - 6, col, 1.8, t);
-        pipette(g, x, st.tipY, col, this.fill);
-      }
-      g.restore();
-    },
-  };
-  return live;
-}
-
 /** Measuring cylinder holding what was measured out, origin at the lip. @param {CanvasRenderingContext2D} g */
 function cylinder(g, col) {
   g.save();
@@ -418,7 +333,7 @@ function cylinder(g, col) {
 }
 
 /** @param {CanvasRenderingContext2D} g */
-function dropper(g, x, tipY, col, fill, squeeze = 0) {
+export function dropper(g, x, tipY, col, fill, squeeze = 0) {
   g.fillStyle = 'rgba(170,210,235,0.14)';
   g.strokeStyle = GLASS;
   g.lineWidth = 1.3;
@@ -480,7 +395,7 @@ function tally(g, sc, x, y, c) {
  * @param {{text: string, frac: number, lo: number, hi: number, over: boolean}} m
  * @param {number} [side]
  */
-function meter(g, sc, x, y, m, side = 1) {
+export function meter(g, sc, x, y, m, side = 1) {
   const fs = sc.labelSize() * 1.2;
   g.save();
   g.font = `600 ${fs}px ${FONT}`;
@@ -522,7 +437,7 @@ function meter(g, sc, x, y, m, side = 1) {
  * @param {CanvasRenderingContext2D} g @param {any} sc @param {number} x @param {number} y @param {string} text
  * @param {number} [align] -1: ends at x, 0: centred on x, 1: starts at x
  */
-function cue(g, sc, x, y, text, align = 0) {
+export function cue(g, sc, x, y, text, align = 0) {
   const fs = sc.labelSize() * 1.05;
   g.save();
   g.font = `500 ${fs}px ${FONT}`;
@@ -541,7 +456,7 @@ function cue(g, sc, x, y, text, align = 0) {
 }
 
 /** A ring that beats round the part to press, until it has been pressed once. */
-function beckon(g, x, y, r, t) {
+export function beckon(g, x, y, r, t) {
   const u = (t * 1.1) % 1;
   g.save();
   g.lineWidth = 1.6;
@@ -556,8 +471,16 @@ function beckon(g, x, y, r, t) {
   g.restore();
 }
 
-/** @param {CanvasRenderingContext2D} g */
-function pipette(g, x, tipY, col, fill) {
+/** How far above the tip of a pipette its mark is. */
+export const PIPETTE = { mark: 150, top: 176 };
+
+/**
+ * @param {CanvasRenderingContext2D} g
+ * @param {number} fill  0–1, up to the mark
+ * @param {number} [over]  how far past the mark, in bench units
+ * @param {boolean} [teat]  with a plain rubber bulb on top
+ */
+export function pipette(g, x, tipY, col, fill, over = 0, teat = true) {
   const c = parseColor(col);
   g.fillStyle = 'rgba(170,210,235,0.14)';
   g.strokeStyle = GLASS;
@@ -578,9 +501,18 @@ function pipette(g, x, tipY, col, fill) {
   g.save();
   g.clip();
   g.fillStyle = cssA(c, Math.max(0.6, c[3]));
-  g.fillRect(x - 12, tipY - 150 * fill, 24, 150 * fill);
+  const up = PIPETTE.mark * fill + over;
+  g.fillRect(x - 12, tipY - up, 24, up);
   g.restore();
   g.stroke();
+  // the one mark of a volumetric pipette
+  g.strokeStyle = '#ffd166';
+  g.lineWidth = 1.4;
+  g.beginPath();
+  g.moveTo(x - 5, tipY - PIPETTE.mark);
+  g.lineTo(x + 5, tipY - PIPETTE.mark);
+  g.stroke();
+  if (!teat) return;
   g.fillStyle = '#c9423a';
   g.beginPath();
   g.ellipse(x, tipY - 190, 10, 14, 0, 0, 7);
@@ -1048,12 +980,18 @@ export function liveAdd(sc, targetId, reagent, how) {
     meter: null,
     /** What to do with it, shown until it has been done once. */
     cue: '',
-    /** Set by the skill that is worked by pressing this on the bench. @type {null | (() => void)} */
-    press: null,
-    /** The finger has moved (CSS pixels from where it came down). @type {null | ((dx: number, dy: number) => void)} */
-    drag: null,
-    /** @type {null | (() => void)} */
-    release: null,
+    /** Set by the skill that is worked by pressing this on the bench. @type {Grip[]} */
+    grips: [],
+    /** Where there is something to press. */
+    spot() {
+      const m = mouthOf(sc, targetId);
+      if (how === 'drops') {
+        const lean = leanOver(sc, targetId, m);
+        return { x: m.x + Math.sin(lean) * 62, y: m.y - 16 - Math.cos(lean) * 62 };
+      }
+      if (how === 'pour') return { x: m.x + 51, y: m.y - 52 - (funnelFor(sc, targetId) ? 16 : 0) };
+      return { x: m.x + 34, y: m.y - 24 };
+    },
     /** Is this bench point on the dropper or spatula (with room for a thumb), or on the vessel under it? */
     hit(x, y) {
       const m = mouthOf(sc, targetId);
@@ -1062,8 +1000,16 @@ export function liveAdd(sc, targetId, reagent, how) {
       const r = 34;
       if (how === 'drops' || how === 'pipette') return x > m.x - r - 14 && x < m.x + r + 14 && y > m.y - 130 && y < Math.max(b[3], m.y + 40);
       // a bottle or a cylinder, held to the right of the mouth and tipped over it
-      if (how === 'pour') return x > m.x - 60 && x < m.x + 130 && y > m.y - 170 && y < Math.max(b[3], m.y + 40);
+      if (how === 'pour') return x > m.x - 60 && x < m.x + 150 && y > m.y - 180 && y < Math.max(b[3], m.y + 40);
       return x > m.x - r && x < m.x + 96 && y > m.y - 80 && y < Math.max(b[3], m.y + 40);
+    },
+    /** What has to be seen while it is worked: the vessel, and what is held over it. */
+    region() {
+      const m = mouthOf(sc, targetId);
+      const it = sc.item(targetId);
+      const b = it ? sc.bbox(it) : [m.x - 30, m.y, m.x + 30, m.y + 60];
+      const up = how === 'pour' ? (funnelFor(sc, targetId) ? 138 : 124) : how === 'drops' ? 108 : how === 'pipette' ? 214 : 104;
+      return { x0: Math.min(b[0] - 24, m.x - 140), x1: Math.max(b[2] + 24, m.x + 140), top: m.y - up, bottom: Math.min(BENCH + 9, Math.max(b[3], m.y + 60) + 34) };
     },
     drop() {
       this.drops.push({ age: 0 });
@@ -1084,19 +1030,26 @@ export function liveAdd(sc, targetId, reagent, how) {
       const depth = depthOf(m);
       g.globalAlpha = clamp((sc.time - born) / 0.22);
       if (how === 'pour') {
-        const lipX = m.x + 9;
-        const lipY = m.y - 18 - (1 - this.tilt) * 20;
-        if (this.flow > 0.01) stream(g, lipX - 2, lipY + 2, m.x, m.y + depth, col, 1.6 + this.flow * 4.4, t);
+        // upright it waits beside the mouth, clear of what stands in the vessel; tipped, its lip comes over it
+        const rest = ease(1 - clamp(this.tilt * 3.2));
+        const fun = funnelFor(sc, targetId);
+        const lipX = m.x + 9 + rest * 34;
+        const lipY = m.y - (fun ? 34 : 18) - (1 - this.tilt) * 20 - rest * 48;
+        if (fun) funnel(g, m.x, m.y);
+        if (this.flow > 0.01) {
+          stream(g, lipX - 2, lipY + 2, m.x, m.y + (fun ? -8 : depth), col, 1.6 + this.flow * 4.4, t);
+          if (fun) stream(g, m.x, m.y + 8, m.x, m.y + depth, col, 1.6, t);
+        }
         g.save();
         g.translate(lipX, lipY);
         g.rotate(-0.25 - this.tilt * 1.5);
         from(g, col, label);
         g.restore();
         if (this.meter) {
-          // the container hangs from its lip until it is tipped
-          if (this.cue && !this.pressed) beckon(g, lipX + 20, lipY + 46, 30, t);
+          const at = this.spot();
+          if (this.cue && !this.pressed) beckon(g, at.x, at.y, 30, t);
           meter(g, sc, m.x - 34, m.y - 74, this.meter, -1);
-          if (this.cue) cue(g, sc, lipX + 58, lipY + 46, this.cue, 1);
+          if (this.cue) cue(g, sc, at.x + 40, at.y, this.cue, 1);
         }
       } else if (how === 'pipette') {
         const tipY = m.y - 10;
@@ -1117,8 +1070,7 @@ export function liveAdd(sc, targetId, reagent, how) {
           g.fill();
         }
         // the teat, where the leaning dropper has carried it
-        const tx = m.x + Math.sin(lean) * 62;
-        const ty = tipY - Math.cos(lean) * 62;
+        const { x: tx, y: ty } = this.spot();
         if (this.count) {
           if (!this.count.n && !this.pressed) beckon(g, tx, ty, 16, t);
           tally(g, sc, tx + 20, ty, this.count);
@@ -1151,8 +1103,12 @@ export function liveAdd(sc, targetId, reagent, how) {
           g.fillRect(m.x - 4 + gr.x * (0.4 + q), m.y - 16 + q * q * (depth + 16), gr.s, gr.s);
         }
         if (this.count) {
-          if (!this.count.n && !this.pressed) beckon(g, m.x + 12, m.y - 22, 18, t);
+          if (!this.count.n && !this.pressed) beckon(g, m.x + 34, m.y - 24, 18, t);
           tally(g, sc, m.x + 40, m.y - 46, this.count);
+        }
+        if (this.meter) {
+          if (this.cue && !this.pressed) beckon(g, m.x + 34, m.y - 24, 18, t);
+          meter(g, sc, m.x - 34, m.y - 62, this.meter, -1);
         }
         if (this.cue) cue(g, sc, m.x + 20, m.y - 78, this.cue);
       }
@@ -1187,12 +1143,12 @@ export function livePour(sc, fromId, toId) {
     /** @type {{text: string, frac: number, lo: number, hi: number, over: boolean} | null} */
     meter: null,
     cue: '',
-    /** @type {null | (() => void)} */
-    press: null,
-    /** @type {null | ((dx: number, dy: number) => void)} */
-    drag: null,
-    /** @type {null | (() => void)} */
-    release: null,
+    /** @type {Grip[]} */
+    grips: [],
+    spot() {
+      const b = sc.bbox(src);
+      return { x: (b[0] + b[2]) / 2, y: (b[1] + b[3]) / 2 };
+    },
     /** On the vessel being tipped, or the one under it. */
     hit(x, y) {
       const b = sc.bbox(src, 24);
@@ -1200,6 +1156,14 @@ export function livePour(sc, fromId, toId) {
       const to = sc.item(toId);
       const c = to ? sc.bbox(to, 10) : null;
       return !!c && x > c[0] && x < c[2] && y > c[1] && y < c[3];
+    },
+    /** Both vessels, one held over the other. */
+    region() {
+      const to = sc.item(toId);
+      const c = to ? sc.bbox(to) : [m0.x - 30, m0.y, m0.x + 30, m0.y + 60];
+      const w = (src.kind.box ? src.kind.box[2] - src.kind.box[0] : k.w) * src.sc;
+      const h = k.h * src.sc;
+      return { x0: Math.min(c[0] - 24, lip.x - 130), x1: Math.max(c[2] + 24, lip.x + Math.max(w, h) + 20), top: lip.y - Math.max(48, w * 0.6) - 26, bottom: Math.min(BENCH + 9, Math.max(c[3], m0.y + 60) + 34) };
     },
     update() {
       const move = ease(clamp((sc.time - born) / 0.4));
@@ -1231,45 +1195,6 @@ export function livePour(sc, fromId, toId) {
           g.fillRect(m0.x - 4 + Math.sin(i * 7) * 5, lip.y + q * (depth + 16), 2.4, 2.4);
         }
       }
-    },
-  };
-}
-
-/**
- * A stirring rod held in a vessel: it goes where the hand takes it.
- * @param {import('./scene.js').Scene} sc
- * @param {string} targetId
- */
-export function liveStir(sc, targetId) {
-  const m = mouthOf(sc, targetId);
-  const depth = depthOf(m);
-  const born = sc.time;
-  return {
-    /** Across the vessel, −1 … 1. */
-    x: 0,
-    /** Up and down in the liquid, −1 … 1. */
-    y: 0,
-    /** @param {CanvasRenderingContext2D} g */
-    draw(g) {
-      const a = ease(clamp((sc.time - born) / 0.3));
-      const cx = m.x + this.x * m.w * 0.3;
-      const tipY = m.y - 30 + a * (depth + 20) + this.y * 4;
-      g.save();
-      g.globalAlpha = a;
-      g.strokeStyle = 'rgba(226,240,250,0.9)';
-      g.lineWidth = 3.4;
-      g.lineCap = 'round';
-      g.beginPath();
-      g.moveTo(cx + 24 - this.x * 10, tipY - 150);
-      g.lineTo(cx, tipY);
-      g.stroke();
-      g.strokeStyle = 'rgba(255,255,255,0.55)';
-      g.lineWidth = 1;
-      g.beginPath();
-      g.moveTo(cx + 23 - this.x * 10, tipY - 148);
-      g.lineTo(cx - 1, tipY - 2);
-      g.stroke();
-      g.restore();
     },
   };
 }

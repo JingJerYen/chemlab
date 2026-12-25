@@ -4,7 +4,8 @@
 // graded and has consequences. Every experiment gets this from its existing step definitions.
 import { tr, sourcesOf } from '../lang.js';
 import { loop, sfx } from './audio.js';
-import { liveAdd, livePour, liveStir, liveDraw } from './actors.js';
+import { liveAdd, livePour } from './actors.js';
+import { levelPerMm, liveDraw, liveKnob, liveLevel, liveStir, roundGrip } from './handson.js';
 import { clamp } from './color.js';
 import { parseAmount } from './live.js';
 
@@ -33,7 +34,7 @@ export function skillFor(runner, st) {
     if (!amt) return null;
     const how = a.mode || r.form;
     const kind = target.def.kind;
-    if (amt.type === 'fill') return how === 'solution' || how === 'liquid' || how === 'pour' ? { kind: 'meniscus', when: 'after', lower: kind === 'burette', amt } : null;
+    if (amt.type === 'fill') return how === 'solution' || how === 'liquid' || how === 'pour' ? { kind: 'meniscus', when: 'after', lower: kind === 'burette', amt, short: shortOf(st, a.to, target) } : null;
     if (amt.type === 'drops') return { kind: 'count', when: 'before', then: 'fire', tool: 'drops', amt };
     if (amt.type === 'scoops') return how === 'powder' || how === 'solid' ? { kind: 'count', when: 'before', then: 'fire', tool: 'powder', amt } : null;
     if (amt.type === 'mass') return how === 'powder' || how === 'solid' ? { kind: 'weigh', when: 'before', then: 'fire', amt } : null;
@@ -56,7 +57,7 @@ export function skillFor(runner, st) {
     if (it && it.kind.vessel && /stir|mix|dissolv/.test(title)) return { kind: 'stir', when: 'before', then: 'wait', gentle: /gentl/.test(title) };
   }
   // topping a volumetric flask up to its mark with a dropper
-  if (a.type === 'use' && a.skill === 'mark') return { kind: 'meniscus', when: 'after', lower: false, amt: { type: 'fill' } };
+  if (a.type === 'use' && a.skill === 'mark') return { kind: 'meniscus', when: 'after', lower: false, amt: { type: 'fill' }, short: shortOf(st, a.on, sc.item(a.on)) };
   if (a.type === 'tap' || a.type === 'use') {
     // a step that lights a burner or switches a hotplate on is followed by controlling the heat
     for (const e of st.effects || []) {
@@ -70,6 +71,17 @@ export function skillFor(runner, st) {
     }
   }
   return null;
+}
+
+/**
+ * The bulk of the liquid stops a little below the mark, so that the last of it can be added by hand.
+ * @param {import('../types').Step} st @param {string} id @param {any} it
+ * @returns {{on: string, level: number, by: number}} the level at the mark, and how much is still missing
+ */
+function shortOf(st, id, it) {
+  const eff = (st.effects || []).filter((e) => 'on' in e && e.on === id && typeof e.set.level === 'number').pop();
+  const level = eff && 'on' in eff ? /** @type {number} */ (eff.set.level) : it ? it.s.level : 1;
+  return { on: id, level, by: SHORT * levelPerMm(it) };
 }
 
 /** @param {import('./runner.js').Runner} runner @param {import('../types').Step} st @param {any} spec */
@@ -86,6 +98,9 @@ export function makeSkill(runner, st, spec) {
 }
 
 const num = (v, d) => v.toFixed(d);
+
+/** How far below its mark a vessel is left by the bulk of the liquid, for the last of it to be added by hand (mm). */
+const SHORT = -15;
 
 /* ------------------------------------------------------------------ shared machinery */
 
@@ -110,6 +125,8 @@ class Skill {
     this.live = null;
     /** What the notebook says about how it went. */
     this.note = '';
+    /** One line on how it is worked, for the strip under the bench and for the hint button. */
+    this.benchTip = '';
     this.fired = false;
     this.perfect = false;
   }
@@ -180,6 +197,15 @@ class Skill {
     return null;
   }
 
+  /**
+   * Decisions that are not a movement of the hand ("that is on the mark"): buttons at the corner of the bench,
+   * offered while they make sense.
+   * @returns {{id: string, label: string, run: () => void, primary?: boolean}[]}
+   */
+  get pads() {
+    return [];
+  }
+
   /** Start the operation again with fresh material. */
   reset() {
     this.state = 'running';
@@ -208,19 +234,26 @@ class Skill {
  */
 function workOnBench(s) {
   const GENTLE = 0.58;
-  s.onBench = true;
   const L = s.live;
   L.cue = s.benchCue;
-  L.press = () => {
-    L.pressed = true;
-    L.cue = '';
-    s.setTilt(GENTLE);
-  };
-  L.drag = (/** @type {number} */ dx, /** @type {number} */ dy) => s.setTilt(GENTLE + (1 - GENTLE) * clamp(Math.hypot(dx, dy) / 120));
-  L.release = () => {
-    L.pressed = false;
-    s.setTilt(0);
-  };
+  L.grips = [{
+    id: 'pour', name: s.benchCue, hit: (x, y) => L.hit(x, y), at: () => L.spot(),
+    press() {
+      L.pressed = true;
+      L.cue = '';
+      s.setTilt(GENTLE);
+    },
+    drag(dx, dy) {
+      s.setTilt(GENTLE + (1 - GENTLE) * clamp(Math.hypot(dx, dy) / 120));
+    },
+    release() {
+      L.pressed = false;
+      s.setTilt(0);
+    },
+    nudge(by) {
+      if (L.pressed) s.setTilt(clamp(s.tilt + by * 0.08, 0.3, 1));
+    },
+  }];
   s.showMeter();
 }
 
@@ -262,10 +295,7 @@ export class PourSkill extends Rising {
     this.how = runner.howOf(this.a);
     this.hold(liveAdd(runner.scene, this.a.to, /** @type {any} */ (runner.reagents.get(this.a.reagent)), this.how));
     workOnBench(this);
-  }
-
-  get benchTip() {
-    return this.how === 'drops'
+    this.benchTip = this.how === 'drops'
       ? tr(`Press and hold the dropper on the bench to squeeze it; drag away to squeeze harder. Let go at ${this.targetText}.`, `按住實驗桌上的滴管就會擠出溶液，往外拖擠得更用力。到 ${this.targetText} 就放開。`)
       : tr(`Press and hold the ${this.how === 'cylinder' ? 'measuring cylinder' : 'bottle'} on the bench to pour; drag away to tilt it further. Let go at ${this.targetText}.`, `按住實驗桌上的${this.how === 'cylinder' ? '量筒' : '瓶子'}就會倒出，往外拖傾斜更多。到 ${this.targetText} 就放開。`);
   }
@@ -387,10 +417,7 @@ export class TransferSkill extends Skill {
     this.t = 0;
     this.hold(livePour(runner.scene, this.a.from, this.a.to));
     workOnBench(this);
-  }
-
-  get benchTip() {
-    return tr('Press and hold the vessel on the bench to tip it; drag away to tip it further. Keep a steady stream until it is empty: too far over and it splashes.', '按住實驗桌上的容器就會傾倒，往外拖傾斜更多。保持穩定的水流直到倒完：傾斜過頭會濺出來。');
+    this.benchTip = tr('Press and hold the vessel on the bench to tip it; drag away to tip it further. Keep a steady stream until it is empty: too far over and it splashes.', '按住實驗桌上的容器就會傾倒，往外拖傾斜更多。保持穩定的水流直到倒完：傾斜過頭會濺出來。');
   }
 
   get benchCue() {
@@ -466,7 +493,7 @@ export class TransferSkill extends Skill {
 }
 
 /* ------------------------------------------------------------------ stirring */
-/** Hand speed, in pad half-widths per second, that mixes without throwing liquid out. */
+/** Hand speed that mixes without throwing liquid out, in widths of a fingertip's sweep (75 CSS px) per second. */
 export const STIR = { lo: 2, hi: 10, max: 14 };
 
 export class StirSkill extends Skill {
@@ -485,13 +512,45 @@ export class StirSkill extends Skill {
     this.vessel = runner.scene.item(this.a.on);
     this.keepStir = (st.effects || []).some((e) => 'on' in e && e.on === this.a.on && 'stir' in e.set);
     this.hold(liveStir(runner.scene, this.a.on));
+    const L = this.live;
+    L.cue = tr('Hold the rod and go round and round', '按住玻璃棒繞圈');
+    this.benchTip = tr('Hold the stirring rod and go round and round. Keep the speed in the green band: too slow does nothing, too fast throws liquid out.', '按住玻璃棒繞圈攪拌。速度保持在綠色範圍內：太慢沒有效果，太快會把液體甩出去。');
+    let last = { x: 0, y: 0, t: 0 };
+    let from = { x: 0, y: 0 };
+    L.grips = [{
+      id: 'rod', name: tr('Stir: press the space bar steadily', '攪拌：有節奏地按空白鍵'), at: () => L.spot(), hit: (x, y) => L.onRod(x, y),
+      press: () => {
+        L.held = true;
+        L.cue = '';
+        last = { x: 0, y: 0, t: performance.now() };
+        from = { x: L.x, y: L.y };
+      },
+      drag: (dx, dy) => {
+        const now = performance.now();
+        const dt = Math.max(0.008, (now - last.t) / 1000);
+        this.move(from.x + dx / 44, from.y + dy / 44, Math.hypot(dx - last.x, dy - last.y) / 75 / dt);
+        last = { x: dx, y: dy, t: now };
+      },
+      release: () => {
+        L.held = false;
+      },
+      key: () => this.stroke(),
+    }];
+    this.showMeter();
+  }
+
+  showMeter() {
+    if (!this.live) return;
+    const v = this.speed;
+    const how = v < 0.4 ? '' : v < STIR.lo ? tr(' · too slow', '・太慢') : v > STIR.hi ? tr(' · too hard', '・太猛') : tr(' · steady', '・穩定');
+    this.live.meter = { text: tr(`Mixed ${Math.round(this.p * 100)} %${how}`, `已混勻 ${Math.round(this.p * 100)} %${how}`), frac: v / STIR.max, lo: STIR.lo / STIR.max, hi: STIR.hi / STIR.max, over: v > STIR.hi };
   }
 
   /**
    * The hand moved the rod.
    * @param {number} x across the vessel, −1 … 1
    * @param {number} y −1 … 1
-   * @param {number} speed pad half-widths per second
+   * @param {number} speed see STIR
    */
   move(x, y, speed) {
     if (this.state !== 'running') return;
@@ -503,6 +562,7 @@ export class StirSkill extends Skill {
   /** One steady stroke, for the keyboard. */
   stroke() {
     if (this.state !== 'running') return;
+    this.live.cue = '';
     this.live.x = this.live.x > 0 ? -0.8 : 0.8;
     this.raw = 6;
     this.kick = 0.45;
@@ -515,6 +575,7 @@ export class StirSkill extends Skill {
     else this.raw *= Math.pow(0.004, dt);
     const v = this.speed;
     if (this.vessel) this.vessel.s.stir = clamp(v / STIR.hi);
+    this.showMeter();
     if (v > 0.4 || this.p > 0) this.t += dt;
     if (v >= STIR.lo && v <= STIR.hi) this.p = Math.min(1, this.p + dt / 3);
     if (!this.fired && this.p > 0.1) {
@@ -579,15 +640,11 @@ export class CountSkill extends Skill {
     this.squirt = 0;
     this.hold(liveAdd(runner.scene, this.a.to, /** @type {any} */ (runner.reagents.get(this.a.reagent)), this.drops ? 'drops' : 'powder'));
     // worked on the bench itself: a press on the dropper (or the spatula) is a squeeze
-    this.onBench = true;
-    this.live.press = () => this.press();
-    this.live.release = () => this.release();
-    this.live.cue = this.benchCue;
+    const L = this.live;
+    L.cue = this.benchCue;
+    L.grips = [{ id: 'squeeze', name: this.benchCue, at: () => L.spot(), hit: (x, y) => L.hit(x, y), press: () => this.press(), release: () => this.release() }];
     this.tally();
-  }
-
-  get benchTip() {
-    return this.drops
+    this.benchTip = this.drops
       ? tr(`Tap the dropper on the bench: one short tap, one drop (${this.targetText}). Hold it down and the liquid runs in as a stream.`, `點實驗桌上的滴管：點一下滴一滴（${this.targetText}）。按住不放，溶液會變成一道水流衝進去。`)
       : tr(`Tap the spatula on the bench: each tap tips in one level measure (${this.targetText}).`, `點實驗桌上的藥匙：每點一下加入一平匙（${this.targetText}）。`);
   }
@@ -711,7 +768,55 @@ export class WeighSkill extends Skill {
     this.m = 0;
     this.tip = 0;
     this.sound = 0;
+    /** Since when the spatula has been under the finger (ms), or 0. */
+    this.since = 0;
     this.hold(liveAdd(runner.scene, this.a.to, /** @type {any} */ (runner.reagents.get(this.a.reagent)), 'powder'));
+    // what stands on a balance is weighed on it: the display counts up from zero while the solid goes in
+    const sc = runner.scene;
+    let it = sc.item(this.a.to);
+    while (it && it.def.kind !== 'balance') it = it.parent && sc.item(it.parent);
+    this.balance = it || null;
+    this.places = it ? (String(it.s.reading).split('.')[1] || '').length || this.dp : this.dp;
+    const L = this.live;
+    L.cue = this.benchCue;
+    L.grips = [{
+      id: 'spatula', name: tr('Tap: a few grains. Hold: tip it in', '點一下加一點，按住持續倒'), at: () => L.spot(), hit: (x, y) => L.hit(x, y),
+      press: () => {
+        L.pressed = true;
+        L.cue = '';
+        this.since = performance.now();
+      },
+      release: () => {
+        L.pressed = false;
+        if (this.since && this.tip <= 0) this.tap();
+        this.since = 0;
+        this.tipping(false);
+      },
+    }];
+    this.benchTip = tr(`Tap the spatula for a few grains; hold it to tip the solid in steadily. Stop at ${this.targetText}, and take a little out if it is too much.`, `點一下藥匙加一點點，按住就持續倒入。到 ${this.targetText} 停手；加太多就取出一些。`);
+    this.showMeter();
+  }
+
+  get benchCue() {
+    return tr('Hold to tip in, tap for a little', '按住倒入，點一下加一點');
+  }
+
+  showMeter() {
+    if (!this.live) return;
+    this.live.meter = {
+      text: `${num(this.m, this.dp)} / ${this.fmt(this.target)}`,
+      frac: this.m / this.target / 1.5, lo: (this.target - this.great) / this.target / 1.5, hi: (this.target + this.great) / this.target / 1.5,
+      over: this.m > this.target + this.great,
+    };
+    if (this.balance) this.balance.s.reading = this.m.toFixed(this.places);
+  }
+
+  get pads() {
+    const d = this.m - this.target;
+    const out = [];
+    if (d > this.great) out.push({ id: 'less', label: tr('Take a little out', '取出一些'), run: () => this.remove() });
+    if (Math.abs(d) <= this.okay) out.push({ id: 'ok', label: tr('Record this mass', '記錄這個質量'), run: () => this.judge(), primary: true });
+    return out;
   }
 
   /** One tap of the spatula: a few grains. */
@@ -739,6 +844,9 @@ export class WeighSkill extends Skill {
   }
 
   tick(dt) {
+    // a finger that stays on the spatula tips it; a short tap only shakes a few grains off
+    if (this.since && this.tip <= 0 && performance.now() - this.since > 230) this.tipping(true);
+    this.showMeter();
     if (this.tip > 0) {
       // the longer the spatula stays tipped the faster the powder slides off
       this.tip = Math.min(1, this.tip + dt * 0.9);
@@ -755,7 +863,7 @@ export class WeighSkill extends Skill {
     }
     this.live.tilt = Math.max(0, this.live.tilt - dt * 3);
     this.idle += dt;
-    if (this.m > 0 && this.idle > 1.3 && Math.abs(this.m - this.target) <= this.great) this.judge();
+    if (this.m > 0 && !this.since && this.idle > 1.3 && Math.abs(this.m - this.target) <= this.great) this.judge();
   }
 
   fmt(v) {
@@ -787,10 +895,16 @@ export class WeighSkill extends Skill {
   reset() {
     super.reset();
     this.m = 0;
+    this.since = 0;
+    this.live.cue = this.benchCue;
+    this.showMeter();
   }
 }
 
 /* ------------------------------------------------------------------ bringing a meniscus to the mark */
+
+/** A press shorter than this (ms) is a tap: one drop. */
+const TAP = 230;
 
 export class MeniscusSkill extends Skill {
   constructor(runner, st, spec) {
@@ -799,16 +913,103 @@ export class MeniscusSkill extends Skill {
     /** Liquid can be let back out (pipette, burette tap); a volumetric flask cannot be un-filled. */
     this.lower = !!spec.lower;
     /** Height of the bottom of the meniscus above the mark, in mm. */
-    this.h = this.pipette ? -26 : -15;
+    this.h = this.pipette ? -26 : SHORT;
     this.h0 = this.h;
     this.dir = 0;
     this.speed = 0;
-    const r = /** @type {any} */ (runner.reagents.get(this.a.reagent));
-    this.color = r ? r.color : '#cfe8ff';
+    const sc = runner.scene;
+    const water = { name: '', color: '#cfe8ff', form: 'liquid' };
+    const r = /** @type {any} */ (runner.reagents.get(this.a.reagent) || runner.reagents.get('water') || water);
+    this.color = r.color;
     if (this.pipette) {
-      this.hold(liveDraw(runner.scene, this.a.to, r));
-      if (this.live.extent) runner.scene.resize();
+      this.hold(liveDraw(sc, this.a.to, r));
+      const L = this.live;
+      L.grips = [
+        this.valve('S', tr('S: draw up', 'S：吸取'), () => L.S(), 1),
+        this.valve('E', tr('E: let out', 'E：放液'), () => L.E(), -1),
+      ];
+      this.benchTip = tr('Hold S to draw the liquid up past the yellow mark, then let it down with E until the bottom of the meniscus sits on the line. A tap on E lets out one drop. Do not draw it into the filler.', '按住 S 把溶液吸到黃色刻度線以上，再按 E 慢慢放，讓彎月面的最低點落在線上。點一下 E 只放一滴。不要把溶液吸進吸球。');
+      if (L.extent) sc.resize();
+    } else {
+      const id = this.a.to || this.a.on;
+      this.vessel = sc.item(id);
+      /** `level` with the meniscus on the mark, and what a millimetre changes it by. */
+      this.level1 = spec.short ? spec.short.level : this.vessel ? this.vessel.s.level : 1;
+      this.perMm = levelPerMm(this.vessel);
+      this.hold(liveLevel(sc, id, r, this.level1));
+      const L = this.live;
+      L.grips = [this.valve('tool', this.lower ? tr('Pour in from the bottle', '從瓶子倒入') : tr('Add from the dropper', '用滴管加入'), () => L.spot(), 1)];
+      if (this.lower) L.grips.push(this.valve('tap', tr('Open the tap', '打開活栓'), () => L.tap(), -1));
+      this.benchTip = this.lower
+        ? tr('Hold the bottle to pour in, tap it for one drop. Too high? Press the tap to let some out. Bring the bottom of the meniscus exactly onto the yellow mark.', '按住瓶子倒入，點一下加一滴。太高了就按活栓放掉一些。讓彎月面的最低點正好落在黃色刻度線上。')
+        : tr('Tap the dropper for one drop, hold it for a stream. Bring the bottom of the meniscus exactly onto the yellow mark, finishing drop by drop. Past the mark, the solution is ruined.', '點一下滴管加一滴，按住會連續流出。讓彎月面的最低點正好落在黃色刻度線上，最後要一滴一滴地加。一旦超過，這瓶溶液就報廢了。');
+      this.sync();
     }
+    this.advise();
+  }
+
+  /**
+   * A valve, a bottle or a dropper under the finger: held it keeps going, a short tap is one drop.
+   * @param {string} id @param {string} name @param {() => {x: number, y: number}} at @param {number} dir
+   */
+  valve(id, name, at, dir) {
+    const sc = this.r.scene;
+    const L = this.live;
+    let t0 = 0;
+    const on = {
+      press: () => {
+        if (this.state !== 'running') return;
+        t0 = performance.now();
+        L.held = id;
+        this.idle = 0;
+        this.move(dir);
+      },
+      release: () => {
+        const short = performance.now() - t0 < TAP;
+        L.held = '';
+        this.move(0);
+        if (short) this.nudge(dir);
+      },
+    };
+    if (id === 'tool') return { id, name, at, hit: (/** @type {number} */ x, /** @type {number} */ y) => L.onTool(x, y), ...on };
+    return roundGrip(sc, id, name, at, id === 'tap' ? 34 : 22, on);
+  }
+
+  /** What to do next, said where it is done. */
+  advise() {
+    const L = this.live;
+    if (!L) return;
+    const h = this.h;
+    const mm = Math.abs(h).toFixed(1);
+    const good = Math.abs(h) <= 0.6;
+    L.note = h < -11
+      ? { text: tr('below the mark', '還沒到標線'), tone: 'plain' }
+      : good ? { text: tr('on the mark', '對準標線'), tone: 'good' }
+        : h < 0 ? { text: tr(`${mm} mm below`, `低 ${mm} mm`), tone: 'plain' } : { text: tr(`${mm} mm above`, `高 ${mm} mm`), tone: h > 8 ? 'bad' : 'plain' };
+    if (good && !this.dir) {
+      L.cue = '';
+      return;
+    }
+    if (this.pipette) {
+      const down = h > 0;
+      L.cueOn = down ? 'E' : 'S';
+      L.cue = down ? (h > 3 ? tr('Hold E: let it down', '按住 E 放下來') : tr('Tap E: one drop', '點 E 放一滴')) : h < -3 ? tr('Hold S: draw up', '按住 S 吸上來') : tr('Tap S: a little more', '點 S 再吸一點');
+    } else {
+      const down = h > 0 && this.lower;
+      L.cueOn = down ? 'tap' : 'tool';
+      L.cue = h > 0 && !this.lower ? '' : down ? tr('Press: let some out', '按這裡放掉一些') : h < -4 ? (this.lower ? tr('Hold to pour', '按住倒入') : tr('Hold to run in', '按住流入')) : tr('Tap: one drop', '點一下加一滴');
+    }
+  }
+
+  /** The level drawn in the vessel is the one in the magnifying glass. */
+  sync() {
+    if (this.vessel) this.vessel.s.level = clamp(this.level1 + this.h * this.perMm, 0, 1.15);
+  }
+
+  get pads() {
+    // judged by itself once it is right; close is for the student to decide
+    const d = Math.abs(this.h);
+    return d <= 1.8 && !this.dir ? [{ id: 'ok', label: tr('It is on the mark', '對準刻度了'), run: () => this.judge(), primary: true }] : [];
   }
 
   /** +1 fills, −1 lets liquid out, 0 stops. */
@@ -817,12 +1018,15 @@ export class MeniscusSkill extends Skill {
     if (dir < 0 && !this.lower) return;
     this.dir = dir;
     this.speed = 0;
+    this.idleAt = performance.now();
   }
 
   /** A single drop in (or touched off). */
   nudge(dir) {
     if (this.state !== 'running' || (dir < 0 && !this.lower)) return;
     this.h += dir * 0.35;
+    this.idle = 0;
+    if (this.live && this.live.tool && dir > 0) this.live.tool.drop && this.live.tool.drop();
     sfx('drop');
   }
 
@@ -835,18 +1039,35 @@ export class MeniscusSkill extends Skill {
       loop('trickle', 0.5 + this.speed * 0.5);
     } else loop('trickle', 0);
     this.h = Math.max(this.h0, this.h);
-    if (this.live) {
-      this.live.fill = clamp((this.h - this.h0) / -this.h0);
-      this.live.flow = this.dir < 0 ? 1 : 0;
+    const L = this.live;
+    if (this.pipette) {
+      L.h = this.h;
+      L.fill = clamp((this.h - this.h0) / -this.h0);
+      L.flow = this.dir < 0 ? 1 : 0;
+    } else {
+      L.h = this.h;
+      const in_ = this.dir > 0 && performance.now() - this.idleAt > TAP;
+      L.tool.pressed = this.dir > 0;
+      L.tool.tilt += ((this.dir > 0 ? 0.62 : 0) - L.tool.tilt) * Math.min(1, dt * 12);
+      L.tool.flow = in_ ? 0.25 + this.speed * 0.4 : 0;
+      L.open += ((this.dir < 0 ? 0.35 + this.speed * 0.65 : 0) - L.open) * Math.min(1, dt * 14);
+      this.sync();
     }
+    this.advise();
     if (this.pipette && this.h > 13) {
       this.dir = 0;
+      L.held = '';
       this.finish({ grade: 'bad', actual: tr('into the filler', '吸進安全吸球'), say: tr('You drew the liquid right up into the pipette filler. The filler is now contaminated and has to be cleaned.', '你把溶液一路吸進安全吸球裡了。吸球受到污染，必須清洗。') });
+      return;
     }
     if (!this.lower && this.h > 9) {
       this.dir = 0;
       this.judge();
+      return;
     }
+    // left alone on the mark, it is on the mark
+    this.idle = this.dir ? 0 : this.idle + dt;
+    if (!this.dir && this.idle > 1.3 && Math.abs(this.h) <= 0.6) this.judge();
   }
 
   /** A pipette reports the volume it delivered; a mark that is filled to reports the height above it, in mm. */
@@ -877,11 +1098,16 @@ export class MeniscusSkill extends Skill {
     super.reset();
     this.h = this.h0;
     this.dir = 0;
-    if (this.live) this.live.fill = 0;
+    if (this.pipette) this.live.fill = 0;
+    else this.sync();
+    this.live.held = '';
+    this.advise();
   }
 
   close() {
-    if (this.live) this.live.fill = 1;
+    if (this.pipette && this.live) this.live.fill = 1;
+    if (!this.pipette && this.perfect) this.h = 0;
+    this.sync();
     super.close();
   }
 }
@@ -899,6 +1125,26 @@ export class HeatSkill extends Skill {
     this.heater = runner.scene.item(spec.heater);
     this.flame = !!spec.flame;
     if (this.heater) this.heater.s.on = 0.3;
+    this.hold(liveKnob(runner.scene, spec.heater, {
+      name: this.flame ? tr('Gas tap: turn with the arrow keys', '瓦斯開關：用方向鍵轉動') : tr('Power dial: turn with the arrow keys', '功率旋鈕：用方向鍵轉動'),
+      get: () => this.dial,
+      set: (x) => this.setDial(x),
+      step: 0.04,
+    }));
+    const L = this.live;
+    L.show = runner.itemsOf(st);
+    L.cue = this.flame ? tr('Turn the gas tap', '轉動瓦斯開關') : tr('Turn the dial', '轉動旋鈕');
+    this.benchTip = tr('Turn the knob until the temperature is in the green band, and keep it there. It lags behind the knob, so make small changes and wait.', '轉動旋鈕，把溫度帶進綠色範圍並保持住。溫度的變化比旋鈕慢，所以每次只轉一點，然後等一下。');
+    this.showMeter();
+  }
+
+  showMeter() {
+    if (!this.live) return;
+    const [lo, hi] = this.band;
+    const t = this.temp;
+    const how = t < lo ? tr('too cool', '溫度太低') : t > hi ? tr('too hot', '溫度太高') : tr('in range', '溫度適當');
+    this.live.text = `${this.flame ? tr('Gas', '瓦斯') : tr('Power', '功率')} ${Math.round(this.dial * 100)} %`;
+    this.live.meter = { text: `${how} · ${Math.round(this.p * 100)} %`, frac: t / 1.15, lo: lo / 1.15, hi: hi / 1.15, over: t > hi };
   }
 
   /** Gas tap or power dial, 0–1. */
@@ -911,6 +1157,7 @@ export class HeatSkill extends Skill {
     this.temp += (Math.pow(this.dial, 1.15) * 1.12 - this.temp) * dt * 0.75;
     if (this.heater) this.heater.s.on = 0.22 + this.dial * 0.85;
     const [lo, hi] = this.band;
+    this.showMeter();
     if (this.temp >= lo && this.temp <= hi) this.p = Math.min(1, this.p + dt / 3.2);
     this.over = this.temp > hi + 0.07 ? this.over + dt : 0;
     loop('sizzle', this.temp > hi ? clamp((this.temp - hi) * 6) : 0);

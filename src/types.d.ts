@@ -51,7 +51,7 @@ export interface Experiment {
   tools?: (ToolId | ToolDef)[];
   /** Apparatus on the bench, drawn in this order (later = in front). */
   scene: ItemDef[];
-  /** Sliders shown under the bench (voltage, temperature, volume …). */
+  /** What the student sets by hand (voltage, temperature, volume …): knobs and handles on the apparatus. */
   controls?: ControlDef[];
   /** Molecular view shown when the lab opens. */
   micro?: MicroDef;
@@ -409,12 +409,12 @@ export interface InputAction {
   solution: string;
 }
 
-/** Move a slider (see Experiment.controls) to a value. */
+/** Turn a knob or move a handle (see Experiment.controls) to a value. */
 export interface SetAction {
   type: 'set';
   control: string;
   value: number;
-  /** Absolute tolerance (default: one slider step). */
+  /** Absolute tolerance (default: one step of the control). */
   tolerance?: number;
 }
 
@@ -540,6 +540,15 @@ export interface ControlDef {
   step: number;
   value: number;
   unit?: string;
+  /**
+   * The piece of apparatus it belongs to: a knob is drawn on the bench front under it and turned with a
+   * finger. Without `on` it is a plain slider in the panel.
+   */
+  on?: string;
+  /** Instead of a knob, the handle of `on` itself is dragged; bench units from `min` up to `max`. */
+  travel?: number;
+  /** Other apparatus to keep in the close-up while it is being set (the gauge that answers to it). */
+  with?: string[];
   /** Called on every change. Use api.set() to update the scene (gauge reading, piston position …). */
   apply?: (value: number, api: ControlApi) => void;
 }

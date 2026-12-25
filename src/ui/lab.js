@@ -1,6 +1,6 @@
 // @ts-check
-// The lab screen: procedure on the left, bench and shelf in the middle, particle view and notebook on the right.
-import { $, h, mount } from './dom.js';
+// The lab screen: procedure on the left, bench and shelf in the middle, notebook on the right.
+import { $, h, holdable, mount } from './dom.js';
 import { Scene } from '../engine/scene.js';
 import { Micro } from '../engine/micro.js';
 import { CARRIES, Runner } from '../engine/runner.js';
@@ -12,7 +12,6 @@ import { hazardIcon, hazardName, icon, PPE_IDS, ppeIcon, ppeName, reagentIcon } 
 import { reagentArt, toolArt } from './art.js';
 import { H as BENCH_H, W as BENCH_W } from '../engine/scene.js';
 import { store } from './store.js';
-import { holdable, skillDock, updateSkill } from './skill-ui.js';
 import { FIELD_NAMES, LEVEL_NAMES } from '../registry.js';
 import { tr } from '../lang.js';
 import { setLive } from '../engine/live.js';
@@ -38,6 +37,8 @@ export function openLab(root, exp, opts) {
     /** @type {{text: string, explicit: boolean}[]} */
     hints: [],
     graphSeen: false,
+    /** The camera has closed in on where what is in the hand goes. */
+    aimed: false,
     /** @type {any} */
     toastTimer: 0,
     /** @type {any} */
@@ -62,6 +63,7 @@ export function openLab(root, exp, opts) {
     railTool: h('div.rail.rail-tool', { role: 'group', 'aria-label': tr('Tool rack', '工具架') }),
     hand: h('div.inhand', { hidden: true }),
     guide: h('div.guide', { hidden: true, 'aria-live': 'polite' }),
+    pads: h('div.bench-pads'),
     legend: h('div.legend'),
     caption: h('p.micro-caption'),
     tabs: h('div.tabs', { role: 'tablist' }),
@@ -92,13 +94,11 @@ export function openLab(root, exp, opts) {
     h('aside.proc', null, el.procHead, el.steps),
     h('section.stage', null,
       el.now,
-      h('div.bench-zone', null, mount(el.shelf, el.railChem, h('div.bench-wrap', null, bench, el.benchList, el.obs, el.hand, el.guide, el.toast, el.coach), el.railTool)),
+      h('div.bench-zone', null, mount(el.shelf, el.railChem, h('div.bench-wrap', null, bench, el.benchList, el.obs, el.hand, el.guide, el.pads, el.toast, el.coach), el.railTool)),
       el.dock),
     h('aside.side', null,
-      h('section.micro', null,
-        h('div.panel-title', { html: icon('atom', 15) + `<span>${tr('Particle view', '粒子示意圖')}</span>` }),
-        microCv, el.legend, el.caption),
       h('section.book', null, el.tabs, el.tabBody)));
+  const particles = h('div.micro', null, microCv, el.legend, el.caption);
 
   /* On a phone the bench is worked in landscape; held upright, the screen only asks to be turned. */
   const rotate = h('div.rotate', null,
@@ -162,8 +162,11 @@ export function openLab(root, exp, opts) {
     root.classList.remove('show-proc', 'show-side');
     if (on && name) root.classList.add(`show-${name}`);
     if (on && name === 'side') requestAnimationFrame(() => ui.tab === 'graph' && runner && runner.graph && drawGraph(graphCv, runner.graph));
+    watchParticles();
   }
   bench.addEventListener('pointerdown', () => drawer(''));
+
+  const micro = new Micro(microCv);
 
   /* On a short, wide screen the current step is shown in the top bar. */
   const compact = matchMedia('(orientation: landscape) and (max-height: 540px), (orientation: landscape) and (max-width: 960px)');
@@ -172,6 +175,7 @@ export function openLab(root, exp, opts) {
     if (compact.matches) top.insertBefore(el.now, top.querySelector('.top-actions'));
     else stage.prepend(el.now);
     root.classList.remove('show-proc', 'show-side');
+    watchParticles();
   };
   placeNow();
   compact.addEventListener('change', placeNow);
@@ -184,9 +188,16 @@ export function openLab(root, exp, opts) {
   };
   roomy();
   compact.addEventListener('change', roomy);
-  const micro = new Micro(microCv);
+  // whatever is worked by hand on the bench is the first touch that sound may start from
+  scene.onTouch = unlock;
   /** @type {Runner} */
   let runner;
+
+  /** The particles only move while somebody is looking at them. */
+  function watchParticles() {
+    if (ui.tab === 'particles' && (!compact.matches || root.classList.contains('show-side'))) micro.start();
+    else micro.stop();
+  }
 
   /* ------------------------------------------------------------ boot */
   function boot(at = 0) {
@@ -198,11 +209,16 @@ export function openLab(root, exp, opts) {
         ui.revealed = false;
         ui.drawing = null;
         ui.hints = [];
+        ui.aimed = false;
         disarm();
         clearPulse();
         renderProcedure();
         renderDock();
+        renderPads();
         renderBenchList();
+        // the hands are on the burette and the flask: nothing on the shelves is wanted
+        root.classList.toggle('skilling', !!runner.session && runner.session.kind === 'titrate');
+        if (runner.session && runner.session.kind === 'titrate') explain(runner.session);
       })
       .on('stepdone', (entry) => {
         renderBook();
@@ -221,7 +237,10 @@ export function openLab(root, exp, opts) {
       })
       .on('busy', (b) => {
         root.classList.toggle('busy', b);
+        // from here on the camera follows the work
+        if (b) ui.aimed = false;
         renderGuide();
+        renderPads();
       })
       .on('hint', (hn) => {
         ui.hints.push(hn);
@@ -239,18 +258,22 @@ export function openLab(root, exp, opts) {
         void bench.offsetWidth;
         bench.classList.add('shake');
       })
-      .on('skillopen', () => {
+      .on('skillopen', (s) => {
+        ui.aimed = false;
         disarm();
         clearPulse();
         root.classList.add('skilling');
         renderDock();
-        // on a phone the controls sit below the bench: bring both into view together
-        if (window.matchMedia('(max-width: 860px)').matches) el.dock.scrollIntoView({ block: 'end' });
+        renderPads();
+        renderBenchList();
+        explain(s);
       })
-      .on('skill', (s) => updateSkill(s, el.dock))
+      .on('skill', () => renderPads())
       .on('skillclose', () => {
         root.classList.remove('skilling');
         renderDock();
+        renderPads();
+        renderBenchList();
       })
       .on('drawn', (sk) => {
         // the pipette comes out of the beaker full, and is in the hand again
@@ -267,8 +290,11 @@ export function openLab(root, exp, opts) {
         const to = scene.nameOf(/** @type {any} */ (sk.a).to);
         if (tool && r) setTimeout(() => toast('info', tr(`The ${tool.name.toLowerCase()} holds the ${r.name}. Now click the ${to.toLowerCase()} to run it in.`, zh`${tool.name}吸好${r.name}了。現在點${to}，把它放進去。`)), 1400);
       })
-      .on('titration', () => updateTitration())
-      .on('timing', () => renderDock())
+      .on('titration', () => {
+        renderPads();
+        renderBenchList();
+      })
+      .on('timing', () => renderPads())
       .on('controls', () => updateControls())
       .on('attempt', () => renderDock())
       .on('done', (res) => {
@@ -292,7 +318,7 @@ export function openLab(root, exp, opts) {
     scene.ambient = true;
     runner.start(at);
     scene.start();
-    micro.start();
+    watchParticles();
     renderShelf();
     renderScore();
     renderTabs();
@@ -340,8 +366,7 @@ export function openLab(root, exp, opts) {
   /** Stop whatever the student is holding (leaving, restarting). */
   function endSession() {
     const s = /** @type {any} */ (runner && runner.session);
-    if (s && s.skill) s.close();
-    if (s && s.flow) s.flow(0);
+    if (s && s.close) s.close();
     hush();
   }
 
@@ -473,12 +498,23 @@ export function openLab(root, exp, opts) {
     el.obs.classList.remove('show');
   }, true);
 
-  function toast(kind, text) {
+  function toast(kind, text, ms = kind === 'bad' ? 2600 : 2000) {
     el.toast.className = `toast show ${kind}`;
     el.toast.innerHTML = rich(text);
     clearTimeout(ui.toastTimer);
     // short: it lies over the bottom of the bench, where the next thing to pick up often is
-    ui.toastTimer = setTimeout(() => el.toast.classList.remove('show'), kind === 'bad' ? 2600 : 2000);
+    ui.toastTimer = setTimeout(() => el.toast.classList.remove('show'), ms);
+  }
+
+  /**
+   * How something is worked stands under the bench. A phone has no room for that: there it is said once for
+   * each kind of operation, over the bench, until the bench is touched. (The hint button says it again.)
+   * @param {any} s a skill or a titration
+   */
+  function explain(s) {
+    const kind = [s.kind, s.how, s.pipette && 'pipette', s.lower && 'tap', s.drops && 'drops'].filter(Boolean).join('-');
+    if (!s.benchTip || !compact.matches || !store.first(kind)) return;
+    toast('info', s.benchTip, 7000);
   }
 
   function showObservation(entry) {
@@ -552,31 +588,90 @@ export function openLab(root, exp, opts) {
   }
 
   /**
-   * Keyboard route to the bench: one button per piece of apparatus, visible only while it has focus.
+   * Keyboard route to the bench: one button for everything that can be taken hold of (held with the space
+   * bar, turned with the arrow keys) and one per piece of apparatus, visible only while they have focus.
    * Choose a chemical or tool on the shelf, then an item here. Choosing glassware first picks it up
    * (choose where it goes next); choosing the same item twice operates it.
    */
   function renderBenchList() {
-    const ids = [...scene.items.values()].filter((it) => it.kind.role !== 'link' && it.s.visible >= 0.5).map((it) => it.id);
-    mount(el.benchList, ids.map((id) =>
-      h('button', {
-        type: 'button',
-        onclick: () => {
+    const busy = !!(runner.session && runner.session.skill);
+    const ids = busy ? [] : [...scene.items.values()].filter((it) => it.kind.role !== 'link' && it.s.visible >= 0.5).map((it) => it.id);
+    const grips = scene.grips;
+    const key = [...grips.map((q) => q.id), '', ...ids].join('|') + runner.index;
+    if (key === benchKey) return;
+    benchKey = key;
+    mount(el.benchList,
+      grips.map((q) => {
+        const press = () => {
           unlock();
-          if (ui.armed) {
-            const arm = ui.armed;
-            disarm();
-            if (arm.kind === 'item') runner.perform(arm.id === id ? { type: 'tap', item: id } : { type: 'drag', item: arm.id, to: id });
-            else if (arm.kind === 'add') deliver(arm.id, id, 'bottle');
-            else if (arm.load) deliver(arm.load, id, runner.tools.get(arm.id)?.icon || '');
-            else runner.perform({ type: 'use', tool: arm.id, on: id });
-          } else if (scene.item(id)?.kind.movable) {
-            ui.armed = { kind: 'item', id };
-            toast('info', tr(`Holding the ${scene.nameOf(id).toLowerCase()}. Choose where it goes, or choose it again to operate it.`, zh`已拿起${scene.nameOf(id)}。選擇要把它放到哪裡，或再選一次來操作它。`));
-          } else runner.perform({ type: 'tap', item: id });
-        },
-      }, scene.nameOf(id))));
+          if (q.key) q.key();
+          else q.press();
+        };
+        return h('button.grip', { type: 'button', ...holdable(press, () => !q.key && q.release && q.release(), q.nudge ? (by) => q.nudge && q.nudge(by) : undefined) }, q.name);
+      }),
+      ids.map((id) =>
+        h('button', {
+          type: 'button',
+          onclick: () => {
+            unlock();
+            if (ui.armed) {
+              const arm = ui.armed;
+              disarm();
+              if (arm.kind === 'item') runner.perform(arm.id === id ? { type: 'tap', item: id } : { type: 'drag', item: arm.id, to: id });
+              else if (arm.kind === 'add') deliver(arm.id, id, 'bottle');
+              else if (arm.load) deliver(arm.load, id, runner.tools.get(arm.id)?.icon || '');
+              else runner.perform({ type: 'use', tool: arm.id, on: id });
+            } else if (scene.item(id)?.kind.movable) {
+              ui.armed = { kind: 'item', id };
+              toast('info', tr(`Holding the ${scene.nameOf(id).toLowerCase()}. Choose where it goes, or choose it again to operate it.`, zh`已拿起${scene.nameOf(id)}。選擇要把它放到哪裡，或再選一次來操作它。`));
+            } else runner.perform({ type: 'tap', item: id });
+          },
+        }, scene.nameOf(id))));
   }
+  let benchKey = '';
+
+  /* ------------------------------------------------------------ the corner of the bench */
+  /** What is decided rather than done by hand: a result to record, a wait to start, the stopwatch. */
+  function renderPads() {
+    /** @type {{id: string, label: string, run: () => void, primary?: boolean}[]} */
+    let list = [];
+    const s = /** @type {any} */ (runner.session);
+    const a = /** @type {any} */ (runner.done || !runner.step ? {} : runner.step.action);
+    const timing = !runner.done && s && s.kind === 'timing' ? s : null;
+    if (runner.done) list = [];
+    else if (s && s.pads) list = s.pads;
+    else if (a.type === 'wait' && !runner.busy) list = [{ id: 'wait', label: a.label, run: () => runner.doWait(), primary: true }];
+    const key = timing ? `watch:${timing.state}:${runner.index}` : list.map((p) => `${p.id}:${p.label}`).join('|');
+    if (key === padKey) return;
+    padKey = key;
+    if (timing) {
+      const { state } = timing;
+      const auto = !!a.auto;
+      const label = state === 'idle' ? (auto ? tr('Start logging', '開始記錄') : tr('Start', '開始')) : state === 'done' ? tr('Recorded', '已記錄') : auto ? tr('Logging…', '記錄中…') : tr('Stop', '停止');
+      const hidden = ui.mode === 'exam' && !ui.revealed;
+      mount(el.pads,
+        hidden ? null : h('p.pad-note', { html: rich(a.prompt) }),
+        h(`button.watch.${state}`, {
+          type: 'button', disabled: state === 'done' || (state === 'running' && auto),
+          // the moment counts: it goes on touch, not when the finger lifts
+          ...holdable(() => {
+            unlock();
+            if (state === 'idle') timing.start();
+            else timing.stop();
+          }),
+        }, h('strong', { id: 'stopwatch' }, fmtClock(timing.sim)), h('span', null, label)));
+      tickClock(timing);
+      return;
+    }
+    mount(el.pads, list.map((p) => h(`button.pad${p.primary ? '.primary' : ''}`, {
+      type: 'button', dataset: { pad: p.id }, html: (p.id === 'wait' ? icon('clock', 18) : '') + `<span>${rich(p.label)}</span>`,
+      onclick: () => {
+        unlock();
+        p.run();
+      },
+    })));
+  }
+  let padKey = '';
 
   /**
    * Put a reagent into a piece of apparatus with whatever it was taken in. The right reagent in the right
@@ -658,12 +753,25 @@ export function openLab(root, exp, opts) {
     if (ui.follow) mount(ui.follow, h('span.chip-art', { html: art }));
   }
 
+  /**
+   * With the right thing in the hand, the camera closes in on where it goes, so that there is something to aim
+   * at on a small screen. Putting it back shows the whole bench again.
+   * @param {boolean} on
+   */
+  function aim(on) {
+    if (on === ui.aimed) return;
+    ui.aimed = on;
+    runner.look(on ? runner.itemsOf(runner.step, true) : null);
+  }
+
   /** Under the bench picture: the moves that make up adding a reagent, and which one comes next. */
   function renderGuide() {
     const a = /** @type {any} */ (runner && !runner.done && exp.steps[runner.index] ? exp.steps[runner.index].action : null);
-    const show = !!a && a.type === 'add' && !(ui.mode === 'exam' && !ui.revealed) && !runner.session && !runner.busy;
+    const told = !!a && !(ui.mode === 'exam' && !ui.revealed) && !runner.session && !runner.busy;
+    const show = told && a.type === 'add';
     el.guide.hidden = !show;
     ui.next = '';
+    if (runner && !show) aim(told && a.type === 'use' && !!ui.armed && ui.armed.kind === 'use' && ui.armed.id === a.tool);
     // over the bench on a phone, where there is nothing else; with the advice under the bench otherwise
     const wrap = /** @type {HTMLElement} */ (el.toast.parentElement);
     if (compact.matches) {
@@ -684,6 +792,7 @@ export function openLab(root, exp, opts) {
         tr(`Click the ${to.toLowerCase()}`, zh`點${to}`)]
       : [tr(`Take the ${rn} bottle`, zh`拿${rn}的瓶子`), tr(`Click the ${to.toLowerCase()}`, zh`點${to}`)];
     mount(el.guide, parts.map((p, i) => h('span', { class: i < at ? 'done' : i === at ? 'on' : '' }, h('b', null, String(i + 1)), p)));
+    aim(at === parts.length - 1);
     // the thing the next move is about is scrolled into view on its shelf
     const next = t ? (at === 0 ? t.id : at === 1 ? a.reagent : '') : at === 0 ? a.reagent : '';
     ui.next = next;
@@ -805,6 +914,9 @@ export function openLab(root, exp, opts) {
     measure: tr('Click an instrument on the bench to take its reading.', '點一下實驗桌上的儀器，讀取讀數。'),
     pour: tr('Drag one piece of glassware onto another to pour its contents in.', '把一件玻璃器材拖到另一件上，把裡面的東西倒進去。'),
     place: tr('Drag a piece of apparatus onto the place it should go.', '把器材拖到它該放的位置。'),
+    wait: tr('Press the clock at the corner of the bench. The wait is compressed to a couple of seconds.', '按實驗桌角落的時鐘。等待的時間會壓縮成幾秒鐘。'),
+    set: tr('Turn the knob or move the handle on the apparatus itself.', '直接轉動器材上的旋鈕，或拉動它的把手。'),
+    timing: tr('Press the stopwatch at the corner of the bench to start it, and again to stop it.', '按實驗桌角落的碼錶開始計時，再按一次停止。'),
   };
 
   /**
@@ -836,8 +948,9 @@ export function openLab(root, exp, opts) {
       key('clear', tr('Clear', '清除'), '.small'));
   }
 
+  /** Sliders, for what has no knob of its own on the bench. */
   function controlsRow() {
-    const defs = exp.controls || [];
+    const defs = (exp.controls || []).filter((c) => !c.on);
     if (!defs.length) return null;
     return h('div.controls', null, defs.map((c) => {
       const out = h('output', { for: `ctl-${c.id}` }, `${runner.controls[c.id]}${c.unit ? ' ' + c.unit : ''}`);
@@ -882,25 +995,15 @@ export function openLab(root, exp, opts) {
     const st = runner.step;
     const a = st.action;
     const hidden = ui.mode === 'exam' && !ui.revealed;
-    if (runner.session && runner.session.skill && runner.session.onBench) {
-      // worked by pressing the dropper on the bench: no panel, the bench keeps its room
+    if (runner.session && runner.session.benchTip) {
+      // worked by hand on the drawing: no panel, the bench keeps its room
       mount(el.dock, h('p.tip', null, runner.session.benchTip));
-      return;
-    }
-    if (runner.session && runner.session.skill) {
-      mount(el.dock, skillDock(runner.session));
-      updateSkill(runner.session, el.dock);
       return;
     }
     const parts = [];
     const ctr = controlsRow();
     if (ctr) parts.push(ctr);
     switch (a.type) {
-      case 'wait':
-        parts.push(h('div.dock-row', null,
-          h('button.btn.primary', { type: 'button', html: icon('clock', 16) + `<span>${a.label}</span>`, onclick: () => { unlock(); runner.doWait(); } }),
-          h('p.tip', null, tr('Time-lapse: the wait is compressed to a couple of seconds.', '縮時：等待的時間會壓縮成幾秒鐘。'))));
-        break;
       case 'choose':
         parts.push(h('div.question', null,
           h('p.q-prompt', { html: rich(a.prompt) }),
@@ -926,55 +1029,11 @@ export function openLab(root, exp, opts) {
           touch ? keypad(input) : null));
         break;
       }
-      case 'set': {
-        const c = (exp.controls || []).find((x) => x.id === a.control);
-        parts.push(h('p.tip', null, hidden
-          ? tr('Use the sliders.', '使用滑桿。')
-          : tr(`Use the slider: set ${c ? c.label.toLowerCase() : a.control} to ${a.value}${c && c.unit ? ' ' + c.unit : ''}.`, zh`使用滑桿：把${c ? c.label : a.control}調到 ${a.value}${c && c.unit ? ' ' + c.unit : ''}。`)));
-        break;
-      }
-      case 'titrate': {
-        const s = /** @type {any} */ (runner.session);
-        const hold = (rate) => holdable(() => s.flow(rate), () => s.flow(0));
-        const overshot = s.state === 'overshot';
-        parts.push(h('div.titrate', null,
-          h('div.readouts', null,
-            h('div.readout', null, h('span', null, tr('Burette reading', '滴定管讀數')), h('strong', { id: 'tr-reading' }, '0.00 mL')),
-            h('div.readout', null, h('span', null, tr('Delivered', '已滴入體積')), h('strong', { id: 'tr-delivered' }, '0.00 mL')),
-            s.y && a.meter ? h('div.readout', null, h('span', null, scene.nameOf(a.meter)), h('strong', { id: 'tr-y' }, '–')) : null),
-          overshot
-            ? h('div.dock-row', null,
-                h('button.btn.primary', { type: 'button', onclick: () => { s.reset(); renderDock(); } }, tr('Refill and repeat', '重新裝滿再做一次')),
-                h('button.btn.ghost', { type: 'button', onclick: () => s.accept() }, tr('Keep this result', '保留這次結果')))
-            : h('div.dock-row', null,
-                h('button.btn.tap', { type: 'button', title: tr('Hold to run titrant in quickly', '按住不放，快速加入滴定液'), ...hold(2.6) }, tr('Hold: fast', '按住：快速')),
-                h('button.btn.tap', { type: 'button', title: tr('Hold to run titrant in slowly', '按住不放，慢慢加入滴定液'), ...hold(0.45) }, tr('Hold: slow', '按住：慢速')),
-                h('button.btn.tap', { type: 'button', onclick: () => { unlock(); s.drop(); } }, tr('One drop', '加一滴')),
-                h('button.btn.ghost.swirl', { type: 'button', id: 'tr-swirl', title: tr('Swirl the flask (S)', '搖晃錐形瓶（S）'), onclick: () => { unlock(); s.swirl(); } }, tr('Swirl', '搖晃')),
-                s.mode === 'volume' ? null : h('button.btn.primary', { type: 'button', onclick: () => { s.judge(); if (s.state === 'overshot') renderDock(); } }, s.mode === 'fraction' ? tr('Stop here', '停在這裡') : tr('Record endpoint', '記錄終點'))),
-          s.needSwirl && !overshot && !hidden ? h('p.tip', null, tr('Swirl as you add: the Swirl button, the S key, or a click on the flask. A flask left standing does not show its true colour.', '邊加邊搖：按「搖晃」、按 S 鍵，或直接點錐形瓶。放著不搖的錐形瓶，顯示的不是真正的顏色。')) : null));
-        break;
-      }
-      case 'timing': {
-        const s = /** @type {any} */ (runner.session);
-        const clock = h('strong.stopwatch', { id: 'stopwatch' }, fmtClock(s.sim));
-        parts.push(h('div.timing', null,
-          clock,
-          s.state === 'idle'
-            ? h('button.btn.primary', { type: 'button', html: icon('play', 14) + `<span>${a.auto ? tr('Start logging', '開始記錄') : tr('Start the stopwatch', '開始計時')}</span>`, onclick: () => { unlock(); s.start(); } })
-            : s.state === 'running' && !a.auto
-              ? h('button.btn.primary.stop', { type: 'button', html: icon('stop', 14) + `<span>${tr('Stop', '停止')}</span>`, onclick: () => s.stop() })
-              : h('span.tip', null, s.state === 'running' ? tr('Logging…', '記錄中…') : tr('Recorded.', '已記錄。')),
-          h('p.tip', { html: hidden ? '' : rich(a.prompt) })));
-        tickClock(s);
-        break;
-      }
       default:
         // in exam mode the tip must not give away what kind of step comes next
         parts.push(h('p.tip', null, ui.mode === 'exam' && !ui.revealed ? tr('Exam mode: carry out the next step on the bench from memory.', '測驗模式：憑記憶在實驗桌上做出下一個步驟。') : TIPS[a.type] || ''));
     }
     mount(el.dock, parts);
-    if (a.type === 'titrate') updateTitration();
     if (a.type === 'input') $('#answer-input', el.dock)?.focus({ preventScroll: true });
   }
 
@@ -988,29 +1047,12 @@ export function openLab(root, exp, opts) {
   function tickClock(s) {
     cancelAnimationFrame(clockRaf);
     const loop = () => {
-      const node = $('#stopwatch', el.dock);
+      const node = $('#stopwatch', el.pads);
       if (!node || runner.session !== s) return;
       node.textContent = fmtClock(Math.max(0, s.sim));
       if (s.state === 'running') clockRaf = requestAnimationFrame(loop);
     };
     loop();
-  }
-
-  function updateTitration() {
-    const s = /** @type {any} */ (runner.session);
-    if (!s || s.kind !== 'titrate') return;
-    const r = $('#tr-reading', el.dock);
-    if (r) r.textContent = `${s.reading.toFixed(2)} mL`;
-    const d = $('#tr-delivered', el.dock);
-    if (d) d.textContent = `${s.v.toFixed(2)} mL`;
-    // the button asks for a swirl while titrant is sitting unmixed in the flask
-    const sw = $('#tr-swirl', el.dock);
-    if (sw) sw.classList.toggle('need', !!s.unmixed);
-    const y = $('#tr-y', el.dock);
-    if (y && s.y) {
-      const it = scene.item(s.a.meter);
-      y.textContent = `${s.y(s.v).toFixed(2)}${it && it.s.unit ? ' ' + it.s.unit : ''}`;
-    }
   }
 
   /* ------------------------------------------------------------ particle view legend */
@@ -1027,10 +1069,14 @@ export function openLab(root, exp, opts) {
 
   /* ------------------------------------------------------------ notebook */
   const TABS = [['notebook', tr('Notebook', '筆記')], ['data', tr('Data', '數據')], ['graph', tr('Graph', '圖表')], ['theory', tr('Theory', '原理')]];
+  // what the particles are doing is there for whoever wants to look, and out of the way otherwise
+  const hasParticles = !!exp.micro || exp.steps.some((st) => st.micro);
+  if (hasParticles) TABS.push(['particles', tr('Particles', '粒子')]);
 
   function renderTabs() {
     mount(el.tabs, TABS.map(([id, label]) =>
       h('button', { type: 'button', role: 'tab', 'aria-selected': String(ui.tab === id), class: ui.tab === id ? 'on' : '', onclick: () => { ui.tab = id; renderTabs(); renderBook(); } }, label)));
+    watchParticles();
   }
 
   function renderBook() {
@@ -1057,6 +1103,8 @@ export function openLab(root, exp, opts) {
         mount(body, graphCv);
         requestAnimationFrame(() => drawGraph(graphCv, runner.graph));
       } else mount(body, h('p.empty', null, tr('A graph appears here when the experiment produces plotted data.', '實驗得到可以作圖的數據時，圖表會顯示在這裡。')));
+    } else if (ui.tab === 'particles') {
+      if (particles.parentElement !== body) mount(body, particles);
     } else {
       mount(body, h('div.theory', null,
         h('h4', null, tr('Aim', '實驗目的')), h('p', { html: rich(exp.objective) }),
@@ -1085,9 +1133,10 @@ export function openLab(root, exp, opts) {
         h('ul', null,
           tip('drop', tr('Add a chemical or use a tool', '加入藥品或使用工具'), tr('Drag it from the shelf onto the apparatus. Or click it, then click the apparatus.', '把它從架上拖到器材上。也可以先點它，再點器材。')),
           tip('hand', tr('Work the apparatus', '操作器材'), tr('Click taps, burners, balances and meters. Drag glassware to move it or to pour from it.', '活栓、本生燈、天平和儀表，點一下就能操作。玻璃器材可以拖曳：移到別處，或把裡面的東西倒出來。')),
-          tip('star', tr('Your hands do the work', '親手操作'), tr('Pouring, dropping, weighing, stirring and heating are controlled by you and graded: pour too fast and it splashes, add too much and the sample is spoiled. In a titration, swirl the flask as you add. The hand button at the top switches this off.', '倒液、滴加、秤量、攪拌和加熱都由你控制，並且計入評分：倒太快會濺出來，加太多樣品就報廢。滴定時要邊加邊搖晃錐形瓶。頂端的手形按鈕可以關閉這個模式。')),
+          tip('star', tr('Your hands do the work', '親手操作'), tr('A bottle, a dropper, a burette tap, a gas knob: press, hold, drag or turn it right on the picture. It is graded: pour too fast and it splashes, add too much and the sample is spoiled. The hand button at the top switches this off.', '瓶子、滴管、滴定管活栓、瓦斯旋鈕，都直接在畫面上按、按住、拖曳或轉動。操作會計入評分：倒太快會濺出來，加太多樣品就報廢。頂端的手形按鈕可以關閉這個模式。')),
+          tip('eye', tr('Look closer', '看近一點'), tr('The view closes in on whatever you are working on. Spread two fingers (or turn the wheel) to zoom in yourself, drag the empty bench to move around, and double-tap it to see everything again.', '操作哪個器材，畫面就會拉近到那裡。也可以自己用兩指張開（或轉動滑鼠滾輪）放大，拖曳空白處移動畫面，在空白處點兩下回到全景。')),
           tip('bulb', tr('Stuck?', '卡住了嗎？'), tr('Ask for a hint: a pink ring shows where to look. Hints cost a few marks, mistakes cost more.', '可以要提示：粉紅色的框線會標出該看的地方。用提示會扣幾分，做錯扣得更多。')),
-          tip('atom', tr('Watch the particles', '觀察粒子'), tr('The particle view shows what the atoms and ions are doing at each step.', '粒子示意圖會顯示每個步驟中，原子和離子發生了什麼變化。'))),
+          hasParticles ? tip('atom', tr('See the particles', '看看粒子'), tr('Open the Particles tab in the notebook to see what the atoms and ions are doing in the current step.', '打開筆記本裡的「粒子」分頁，可以看到目前這個步驟中，原子和離子發生了什麼變化。')) : null),
         h('button.btn.primary', { type: 'button', onclick: close }, tr('Got it', '知道了'))));
     el.coach.hidden = false;
     /** @type {HTMLElement | null} */ ($('button', el.coach))?.focus();

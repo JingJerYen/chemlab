@@ -29,6 +29,7 @@ const sub = (over) => Object.assign(Object.create(S0), over);
  * @property {(it: any) => {x: number, y: number, w: number}} [mouth]
  * @property {(it: any, child: any, how: string) => {x: number, y: number}} [slot]
  * @property {(it: any, name: string) => {x: number, y: number, dir?: string} | null} [port]
+ * @property {(it: any) => {x: number, y: number}} [handle] where a hand takes hold of it to move it (in its own coordinates)
  */
 
 /** @type {Record<string, Kind>} */
@@ -920,17 +921,20 @@ KINDS.burette = {
       g.stroke();
       if (major) g.fillText(String(Math.round(m)), 10, y);
     }
-    // tap
+    // tap (while a hand is on it, a larger one is drawn over it: see handson.js)
     const open = s.flow > 0.02;
-    g.fillStyle = '#d7e2ea';
-    rr(g, -8, z1 + 15, 16, 8, 3);
-    g.fill();
-    g.fillStyle = open ? '#58d68d' : '#e36a5c';
-    if (open) rr(g, 8, z1 + 9, 5, 20, 2);
-    else rr(g, 8, z1 + 17, 18, 4.5, 2);
-    g.fill();
+    if (it.worked !== 'tap') {
+      g.fillStyle = '#d7e2ea';
+      rr(g, -8, z1 + 15, 16, 8, 3);
+      g.fill();
+      g.fillStyle = open ? '#58d68d' : '#e36a5c';
+      if (open) rr(g, 8, z1 + 9, 5, 20, 2);
+      else rr(g, 8, z1 + 17, 18, 4.5, 2);
+      g.fill();
+    }
     drops(g, it, 0, z1 + 32, 116, s.color, t);
-    if (s.level > 0.001 && it.props.readout !== false) tag(g, -14, yLiq, `${((1 - s.level) * cap).toFixed(2)} mL`, { align: 'right', size: 11 });
+    // the reading, unless a magnifying glass is showing it
+    if (s.level > 0.001 && it.props.readout !== false && !it.worked) tag(g, -14, yLiq, `${((1 - s.level) * cap).toFixed(2)} mL`, { align: 'right', size: 11 });
   },
   update(it, dt) {
     updateDrops(it, dt, it.s.flow, 116);
@@ -1743,6 +1747,8 @@ KINDS.gasCollect = {
 
 KINDS.piston = {
   name: tr('gas cylinder with piston', '附活塞的汽缸'), w: 150, h: 300, role: 'assembly', defaults: { plunger: 0.6, temp: 21, gasColor: 'rgba(160,220,255,0.9)' },
+  /** The plate on top of the piston rod: where a hand pushes it down or pulls it up. */
+  handle: (it) => ({ x: 0, y: -24 - (34 + clamp(it.s.plunger, 0, 1) * 190) - 63 }),
   draw(g, it, t) {
     const s = it.s;
     const floor = -24;
