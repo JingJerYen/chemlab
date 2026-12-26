@@ -416,7 +416,43 @@ strong, b { font-weight: 600; }
 .options { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; }
 .btn.option { justify-content: flex-start; text-align: left; font-weight: 400; padding: 8px 10px; }
 .btn.option b { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 5px; background: var(--surface-2); font: 600 12px/1 var(--f-mono); }
-.btn.option.wrong { border-color: var(--bad); background: var(--bad-soft); opacity: 0.7; text-decoration: line-through; }
+.answer { display: grid; gap: 5px; min-width: 0; align-content: start; }
+.answer .btn.option { width: 100%; }
+.btn.option:disabled { opacity: 1; cursor: default; }
+.btn.option.wrong { border-color: var(--bad); background: var(--bad-soft); box-shadow: inset 0 0 0 1px var(--bad); }
+.btn.option.right { border-color: var(--ok); background: var(--ok-soft); box-shadow: inset 0 0 0 1px var(--ok); font-weight: 600; }
+.btn.option.shown { border-color: var(--warn); background: var(--warn-soft); box-shadow: inset 0 0 0 1px var(--warn); }
+.btn.option.wrong b { background: var(--bad); color: var(--surface); }
+.btn.option.right b { background: var(--ok); color: var(--surface); }
+.btn.option.shown b { background: var(--warn); color: var(--surface); }
+/* right or wrong is said in words and with a mark as well: not everybody can tell the two colours apart */
+.said { padding: 7px 10px; border-radius: 8px; font-size: 13.5px; line-height: 1.45; }
+.said em { display: inline-block; font: 600 12px/1.5 var(--f-mono); padding: 0 5px; border-radius: 5px; background: var(--surface); }
+.said.wrong { background: var(--bad); color: var(--surface); }
+.said.wrong em { color: var(--bad); }
+.said.note { background: var(--surface-2); color: var(--ink-2); }
+.said.note strong, .said.note em { display: none; }
+.said.right, .said.shown { --tone: var(--ok); padding: 0; overflow: hidden; background: var(--ok-soft); }
+.said.shown { --tone: var(--warn); background: var(--warn-soft); }
+.said-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 42px; padding: 5px 6px 5px 12px; background: var(--tone); color: var(--surface); font-size: 15px; }
+.said-head + p { padding: 8px 12px 10px; }
+/* the button fills up while the reason is there to be read, and then goes on by itself */
+.go-on { min-height: 34px; padding: 4px 16px; border: 0; border-radius: 7px; color: var(--tone); font: 600 14px/1 var(--f-body); cursor: pointer; background: linear-gradient(var(--surface) 0 0) no-repeat 0 0 / 100% 100%, color-mix(in srgb, var(--surface) 72%, var(--tone)); animation: fill 6s linear both; }
+.go-on:disabled { visibility: hidden; }
+.go-on:focus-visible { outline: 2px solid var(--surface); outline-offset: 2px; }
+@keyframes fill { from { background-size: 0 100%, auto; } }
+.answer .said.wrong, .answer-row + .said.wrong, .answer-box.wrong { animation: shake 0.35s; }
+.answer .said.right, .answer-row + .said.right { animation: arrive 0.3s ease-out; }
+.question .answer-row + .said { margin-top: 8px; }
+@keyframes arrive { from { transform: scale(0.94); opacity: 0; } }
+.answer-box { position: relative; display: inline-block; }
+.answer-box i { position: absolute; right: 9px; top: 0; bottom: 0; display: none; align-items: center; pointer-events: none; }
+.answer-box.wrong i, .answer-box.right i { display: flex; }
+.answer-box.wrong i { color: var(--bad); }
+.answer-box.right i { color: var(--ok); }
+.answer-row .answer-box.wrong input { border-color: var(--bad); background: var(--bad-soft); color: var(--bad); outline: 2px solid var(--bad); outline-offset: -1px; padding-right: 30px; }
+.answer-row .answer-box.right input { border-color: var(--ok); background: var(--ok-soft); color: var(--ok); outline: 2px solid var(--ok); outline-offset: -1px; padding-right: 30px; }
+.answer-row .answer-box.shown input { border-color: var(--warn); background: var(--warn-soft); outline: 2px solid var(--warn); outline-offset: -1px; }
 .answer-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .answer-row input { width: 150px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); font-family: var(--f-mono); }
 .answer-row input:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: var(--accent); }
@@ -766,6 +802,12 @@ table.data { width: 100%; border-collapse: collapse; font-size: 13.5px; backgrou
   .guide span { font-size: 11px; padding: 2px 7px 2px 2px; }
   .guide b { width: 16px; height: 16px; }
   .dock.big .options { grid-template-columns: minmax(0, 1fr); }
+  /* number, unit and button on one line, so that the keys stay in sight */
+  .dock.big .answer-row { gap: 6px; }
+  .dock.big .answer-box { flex: 1 1 104px; max-width: 170px; }
+  .dock.big .answer-row input { width: 100%; }
+  .dock.big .answer-row .unit { font-size: 13px; }
+  .dock.big .answer-row .btn { padding: 8px 11px; white-space: nowrap; }
   .dock.big .options > * { min-width: 0; overflow-wrap: anywhere; }
   .dock.big .chem { white-space: normal; }
   .obs { font-size: 12.5px; max-height: 70%; overflow: hidden; }

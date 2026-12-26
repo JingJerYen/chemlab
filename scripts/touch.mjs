@@ -93,7 +93,19 @@ check('indicator added by tapping', (await state()).index === 3);
 
 // 3. multiple choice by tap
 const right = await page.evaluate(() => /** @type {any} */ (window).chemlab.screen.runner.step.action.answer);
+await page.locator('.options button').nth(right === 1 ? 2 : 1).tap();
+await page.waitForTimeout(200);
+{
+  const v = await hand.verdict();
+  check('a wrong answer turns red, with the reason in sight', v.answer === 'red' && v.said === 'red' && v.seen && !v.again, JSON.stringify(v));
+}
 await page.locator('.options button').nth(right).tap();
+await page.waitForTimeout(200);
+{
+  const v = await hand.verdict();
+  check('a right answer turns green, with the reason in sight', v.answer === 'green' && v.said === 'green' && v.seen, JSON.stringify(v));
+}
+// nobody presses the button: it goes on by itself
 await settle(4);
 check('answer a question by tapping', (await state()).index === 4);
 
@@ -123,10 +135,21 @@ check('answer a question by tapping', (await state()).index === 4);
   const seen = await page.evaluate(() => { const d = document.querySelector('.dock').getBoundingClientRect(); const k = [...document.querySelectorAll('.keypad .key')].map((x) => x.getBoundingClientRect()); return k.every((r) => r.bottom <= innerHeight && r.right <= innerWidth && r.width >= 40 && r.height >= 36) && d.height <= innerHeight; });
   check('all the keys are on the screen and large enough for a finger', seen);
   const want = await page.evaluate(() => { const r = /** @type {any} */ (window).chemlab.screen.runner; return r.expected(r.step.action).toFixed(4); });
+  for (const c of '777') await key(c);
+  await page.locator('.dock button[type=submit]').tap();
+  await page.waitForTimeout(450);
+  const no = await hand.verdict();
+  const keys = await page.evaluate(() => [...document.querySelectorAll('.keypad .key')].every((x) => x.getBoundingClientRect().bottom <= innerHeight));
+  check('a wrong number turns red, and the keys are still on the screen', no.answer === 'red' && no.said === 'red' && no.seen && keys, JSON.stringify({ ...no, keys }));
+  // the first digit begins a new number
   for (const c of `${want}7`) await key(c);
   await key('⌫');
   check('the keys type a number', (await input.inputValue()) === want, await input.inputValue());
   await page.locator('.dock button[type=submit]').tap();
+  await page.waitForTimeout(300);
+  const yes = await hand.verdict();
+  check('the right number turns green, with the working', yes.answer === 'green' && yes.said === 'green' && yes.seen, JSON.stringify(yes));
+  await page.locator('.go-on').tap();
   await page.waitForSelector('.sheet.results', { timeout: 12000 });
   check('and it is accepted', (await state()).done);
   await page.locator('.sheet.results button', { hasText: 'Review the bench' }).tap();

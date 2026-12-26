@@ -222,14 +222,16 @@ part('a newer version', async (check) => {
   check('one press goes over to it, and the old one is gone', (await madeFor(page)) === 'second + second' && names.join() === `chemlab-${second.version}` && (await page.locator('.update-banner').isHidden()), names.join());
 
   net.dir = half.dir;
+  // (it can be turned down within milliseconds: the page listens for it from the start, and does not look now and then)
+  await page.addInitScript(() => {
+    navigator.serviceWorker.getRegistration().then((r) => r && r.addEventListener('updatefound', () => {
+      /** @type {any} */ (window).tried = r.installing;
+    }));
+  });
   await page.reload();
   await page.waitForSelector('.card');
   // (the browser looks for a new version some seconds after a page has opened)
-  await until(page, async () => {
-    const r = /** @type {any} */ (await navigator.serviceWorker.getRegistration());
-    if (r.installing) /** @type {any} */ (window).tried = r.installing;
-    return /** @type {any} */ (window).tried?.state === 'redundant';
-  });
+  await until(page, () => /** @type {any} */ (window).tried?.state === 'redundant');
   const quiet = await page.locator('.update-banner').isHidden();
   net.dead = true;
   await page.close();

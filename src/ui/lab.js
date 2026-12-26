@@ -36,6 +36,18 @@ export function openLab(root, exp, opts) {
     follow: null,
     tab: 'notebook',
     revealed: false,
+    /**
+     * What came of the last answer: right (true), wrong (false), shown on request (null), or not an answer at all
+     * (undefined). `i` is the option it is about, or the number.
+     * `stay`: how long it is there to be read, in seconds.
+     * @type {{ok: boolean | null | undefined, i: any, text?: string, cost?: number, stay?: number} | null}
+     */
+    verdict: null,
+    /** Options that turned out to be wrong. @type {Set<number>} */
+    tried: new Set(),
+    /** The number in the answer field, and whether it has been changed since it was marked wrong. */
+    typed: '',
+    retyped: false,
     /** @type {{text: string, explicit: boolean}[]} */
     hints: [],
     graphSeen: false,
@@ -240,6 +252,10 @@ export function openLab(root, exp, opts) {
     runner
       .on('step', () => {
         ui.revealed = false;
+        ui.verdict = null;
+        ui.tried.clear();
+        ui.typed = '';
+        ui.retyped = false;
         ui.drawing = null;
         ui.hints = [];
         ui.aimed = false;
@@ -336,10 +352,27 @@ export function openLab(root, exp, opts) {
       })
       .on('timing', () => renderPads())
       .on('controls', () => updateControls())
-      .on('attempt', () => renderDock())
+      .on('attempt', (e) => {
+        if (runner.step.action.type === 'choose') ui.tried.add(e.wrong);
+        ui.retyped = false;
+        ui.verdict = { ok: false, i: e.wrong, text: e.text, cost: e.cost };
+        renderDock();
+        showVerdict();
+      })
+      .on('answered', (e) => {
+        ui.verdict = { ok: 'right' in e ? true : null, i: 'right' in e ? e.right : e.shown, text: e.text, stay: e.stay };
+        // what the last step showed is over, and would lie over the next one
+        el.obs.classList.remove('show');
+        renderDock();
+        showVerdict();
+        /** @type {HTMLElement | null} */ ($('.go-on', el.dock))?.focus({ preventScroll: true });
+      })
       .on('done', (res) => {
         store.complete(exp.id, res.score, res.stars);
-        setTimeout(() => showResults(res), 900);
+        setTimeout(() => {
+          showResults(res);
+          renderDock();
+        }, 900);
       });
     scene.onAction = (a) => {
       unlock();
@@ -547,6 +580,8 @@ export function openLab(root, exp, opts) {
   el.toast.parentElement?.addEventListener('pointerdown', () => {
     el.toast.classList.remove('show');
     el.obs.classList.remove('show');
+    // back to the bench: the verdict on the last answer has been read
+    if (runner?.proceed) runner.proceed();
   }, true);
 
   function toast(kind, text, ms = kind === 'bad' ? 2600 : 2000) {
@@ -575,7 +610,8 @@ export function openLab(root, exp, opts) {
     el.obs.innerHTML =
       (entry.observe ? `<div class="obs-line">${icon('eye', 15)}<span>${rich(entry.observe)}</span></div>` : '') +
       entry.equations.map((q) => `<div class="eq">${fmtHTML(q)}</div>`).join('') +
-      (entry.explain ? `<div class="obs-why">${rich(entry.explain)}</div>` : '');
+      // (the reason for an answer has just been read beside the question)
+      (entry.explain && !ui.verdict ? `<div class="obs-why">${rich(entry.explain)}</div>` : '');
     el.obs.classList.add('show');
     el.obs.scrollTop = 0;
     clearTimeout(ui.obsTimer);
@@ -629,7 +665,8 @@ export function openLab(root, exp, opts) {
       const cols = (_rail) => 1;
       const beside = Math.min((W - rails.reduce((a, r) => a + cols(r) * sw + 8, 0)) / BENCH_W, H / BENCH_H);
       const along = Math.min(W / BENCH_W, (H - rails.length * (sh + 6)) / BENCH_H);
-      const strips = along > beside * 1.05;
+      // (the shelves stay where they are while the panel grows and shrinks with what came of an answer)
+      const strips = ui.verdict ? el.shelf.classList.contains('strips') : along > beside * 1.05;
       el.shelf.classList.toggle('strips', strips);
       for (const rail of rails) {
         const box = /** @type {HTMLElement} */ (rail.querySelector('.rail-items'));
@@ -980,6 +1017,26 @@ export function openLab(root, exp, opts) {
     timing: tr('Press the stopwatch at the corner of the bench to start it, and again to stop it.', '按實驗桌角落的碼錶開始計時，再按一次停止。'),
   };
 
+  /** Right or wrong, and why, next to what was answered. */
+  function verdictLine() {
+    const v = /** @type {NonNullable<typeof ui.verdict>} */ (ui.verdict);
+    const kind = v.ok ? 'right' : v.ok === false ? 'wrong' : v.ok === null ? 'shown' : 'note';
+    const word = v.ok ? tr('Correct!', '答對了！') : v.ok === false ? tr('Not right.', '答錯了。') : v.ok === null ? tr('This is the answer.', '這是正確答案。') : '';
+    if (v.ok || v.ok === null) {
+      return h(`div.said.${kind}`, null,
+        h('div.said-head', null, h('strong', { role: 'alert' }, word),
+          v.text ? h('button.go-on', { type: 'button', html: `<span>${tr('Continue', '繼續')}</span>`, style: { animationDuration: `${v.stay}s` }, onclick: (e) => { e.currentTarget.disabled = true; runner.proceed?.(); } }) : null),
+        v.text ? h('p', { html: rich(v.text) }) : null);
+    }
+    return h(`p.said.${kind}`, { role: 'alert', html: `${word ? `<strong>${word}</strong> ` : ''}${v.cost ? `<em>−${v.cost}</em> ` : ''}${v.text ? rich(v.text) : ''}` });
+  }
+
+  /** On a phone the question can be longer than the panel: what came of the answer has to be in sight, and the keys too. */
+  function showVerdict() {
+    if ($('.keypad', el.dock)) el.dock.scrollTop = el.dock.scrollHeight;
+    $('.said', el.dock)?.scrollIntoView({ block: 'nearest' });
+  }
+
   /**
    * Number keys for an answer, so that a phone does not have to bring up its own keyboard.
    * @param {HTMLInputElement} input
@@ -987,7 +1044,9 @@ export function openLab(root, exp, opts) {
   function keypad(input) {
     const press = (k) => {
       unlock();
-      let v = input.value;
+      // like on a calculator: a digit after a result begins a new number, while the delete key goes on with the old one
+      const fresh = ui.verdict?.ok === false && !ui.retyped && /^[\d.]$/.test(k);
+      let v = fresh ? '' : input.value;
       const e = v.search(/e/i);
       const part = e < 0 ? v : v.slice(e + 1); // the part being typed: the number, or its power of ten
       if (k === 'back') v = v.slice(0, -1);
@@ -997,6 +1056,7 @@ export function openLab(root, exp, opts) {
       else if (k === 'e') { if (e < 0 && /\d/.test(v)) v += 'e'; }
       else if (v.length < 14) v += k;
       input.value = v;
+      input.dispatchEvent(new Event('input'));
     };
     const key = (k, label, cls = '', name = '') => h(`button.key${cls}`, { type: 'button', 'aria-label': name || label, html: label, onclick: () => press(k) });
     return h('div.keypad', { role: 'group', 'aria-label': tr('Number keys', '數字鍵') },
@@ -1065,29 +1125,62 @@ export function openLab(root, exp, opts) {
     const ctr = controlsRow();
     if (ctr) parts.push(ctr);
     switch (a.type) {
-      case 'choose':
+      case 'choose': {
+        const { ok, i: said } = ui.verdict || {};
+        const over = !!ui.verdict && ok !== false;
         parts.push(h('div.question', null,
           h('p.q-prompt', { html: rich(a.prompt) }),
-          h('div.options', null, a.options.map((o, i) =>
-            h('button.btn.option', { type: 'button', html: `<b>${'ABCDEF'[i]}</b><span>${rich(o)}</span>`, onclick: (e) => { unlock(); runner.answer(i).then((ok) => { if (!ok) /** @type {HTMLElement} */ (e.currentTarget || e.target).closest('button')?.classList.add('wrong'); }); } })))));
+          h('div.options', null, a.options.map((o, i) => {
+            const wrong = ui.tried.has(i);
+            const right = over && i === said;
+            // what matters now is the answer and the reason
+            if (over && !right) return null;
+            const mark = wrong ? icon('close', 14) : right ? icon('check', 14) : 'ABCDEF'[i];
+            return h('div.answer', null,
+              h(`button.btn.option${wrong ? '.wrong' : right ? (ok ? '.right' : '.shown') : ''}`, {
+                type: 'button', disabled: wrong || over, html: `<b>${mark}</b><span>${rich(o)}</span>`,
+                onclick: () => { unlock(); runner.answer(i); },
+              }),
+              said === i ? verdictLine() : null);
+          }))));
         break;
+      }
       case 'input': {
         // on a touch screen the system keyboard would cover half the bench: a small keypad in the page does instead
         const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
-        const input = /** @type {HTMLInputElement} */ (h('input', { type: 'text', inputmode: touch ? 'none' : 'decimal', id: 'answer-input', autocomplete: 'off', placeholder: tr('Your answer', '你的答案'), 'aria-label': tr('Your answer', '你的答案') }));
-        if (touch) input.readOnly = true;
+        const { ok, i: said } = ui.verdict || {};
+        const over = !!ui.verdict && ok !== false && ok !== undefined;
+        const mark = ok === true ? '.right' : ok === null ? '.shown' : ok === false && !ui.retyped ? '.wrong' : '';
+        const input = /** @type {HTMLInputElement} */ (h('input', { type: 'text', inputmode: touch ? 'none' : 'decimal', id: 'answer-input', autocomplete: 'off', placeholder: tr('Your answer', '你的答案'), 'aria-label': tr('Your answer', '你的答案'), value: ui.typed }));
+        const box = h(`span.answer-box${mark}`, null, input, h('i', { html: ok === false ? icon('close', 16) : icon('check', 16) }));
+        if (ok === null) input.value = String(Number(Number(said).toPrecision(4)));
+        if (touch || over) input.readOnly = true;
+        // what was wrong is no longer marked once it is being changed; the advice stays
+        input.addEventListener('input', () => {
+          ui.typed = input.value;
+          ui.retyped = true;
+          box.classList.remove('wrong');
+          $('.said', el.dock)?.classList.replace('wrong', 'note');
+        });
         const go = () => {
           unlock();
+          if (over || runner.busy) return;
           const v = Number(input.value.replace(',', '.').replace(/[×x]\s*10\^?\s*(-?\d+)/i, 'e$1').replace(/\s/g, ''));
-          if (input.value.trim() === '' || !Number.isFinite(v)) return toast('warn', tr('Enter a number. Use e for powers of ten, for example 1.2e-3.', '請輸入數字。10 的次方用 e 表示，例如 1.2e-3。'));
+          ui.typed = input.value;
+          if (input.value.trim() === '' || !Number.isFinite(v)) {
+            ui.verdict = { ok: undefined, i: null, text: tr('Enter a number. Use e for powers of ten, for example 1.2e-3.', '請輸入數字。10 的次方用 e 表示，例如 1.2e-3。') };
+            renderDock();
+            return showVerdict();
+          }
           runner.submit(v);
         };
         parts.push(h('form.question', { onsubmit: (e) => { e.preventDefault(); go(); } },
           h('p.q-prompt', { html: rich(a.prompt) }),
-          h('div.answer-row', null, input, a.unit ? h('span.unit', { html: fmtHTML(a.unit) }) : null,
-            h('button.btn.primary', { type: 'submit' }, tr('Check', '檢查答案')),
-            runner.attempts >= 2 ? h('button.btn.ghost', { type: 'button', html: `<span>${tr('Show worked solution', '顯示詳解')}</span><em>−8</em>`, onclick: () => runner.reveal() }) : null),
-          touch ? keypad(input) : null));
+          h('div.answer-row', null, box, a.unit ? h('span.unit', { html: fmtHTML(a.unit) }) : null,
+            over ? null : h('button.btn.primary', { type: 'submit' }, tr('Check', '檢查答案')),
+            runner.attempts >= 2 && !over ? h('button.btn.ghost', { type: 'button', html: `<span>${tr('Show worked solution', '顯示詳解')}</span><em>−8</em>`, onclick: () => runner.reveal() }) : null),
+          ui.verdict ? verdictLine() : null,
+          touch && !over ? keypad(input) : null));
         break;
       }
       default:
@@ -1095,7 +1188,12 @@ export function openLab(root, exp, opts) {
         parts.push(h('p.tip', null, ui.mode === 'exam' && !ui.revealed ? tr('Exam mode: carry out the next step on the bench from memory.', '測驗模式：憑記憶在實驗桌上做出下一個步驟。') : runner.swirls ? TIPS.swirl : TIPS[a.type] || ''));
     }
     mount(el.dock, parts);
-    if (a.type === 'input') $('#answer-input', el.dock)?.focus({ preventScroll: true });
+    if (a.type === 'input') {
+      const input = /** @type {HTMLInputElement | null} */ ($('#answer-input', el.dock));
+      input?.focus({ preventScroll: true });
+      // typing replaces a number that was wrong
+      if (ui.typed && input && !input.readOnly) input.select();
+    }
   }
 
   const fmtClock = (sec) => {

@@ -126,6 +126,25 @@ export async function hands(page, ctx, phone = false) {
     await up(finger);
   };
 
+  /**
+   * What the question panel says about the last answer, as it is seen: the colours of the option or of the field and
+   * of the verdict, and whether the verdict is on the screen.
+   */
+  const verdict = () => page.evaluate(() => {
+    const said = document.querySelector('.dock .said');
+    const at = document.querySelector('.dock .btn.option.wrong, .dock .btn.option.right') || document.querySelector('.dock .answer-box input');
+    const all = [...document.querySelectorAll('.dock .btn.option.right')];
+    const hue = (/** @type {string} */ c) => { const [r, g, b] = (c.match(/[\d.]+/g) || []).map(Number); return r > g * 1.4 && r > b * 2.2 ? 'red' : g > r * 1.25 && g > b * 1.1 ? 'green' : 'none'; };
+    const r = said?.getBoundingClientRect();
+    return {
+      text: said?.textContent || '',
+      said: said ? hue(getComputedStyle(said.querySelector('.said-head') || said).backgroundColor) : 'none',
+      answer: at ? hue(getComputedStyle(all[0] || at).borderTopColor) : 'none',
+      seen: !!r && r.top >= 0 && Math.min(r.bottom, r.top + 42) <= innerHeight && r.right <= innerWidth,
+      again: at instanceof HTMLButtonElement && !at.disabled,
+    };
+  });
+
   /** A button at the corner of the bench. @param {string} id */
   const pad = async (id) => {
     const b = page.locator(`.bench-pads [data-pad="${id}"]`);
@@ -219,7 +238,7 @@ export async function hands(page, ctx, phone = false) {
     await up();
   };
 
-  return { still, grips, where, item, down, move, up, when, hold, tap, pad, circle, rattle, carry, shake, turn };
+  return { still, grips, where, item, down, move, up, when, hold, tap, pad, verdict, circle, rattle, carry, shake, turn };
 }
 
 /**

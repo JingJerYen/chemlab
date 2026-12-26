@@ -105,7 +105,8 @@ By field: 26 physical, 16 analytical, 16 organic, 12 inorganic, 8 general.
 3. **Particle view.** A tab in the notebook shows what the atoms, ions and molecules are doing in the current
    step, for whoever wants to look.
 4. **Hints and feedback.** Hints come in stages (a nudge, then the method, then exactly what to do) and
-   cost a few marks. A wrong move is refused with an explanation of why it is wrong in a real lab.
+   cost a few marks. A wrong move is refused with an explanation of why it is wrong in a real lab. An answer to
+   a question turns green or red at once, with the reason right beside it.
 5. **Lab notebook.** Observations, equations, recorded data and graphs build up as the student works.
 6. **Results.** A score out of 100, the key takeaways and a link to the next experiment.
 

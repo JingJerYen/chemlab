@@ -136,6 +136,8 @@ export class Runner {
     this.hintsUsed = 0;
     this.hintLevel = 0;
     this.attempts = 0;
+    /** While the verdict on an answer is there to be read: go on. @type {(() => void) | null} */
+    this.proceed = null;
     /** @type {import('../types').DataRecord[]} */
     this.data = [];
     /** @type {any[]} */
@@ -775,7 +777,7 @@ export class Runner {
     this.setBusy(false);
     if (this.index >= this.exp.steps.length) this.finish();
     else {
-      if (!this.scene.instant) sfx('ding');
+      if (!this.scene.instant && !extra.heard) sfx('ding');
       this.begin();
     }
     this.easeOut();
@@ -1025,15 +1027,14 @@ export class Runner {
     const a = st.action;
     if (this.busy || this.done || a.type !== 'choose') return false;
     if (i === a.answer) {
-      await this.finishQuestion(st);
+      await this.finishQuestion(st, {}, { right: i });
       return true;
     }
     this.attempts++;
     this.mistakes++;
     this.penalise(5);
     sfx('error');
-    this.toast('bad', (a.feedback && a.feedback[i]) || tr('Not quite. Think about what you observed and try again.', '不太對。想想你觀察到的現象，再試一次。'));
-    this.emit('attempt', { wrong: i });
+    this.emit('attempt', { wrong: i, cost: 5, text: fill((a.feedback && a.feedback[i]) || tr('Think about what you observed and try again.', '想想你觀察到的現象，再試一次。')) });
     return false;
   }
 
@@ -1046,16 +1047,15 @@ export class Runner {
     const tol = a.tolerance ?? 0.03;
     const ok = Number.isFinite(value) && Math.abs(value - want) <= Math.max(Math.abs(want) * tol, 1e-9);
     if (ok) {
-      await this.finishQuestion(st, { explain: a.solution });
+      await this.finishQuestion(st, { explain: a.solution }, { right: value });
       return true;
     }
     this.attempts++;
     this.mistakes++;
     this.penalise(5);
     sfx('error');
-    const dir = Number.isFinite(value) && want !== 0 ? (Math.abs(value / want - 1) < 0.25 ? tr(' You are close: check your rounding and units.', '已經很接近了：檢查一下四捨五入和單位。') : Math.abs(Math.log10(Math.abs(value / want || 1))) > 0.7 ? tr(' Check the powers of ten and unit conversions.', '檢查一下 10 的次方和單位換算。') : '') : '';
-    this.toast('bad', tr(`That is not the expected value.${dir}`, `這不是正確的數值。${dir}`));
-    this.emit('attempt', { wrong: value });
+    const dir = Number.isFinite(value) && want !== 0 ? (Math.abs(value / want - 1) < 0.25 ? tr('You are close: check your rounding and units.', '已經很接近了：檢查一下四捨五入和單位。') : Math.abs(Math.log10(Math.abs(value / want || 1))) > 0.7 ? tr('Check the powers of ten and unit conversions.', '檢查一下 10 的次方和單位換算。') : '') : '';
+    this.emit('attempt', { wrong: value, cost: 5, text: dir || tr('Go through the calculation again.', '再檢查一次計算過程。') });
     return false;
   }
 
@@ -1069,14 +1069,30 @@ export class Runner {
     const a = st.action;
     if (this.busy || this.done || (a.type !== 'input' && a.type !== 'choose')) return;
     this.penalise(8);
-    await this.finishQuestion(st, { explain: a.type === 'input' ? a.solution : st.explain, note: tr('Solution revealed.', '已顯示詳解。') });
+    await this.finishQuestion(st, { explain: a.type === 'input' ? a.solution : st.explain, note: tr('Solution revealed.', '已顯示詳解。') }, { shown: this.expected(a) });
   }
 
-  async finishQuestion(st, extra = {}) {
+  /**
+   * @param {any} st
+   * @param {{explain?: string, note?: string}} extra
+   * @param {{right?: number, shown?: number}} verdict what was answered rightly, or the answer that had to be shown
+   */
+  async finishQuestion(st, extra, verdict) {
     this.setBusy(true);
-    const end = this.applyEffects(st.effects);
-    await this.scene.wait(Math.min(3, st.settle ?? end) + 0.05);
-    this.completeStep(st, extra);
+    if (!this.scene.instant && 'right' in verdict) sfx('ding');
+    const why = fill(extra.explain ?? st.explain ?? '');
+    // the verdict stays until it can have been read, or until the student goes on
+    const stay = why ? Math.min(10, 2.5 + why.length / (LANG === 'zh' ? 9 : 22)) : 1.4;
+    const t0 = this.scene.time;
+    const over = this.applyEffects(st.effects);
+    const end = Math.min(3, st.settle ?? over) + 0.05;
+    /** @type {Promise<void>} */
+    const goOn = new Promise((res) => { this.proceed = res; });
+    this.emit('answered', { ...verdict, text: why, stay });
+    await Promise.race([this.scene.wait(Math.max(stay, end)), goOn]);
+    this.proceed = null;
+    await this.scene.wait(Math.max(0, end - (this.scene.time - t0)));
+    this.completeStep(st, { ...extra, heard: 'right' in verdict });
   }
 
   /* ---------------------------------------------------------------- controls */
@@ -1191,8 +1207,13 @@ export class Runner {
         if (this.session && this.session.skill) await this.session.auto();
         return;
       }
-      case 'choose': return void (await this.answer(a.answer));
-      case 'input': return void (await this.submit(this.expected(a)));
+      case 'choose':
+      case 'input': {
+        const done = a.type === 'choose' ? this.answer(a.answer) : this.submit(this.expected(a));
+        // nobody is reading
+        if (this.proceed) this.proceed();
+        return void (await done);
+      }
       case 'set': return void (await this.setControl(a.control, a.value, true));
       case 'titrate': return void (await /** @type {TitrationSession} */ (this.session).autoFinish());
       case 'timing': return void (await /** @type {TimingSession} */ (this.session).autoRun());
