@@ -12,6 +12,7 @@ import { hazardIcon, hazardName, icon, PPE_IDS, ppeIcon, ppeName, reagentIcon } 
 import { reagentArt, toolArt } from './art.js';
 import { H as BENCH_H, W as BENCH_W } from '../engine/scene.js';
 import { store } from './store.js';
+import { device } from './install.js';
 import { FIELD_NAMES, LEVEL_NAMES } from '../registry.js';
 import { tr } from '../lang.js';
 import { setLive } from '../engine/live.js';
@@ -19,7 +20,8 @@ import { setLive } from '../engine/live.js';
 /**
  * @param {HTMLElement} root
  * @param {import('../types').Experiment} exp
- * @param {{resume?: {step: number}, next?: import('../types').Experiment | null, onExit: () => void, onOpen: (id: string) => void}} opts
+ * @param {{resume?: number | import('../engine/runner.js').SavedRun | null, next?: import('../types').Experiment | null, onExit: () => void, onOpen: (id: string) => void}} opts
+ *   resume: a step to begin at, or what was saved when this experiment was left
  */
 export function openLab(root, exp, opts) {
   const ui = {
@@ -37,6 +39,8 @@ export function openLab(root, exp, opts) {
     /** @type {{text: string, explicit: boolean}[]} */
     hints: [],
     graphSeen: false,
+    /** The briefing is over: from here on there is something to lose. */
+    entered: false,
     /** The camera has closed in on where what is in the hand goes. */
     aimed: false,
     /** It is being dragged there right now: the picture must not move under the finger. */
@@ -107,7 +111,10 @@ export function openLab(root, exp, opts) {
     h('div.rotate-art', { html: '<svg viewBox="0 0 150 150" width="150" height="150" aria-hidden="true"><rect x="18" y="24" width="50" height="92" rx="8" fill="none" stroke="#5d7083" stroke-width="3" stroke-dasharray="6 6"/><rect x="46" y="82" width="92" height="50" rx="8" fill="#1d2b36" stroke="#e7eef2" stroke-width="3"/><path d="M84 30a44 44 0 0 1 40 36" fill="none" stroke="#ff8fc4" stroke-width="3" stroke-linecap="round"/><path d="M116 58l8 9 8-10" fill="none" stroke="#ff8fc4" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>' }),
     h('h2', null, tr('Turn your phone sideways', '請把手機轉成橫向')),
     h('p', null, tr('The bench needs the width of the screen for the apparatus, the reagents and the controls. Your progress is kept.', '實驗桌需要橫向的空間，才能把器材、試劑和操作按鈕放在同一個畫面裡。進度不會消失。')),
-    h('button.btn.primary', { type: 'button', onclick: () => goLandscape() }, tr('Go full screen, sideways', '全螢幕並轉成橫向')),
+    // an iPhone does not let a page turn the screen; what keeps it from turning is a switch of its own
+    device.os === 'iphone'
+      ? h('p.rotate-lock', { html: `<svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round"><path d="M5.200 6.300A9 9 0 1 1 3 12M5.200 2.800v3.700h3.700"/><rect x="8.300" y="11" width="7.400" height="5.600" rx="1.300" fill="currentColor" stroke="none"/><path d="M9.900 11V9.700a2.100 2.100 0 0 1 4.200 0V11"/></svg><span>${tr('Nothing happens when you turn it? Open Control Centre and switch off the orientation lock.', '轉了沒反應？打開控制中心，關掉「直向鎖定」。')}</span>` })
+      : h('button.btn.primary', { type: 'button', onclick: () => goLandscape() }, tr('Go full screen, sideways', '全螢幕並轉成橫向')),
     h('button.btn.ghost', { type: 'button', onclick: () => opts.onExit() }, tr('Back to the catalog', '返回實驗目錄')));
 
   mount(root, top, main, el.overlay, rotate);
@@ -158,11 +165,28 @@ export function openLab(root, exp, opts) {
     }
   }
 
+  /** Android's back gesture (or Esc) closes what lies over the bench, before it leaves the lab. @type {any} */
+  let onBack = null;
+  /** @param {(() => void) | null} close */
+  function closesWithBack(close) {
+    if (onBack) onBack.destroy();
+    onBack = null;
+    const Watcher = /** @type {any} */ (window).CloseWatcher;
+    if (!close || !Watcher) return;
+    onBack = new Watcher();
+    onBack.onclose = () => {
+      onBack = null;
+      close();
+    };
+  }
+
   /** The step list and the notebook slide in over the bench when the screen is too small to keep them open. */
   function drawer(name) {
-    const on = !root.classList.contains(`show-${name}`);
+    const on = !!name && !root.classList.contains(`show-${name}`);
+    const was = root.classList.contains('show-proc') || root.classList.contains('show-side');
     root.classList.remove('show-proc', 'show-side');
-    if (on && name) root.classList.add(`show-${name}`);
+    if (on) root.classList.add(`show-${name}`);
+    if (on || was) closesWithBack(on ? () => drawer('') : null);
     if (on && name === 'side') requestAnimationFrame(() => ui.tab === 'graph' && runner && runner.graph && drawGraph(graphCv, runner.graph));
     watchParticles();
   }
@@ -176,8 +200,7 @@ export function openLab(root, exp, opts) {
   const placeNow = () => {
     if (compact.matches) top.insertBefore(el.now, top.querySelector('.top-actions'));
     else stage.prepend(el.now);
-    root.classList.remove('show-proc', 'show-side');
-    watchParticles();
+    drawer('');
   };
   placeNow();
   compact.addEventListener('change', placeNow);
@@ -202,6 +225,12 @@ export function openLab(root, exp, opts) {
   }
 
   /* ------------------------------------------------------------ boot */
+  /** What has been done stays on the device: a phone closes an app whenever it needs the room. */
+  function keep() {
+    if (ui.entered && runner.index > 0 && !runner.done) store.leave(exp.id, runner.save());
+  }
+
+  /** @param {number | import('../engine/runner.js').SavedRun} [at] */
   function boot(at = 0) {
     runner = new Runner(exp, scene, micro, { mode: ui.mode, handsOn: store.handsOn });
     // buttons left from an earlier run belong to things that are gone
@@ -223,13 +252,17 @@ export function openLab(root, exp, opts) {
         // the hands are on the burette and the flask: nothing on the shelves is wanted
         root.classList.toggle('skilling', !!runner.session && runner.session.kind === 'titrate');
         if (runner.session && runner.session.kind === 'titrate') explain(runner.session);
+        keep();
       })
       .on('stepdone', (entry) => {
         renderBook();
         showObservation(entry);
       })
       .on('toast', (t) => toast(t.kind, t.text))
-      .on('score', renderScore)
+      .on('score', () => {
+        renderScore();
+        keep();
+      })
       .on('data', () => ui.tab === 'data' && renderBook())
       .on('graph', () => {
         if (!ui.graphSeen) {
@@ -249,6 +282,7 @@ export function openLab(root, exp, opts) {
       .on('hint', (hn) => {
         ui.hints.push(hn);
         renderProcedure();
+        keep();
       })
       .on('pulse', (ex) => {
         clearPulse();
@@ -335,7 +369,8 @@ export function openLab(root, exp, opts) {
     el.caption.innerHTML = rich(exp.micro?.caption || tr('Each dot is a particle. Watch what collides and what forms.', '每個圓點代表一個粒子。觀察哪些粒子互相碰撞，又生成了什麼。'));
   }
 
-  function restart() {
+  /** @param {number | import('../engine/runner.js').SavedRun} [at] */
+  function restart(at = 0) {
     hideOverlay();
     endSession();
     root.classList.remove('skilling');
@@ -343,7 +378,16 @@ export function openLab(root, exp, opts) {
     ui.tab = 'notebook';
     el.obs.classList.remove('show');
     el.obs.innerHTML = '';
-    boot(0);
+    boot(at);
+  }
+
+  /** Take the experiment up where it was left. */
+  function carryOn(run) {
+    ui.entered = true;
+    unlock();
+    restart(run);
+    sfx('ding');
+    if (!store.coached) showCoach();
   }
 
   /* ------------------------------------------------------------ top bar */
@@ -539,13 +583,16 @@ export function openLab(root, exp, opts) {
   }
 
   /* ------------------------------------------------------------ shelf */
+  /** The shelves are narrow on a phone: a long name may be broken there, where a chemist would. @param {string} name */
+  const breakable = (name) => name.replace(/(phenol|thymol|hydrogen|dichloro)(?=phthalein|carbonate|methane)/gi, '$1\u00AD').replace(/([a-z]{5})(?=\([IVX]+\))/g, '$1\u200B');
+
   /** The reagents and tools stand beside the bench as things to pick up, not as a list to choose from. */
   function renderShelf() {
     const chems = exp.reagents.map((r) =>
       h('button.chip', { type: 'button', dataset: { chip: r.id, kind: 'add' }, title: [r.name, r.formula, r.conc].filter(Boolean).join(tr(', ', '，')) },
         h('span.chip-art', { html: reagentArt(r) }),
         h('span.chip-text', null,
-          h('strong', null, r.name),
+          h('strong', null, breakable(r.name)),
           r.conc ? h('small', null, r.conc) : null),
         r.hazards && r.hazards.length ? h('span.chip-haz', { html: r.hazards.slice(0, 2).map(hazardIcon).join('') }) : null));
     const tools = [...runner.tools.values()].map((t) =>
@@ -1139,6 +1186,7 @@ export function openLab(root, exp, opts) {
     const close = () => {
       el.coach.hidden = true;
       store.coached = true;
+      closesWithBack(null);
     };
     const tip = (ic, title, text) => h('li', null, h('span.coach-ic', { html: icon(ic, 18) }), h('div', null, h('strong', null, title), h('span', null, text)));
     mount(el.coach,
@@ -1152,7 +1200,9 @@ export function openLab(root, exp, opts) {
           tip('bulb', tr('Stuck?', '卡住了嗎？'), tr('Ask for a hint: a pink ring shows where to look. Hints cost a few marks, mistakes cost more.', '可以要提示：粉紅色的框線會標出該看的地方。用提示會扣幾分，做錯扣得更多。')),
           hasParticles ? tip('atom', tr('See the particles', '看看粒子'), tr('Open the Particles tab in the notebook to see what the atoms and ions are doing in the current step.', '打開筆記本裡的「粒子」分頁，可以看到目前這個步驟中，原子和離子發生了什麼變化。')) : null),
         h('button.btn.primary', { type: 'button', onclick: close }, tr('Got it', '知道了'))));
+    drawer('');
     el.coach.hidden = false;
+    closesWithBack(close);
     // (the button is at the end of the card: focusing it must not scroll the beginning out of sight)
     /** @type {HTMLElement | null} */ ($('button', el.coach))?.focus({ preventScroll: true });
   }
@@ -1182,14 +1232,21 @@ export function openLab(root, exp, opts) {
         return;
       }
       hideOverlay();
+      ui.entered = true;
       sfx('ding');
       if (!store.coached) showCoach();
     };
+    const left = store.leftAt(exp);
     const hazards = [...new Set(exp.reagents.flatMap((r) => r.hazards || []))];
     mount(el.overlay, h('div.sheet.intro', { role: 'dialog', 'aria-modal': 'true', 'aria-label': tr(`Pre-lab briefing: ${exp.title}`, `實驗前說明：${exp.title}`) },
       h('div.sheet-head', null,
         h('span.tile', null, exp.symbol),
         h('div', null, h('p.eyebrow', null, tr(`Pre-lab briefing · ${LEVEL_NAMES[exp.level]} · about ${exp.minutes} min in a real lab`, `實驗前說明 · ${LEVEL_NAMES[exp.level]} · 實作約 ${exp.minutes} 分鐘`)), h('h1', null, exp.title))),
+      left ? h('div.carry-on', null,
+        h('div', null,
+          h('strong', null, tr(`You stopped at step ${left.step + 1} of ${left.of}`, `你上次做到第 ${left.step + 1} 步，共 ${left.of} 步`)),
+          h('span', null, tr('The bench, your notes and your score are as you left them.', '實驗桌、筆記和分數都保留著。'))),
+        h('button.btn.carry-btn', { type: 'button', onclick: () => { phoneFull(); carryOn(left); } }, tr('Carry on', '接著做'))) : null,
       h('div.sheet-cols', null,
         h('div.sheet-col', null,
           h('h3', null, tr('Aim', '實驗目的')), h('p', { html: rich(exp.objective) }),
@@ -1320,16 +1377,23 @@ export function openLab(root, exp, opts) {
   const roRail = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => fitRails()) : null;
   roRail && roRail.observe(el.shelf);
 
-  boot(opts.resume ? opts.resume.step : 0);
-  if (!opts.resume) showIntro();
+  if (opts.resume) {
+    // called from the button that says so, so the screen may be turned from here
+    phoneFull();
+    carryOn(opts.resume);
+  } else {
+    boot(0);
+    showIntro();
+  }
 
   return {
     get runner() {
       return runner;
     },
     scene,
-    snapshot: () => ({ step: runner.done ? 0 : runner.index }),
+    snapshot: () => (runner.done || !runner.index ? null : runner.save()),
     destroy() {
+      closesWithBack(null);
       document.removeEventListener('keydown', onKey);
       document.removeEventListener('pointermove', onFollow);
       compact.removeEventListener('change', placeNow);

@@ -2,7 +2,6 @@
   "name": "ChemLab 化學實驗室",
   "short_name": "ChemLab",
   "description": "Practise chemistry experiments on an animated virtual bench before doing them for real. 進實驗室之前，先在虛擬實驗桌上練習化學實驗。",
-  "id": "./",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",
@@ -15,5 +14,12 @@
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
     { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "screenshots": [
+    { "src": "icons/screens/phone-titration.jpg", "sizes": "1560x720", "type": "image/jpeg", "form_factor": "narrow", "label": "滴定到第一次出現不褪色的淡粉紅色 Titrate to the first lasting pink" },
+    { "src": "icons/screens/phone-flame.jpg", "sizes": "1560x720", "type": "image/jpeg", "form_factor": "narrow", "label": "銅的焰色 The flame colour of copper" },
+    { "src": "icons/screens/phone-tubes.jpg", "sizes": "1560x720", "type": "image/jpeg", "form_factor": "narrow", "label": "用沉澱的顏色辨認金屬離子 Tell metal ions apart by their precipitates" },
+    { "src": "icons/screens/wide-titration.jpg", "sizes": "1440x900", "type": "image/jpeg", "form_factor": "wide", "label": "步驟、實驗桌和滴定曲線 Procedure, bench and titration curve" },
+    { "src": "icons/screens/wide-catalog.jpg", "sizes": "1440x900", "type": "image/jpeg", "form_factor": "wide", "label": "78 個實驗，從高中到大學 78 experiments, high school to university" }
   ]
 }

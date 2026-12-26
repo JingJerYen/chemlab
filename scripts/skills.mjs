@@ -83,7 +83,18 @@ async function open(id, o = {}) {
     while (!r.done && r.step.action.type !== type) await r.autoStep();
     r.scene.timeScale = 1;
   }, type);
-  const settle = (index) => page.waitForFunction((i) => /** @type {any} */ (window).chemlab.screen.runner.index >= i || /** @type {any} */ (window).chemlab.screen.runner.done, index, { timeout: 15000 });
+  const settle = async (index) => {
+    await page.waitForFunction((i) => /** @type {any} */ (window).chemlab.screen.runner.index >= i || /** @type {any} */ (window).chemlab.screen.runner.done, index, { timeout: 15000 });
+    // an app can be closed at any moment: what the hands have done so far has to come back just as it is
+    const odd = await page.evaluate(async () => {
+      const r = /** @type {any} */ (window).chemlab.screen.runner;
+      if (r.done || r.busy) return [];
+      const { twin } = await import(/** @type {string} */ ('/scripts/twin.js'));
+      r.scene.settle(12);
+      return twin(r);
+    });
+    errors.push(...odd.map((o) => `left at step ${index + 1} and taken up again, ${o}`));
+  };
   const toast = () => page.evaluate(() => document.querySelector('.toast')?.textContent || '');
   /** How much larger the apparatus is drawn than in the view of the whole bench. */
   const zoomed = () => page.evaluate(() => { const sc = /** @type {any} */ (window).chemlab.screen.scene; return (sc.home[2] - sc.home[0]) / (sc.view[2] - sc.view[0]); });

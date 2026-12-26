@@ -333,7 +333,8 @@ export class ShakeSkill extends Skill {
         if (this.let > 0.12) this.vents++;
         L.tapCue = '';
       }
-      this.wet = v > B.lo ? this.wet + dt : 0;
+      // (a funnel that has been let go is still at once, although the liquid in it is not)
+      this.wet = v > B.lo && (L.held || this.kick > 0) ? this.wet + dt : 0;
       if (this.wet > 0.25) {
         this.wet = -1;
         const p = L.world(0, 47);

@@ -13,11 +13,13 @@
     "playthrough": "node scripts/playthrough.mjs",
     "interact": "node scripts/interact.mjs",
     "test": "npm run index && npm run check && npm run validate && npm run balance && npm run i18n",
-    "e2e": "node scripts/playthrough.mjs && node scripts/interact.mjs && node scripts/touch.mjs && node scripts/skills.mjs",
+    "e2e": "node scripts/playthrough.mjs && node scripts/interact.mjs && node scripts/touch.mjs && node scripts/skills.mjs && node scripts/resume.mjs && node scripts/app.mjs",
     "skills": "node scripts/skills.mjs",
     "balance": "node scripts/balance.mjs",
     "i18n": "node scripts/i18n.mjs",
-    "touch": "node scripts/touch.mjs"
+    "touch": "node scripts/touch.mjs",
+    "resume": "node scripts/resume.mjs",
+    "app": "node scripts/app.mjs"
   },
   "devDependencies": {
     "typescript": "^5.6.0"

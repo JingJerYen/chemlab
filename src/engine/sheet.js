@@ -106,6 +106,10 @@ function liveRule(sc, id, front) {
     update(dt) {
       if (up) it.ay += (-up - it.ay) * Math.min(1, dt * 6);
     },
+    /** Lower the sheet again: to where the step puts it. */
+    end() {
+      if (up) it.mv = { x: 0, y: it.ay, t0: sc.time, dur: 0.6 };
+    },
     /** @param {CanvasRenderingContext2D} g @param {number} t */
     draw(g, t) {
       const a = at(0, 0);

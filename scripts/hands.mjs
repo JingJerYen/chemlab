@@ -54,8 +54,18 @@ export async function hands(page, ctx, phone = false) {
     return p;
   };
 
-  /** Centre of a piece of apparatus on the screen. @param {string} id @returns {Promise<{x: number, y: number}>} */
-  const item = async (id) => {
+  /**
+   * Centre of a piece of apparatus on the screen. When a step is over the camera stays close to it for a moment:
+   * wait until what is looked for (and what it is going to be dragged to) is in the picture.
+   * @param {string} id
+   * @param {string} [other]
+   * @returns {Promise<{x: number, y: number}>}
+   */
+  const item = async (id, other = id) => {
+    await page.waitForFunction((ids) => {
+      const sc = /** @type {any} */ (window).chemlab.screen.scene;
+      return !sc.focus || ids.every((/** @type {string} */ it) => sc.focus.includes(it));
+    }, [id, other], { timeout: 3000 }).catch(() => {});
     await still();
     return page.evaluate((id) => {
       const sc = /** @type {any} */ (window).chemlab.screen.scene;

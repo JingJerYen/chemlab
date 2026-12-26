@@ -54,20 +54,33 @@ everything again. In a titration one finger can hold the tap open while another 
 
 ## Installing
 
-ChemLab can be put on a desktop or a home screen and opened like any other app, full screen and with no
-connection.
+ChemLab can be put on a phone, a tablet or a computer and opened from its icon like any other app: full
+screen, at once, and with no connection. Open https://jingjeryen.github.io/chemlab/ and press **Install**.
 
-- **Chrome or Edge on a computer:** the **Install app** button in the catalog, or the install icon at the
-  end of the address bar.
-- **Android:** the **Install app** button, or the browser menu, then *Add to Home screen*. The installed app
-  always opens sideways and full screen, with no status bar. In the browser, going into a lab on a phone
-  takes the whole screen too.
-- **iPhone or iPad:** in Safari, the Share button, then *Add to Home Screen*. (The **Install app** button
-  shows these directions; Safari has no install dialog, and cannot be locked sideways.)
+- **Android:** Chrome installs it with one press. Samsung Internet and Firefox have it in their menu, and
+  the button shows where. The installed app always opens sideways, with no status bar.
+- **iPhone or iPad:** Safari and Chrome have no install dialog, so the button shows the three steps in pictures:
+  Share, *Add to Home Screen*, *Add*. Open it once from the home screen while online: the app keeps a copy of its
+  own there. The screen is turned by hand; if nothing happens, the portrait lock is on.
+- **From LINE, Instagram and the like:** these open links in a browser of their own that cannot install
+  anything. The button says so, and leads (or copies the address) to the phone's real browser.
+- **A computer:** Chrome and Edge install it with one press, or from the icon at the end of the address bar.
+  For the phone there is a code to scan.
 
-It installs from `manifest.webmanifest`. `sw.js` keeps a copy of every file the page loaded: online, files
-come from the network and the copy is refreshed; offline, the copy is used. `node scripts/icons.mjs`
-redraws the icons from `icons/icon.svg`.
+The installed app opens on the catalog. An experiment that is left in the middle, or that the phone closes to
+free its memory, is offered again there: **Carry on** brings back the bench, the notes, the readings and the
+score as they were. (So it does in a browser.) The back button or gesture closes an open drawer first, then goes
+from the lab to the catalog, and from there out of the app.
+
+`manifest.webmanifest` describes the app and `sw.js` keeps it on the device. A deployed site lists every one of
+its files with its SHA-256 in `sw.js` (`scripts/pack.mjs` writes the list when the site is deployed). A device
+keeps one complete version and always opens that, without asking the network. When the list changes, the files that
+are different are downloaded and checked, and only a complete new version takes over: the catalog then says so, and
+it is there the next time the app opens in any case. On a development server nothing is kept.
+
+`node scripts/icons.mjs` redraws the icons from `icons/icon.svg`, and `node scripts/screens.mjs` takes the
+pictures that the browser's install dialog shows. A copy of the site at another address needs its own address in
+the `canonical` link of `index.html` and in `icons/qr.svg`.
 
 ## The catalog
 
@@ -162,7 +175,7 @@ experiment file (references, state keys, colours, answers that can actually be c
 every chemical equation in the catalog is balanced for atoms and charge, and checks that every piece of
 text has a Chinese translation.
 
-Two browser tests use Playwright (install it separately if you do not have it):
+The browser tests use Playwright (install it separately if you do not have it). `npm run e2e` runs all of them.
 
 ```bash
 node scripts/playthrough.mjs
@@ -189,7 +202,24 @@ node scripts/skills.mjs
 ```
 
 performs the hands-on operations with real mouse and touch input on a desktop and a phone, including each
-way of getting them wrong. `interact.mjs` and `skills.mjs` run several parts side by side; name a part
+way of getting them wrong.
+
+```bash
+node scripts/resume.mjs
+```
+
+plays every experiment with hands that are slightly off and, at the start of every step, sets up a second bench
+from what was saved: everything on it, in the notebook and in the marks has to be as it was.
+
+```bash
+node scripts/app.mjs
+```
+
+works on packed copies of the site, as they are deployed: opening with a dead connection and with none, going over
+to a newer version, turning down half a deploy, the way in on each kind of phone, being closed in the middle of an
+experiment, the way back, and screens with a notch.
+
+`interact.mjs`, `skills.mjs` and `app.mjs` run several parts side by side; name a part
 (`node scripts/skills.mjs stirring`) to run only that.
 
 Put `CHEMLAB_LANG=zh` in front of `scripts/playthrough.mjs`, `scripts/validate.mjs` or `scripts/shot.mjs`
@@ -218,9 +248,10 @@ src/registry.js       loads the experiment catalog
 src/define.js         helper used by experiment files
 src/types.d.ts        the experiment schema
 src/engine/           bench renderer, apparatus, particle view, step runner, hands-on technique, chemistry helpers, sound
-src/ui/               catalog screen, lab screen, graphs, icons
+src/ui/               catalog screen, lab screen, graphs, icons, installing, what is stored on the device
+sw.js                 keeps the installed app on the device
 experiments/          the catalog: hs/ (high school), adv/ (advanced), uni/ (university)
-scripts/              dev server, index generator, validator, browser tests
+scripts/              dev server, index generator, validator, packing for a deploy, browser tests
 docs/AUTHORING.md     how to write an experiment
 docs/TRANSLATING.md   how to translate one, with the glossary
 ```
@@ -228,8 +259,10 @@ docs/TRANSLATING.md   how to translate one, with the glossary
 ## Deploying
 
 The site is static, so any static host works. The included workflow
-(`.github/workflows/pages.yml`) runs the checks on every push to `main` and then publishes the site files
-to the `gh-pages` branch, which GitHub Pages serves (Settings > Pages > Deploy from a branch > `gh-pages`).
+(`.github/workflows/pages.yml`) runs the checks on every push to `main`, collects the site files, lists them in
+`sw.js` with `node scripts/pack.mjs <folder>`, and publishes them to the `gh-pages` branch, which GitHub Pages
+serves (Settings > Pages > Deploy from a branch > `gh-pages`). Without the packing step the site works, but an
+installed app needs a connection.
 
 ## A note on safety
 

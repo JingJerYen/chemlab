@@ -1,7 +1,7 @@
 // @ts-check
 // Runs one experiment: checks each student action against the current step, plays the declared
 // effects, keeps score and the notebook, and owns the hands-on widgets (titration, stopwatch).
-import { tr, sourcesOf } from '../lang.js';
+import { LANG, tr, sourcesOf } from '../lang.js';
 import { INDICATORS, phCurve, stopsAt, zh } from './chem.js';
 import { clamp, mix } from './color.js';
 import { hush, sfx } from './audio.js';
@@ -80,6 +80,15 @@ export function gestureFor(a) {
  */
 const shortened = (effects, short) => (short ? (effects || []).map((e) => ('on' in e && e.on === short.on && e.set.level === short.level ? { ...e, set: { ...e.set, level: short.level + short.by } } : e)) : effects);
 
+/** A time as the stopwatch shows it. */
+const timed = (/** @type {number} */ seconds) => (seconds >= 20 ? Math.round(seconds) : Number(seconds.toFixed(1)));
+
+/**
+ * How far a student has come, as plain data (see `Runner.save`).
+ * @typedef {{of: number, step: number, lang: string, score: number, mistakes: number, hints: number, seconds: number,
+ *   measures: any[], technique: any[], runs: Record<string, number>, dabs: Record<string, number>, notes: Record<string, string>}} SavedRun
+ */
+
 const wild = (pattern, key) => new RegExp('^' + pattern.split('*').map((s) => s.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*') + '$').test(key);
 
 export class Runner {
@@ -113,6 +122,8 @@ export class Runner {
     this.got = {};
     /** @type {Record<string, any> | null} */
     this.cache = null;
+    /** Where the student left a titration (mL), a stopwatch (s) or a knob, by step. @type {Record<string, number>} */
+    this.runs = {};
     /** What the technique did to the result: shown with the score. */
     /** @type {{label: string, yours: number, ref: number, unit: string, digits: number, refLabel: string, parts?: {label: string, d: number}[], causes?: string[]}[]} */
     this.outcomes = [];
@@ -186,12 +197,16 @@ export class Runner {
     const m = s.perfect ? null : s.measured;
     if (!m) return;
     const a = s.a;
-    this.measures.push({ step: this.index, kind: s.kind, as: a.as, to: a.to || a.on, ...m });
-    if (a.as) {
-      this.got[a.as] = m.value;
-      if (m.time != null) this.got[a.as + 'Time'] = m.time;
-      this.cache = null;
-    }
+    this.remember({ step: this.index, kind: s.kind, as: a.as, to: a.to || a.on, ...m });
+  }
+
+  /** @param {any} m something measured by hand */
+  remember(m) {
+    this.measures.push(m);
+    if (!m.as) return;
+    this.got[m.as] = m.value;
+    if (m.time != null) this.got[m.as + 'Time'] = m.time;
+    this.cache = null;
   }
 
   /** The latest measurement that fits, if any. @param {(m: any) => boolean} fn */
@@ -212,14 +227,50 @@ export class Runner {
     return m;
   }
 
-  /** Load the scene and open the first step. */
+  /**
+   * Load the scene and open the first step, or a later one.
+   * @param {number | SavedRun} [at] a step, reached as a perfect student would, or what `save` returned
+   */
   start(at = 0) {
     this.scene.load(this.exp.scene);
     this.micro && this.micro.load(this.exp.micro);
     for (const c of this.exp.controls || []) c.apply && c.apply(c.value, this.controlApi(0));
     this.mountControls();
-    if (at > 0) this.fastForward(at);
+    if (typeof at === 'object') this.restore(at);
+    else if (at > 0) this.fastForward(at);
     this.begin();
+  }
+
+  /**
+   * The steps that are finished, with everything the student's own hands decided in them: enough to set the
+   * bench up again just as it stands at the beginning of this step.
+   * @returns {SavedRun}
+   */
+  save() {
+    const n = this.index;
+    const past = (/** @type {{step: number}} */ x) => x.step < n;
+    return {
+      of: this.exp.steps.length, step: n, lang: LANG,
+      score: this.score, mistakes: this.mistakes, hints: this.hintsUsed, seconds: Math.round((Date.now() - this.startedAt) / 1000),
+      measures: this.measures.filter(past), technique: this.technique.filter(past),
+      runs: Object.fromEntries(Object.entries(this.runs).filter(([i]) => Number(i) < n)),
+      // how large each spot on a chromatogram was made
+      dabs: { ...this.scene.dabs },
+      notes: Object.fromEntries(this.log.filter((e) => e.note).map((e) => [e.index, e.note])),
+    };
+  }
+
+  /** @param {SavedRun} k */
+  restore(k) {
+    this.fastForward(k.step, k);
+    Object.assign(this.scene.dabs, k.dabs);
+    this.score = k.score;
+    this.mistakes = k.mistakes;
+    this.hintsUsed = k.hints;
+    this.startedAt = Date.now() - k.seconds * 1000;
+    // in another language by now, the marks still count, and only the words that went with them are gone
+    const words = k.lang === LANG ? {} : { target: '', actual: '' };
+    this.technique = k.technique.map((t) => ({ ...t, title: this.exp.steps[t.step].title, ...words }));
   }
 
   begin() {
@@ -546,6 +597,8 @@ export class Runner {
     this.session = null;
     this.setBusy(true);
     this.emit('skillclose', s);
+    // where the picture went along with the hand, how well it would be done was not known yet
+    if (s.fired || spec.when === 'after') this.correct(st.effects);
     if (spec.when === 'after') {
       await sc.wait(0.35);
       return void this.completeStep(st, { note: s.note });
@@ -685,6 +738,15 @@ export class Runner {
     }
     if (fizz && !this.scene.instant) sfx('fizz');
     return end;
+  }
+
+  /** What a thermometer or a balance ends up at follows from what was measured: put it right now that it is known. */
+  correct(effects) {
+    for (const e of effects || []) {
+      if (!('on' in e)) continue;
+      const late = Object.keys(e.set).filter((k) => typeof e.set[k] === 'function');
+      if (late.length) this.scene.set(e.on, Object.fromEntries(late.map((k) => [k, e.set[k](this.values)])), 0.6);
+    }
   }
 
   completeStep(st, extra = {}) {
@@ -1042,6 +1104,7 @@ export class Runner {
     const a = st.action;
     if (a.type !== 'set' || a.control !== id) return;
     if (Math.abs(value - a.value) <= (a.tolerance ?? def.step) + 1e-9) {
+      this.runs[this.index] = value;
       this.setBusy(true);
       const end = this.applyEffects(st.effects);
       await this.scene.wait(Math.min(3, st.settle ?? end) + 0.3);
@@ -1051,34 +1114,40 @@ export class Runner {
 
   /* ---------------------------------------------------------------- fast-forward & autoplay */
 
-  /** Jump to step n by applying everything before it instantly. */
-  fastForward(n) {
+  /**
+   * Jump to step n by applying everything before it instantly.
+   * @param {number} n
+   * @param {SavedRun | null} [kept] what the student's own hands did in those steps, if they have been done before
+   */
+  fastForward(n, kept = null) {
     const sc = this.scene;
     sc.instant = true;
     let micro = this.exp.micro || null;
     /** @type {Record<string, number>[]} */
     let adds = [];
+    this.runs = kept ? { ...kept.runs } : {};
     for (let i = 0; i < n && i < this.exp.steps.length; i++) {
       const st = this.exp.steps[i];
       const a = st.action;
       this.index = i;
+      if (kept) for (const m of kept.measures) if (m.step === i) this.remember(m);
       if (a.type === 'place') sc.place(a.item, a.at, a.how);
       if (a.type === 'titrate') {
         const s = new TitrationSession(this, a);
-        s.v = s.mode === 'endpoint' ? s.veq + 0.03 : s.target;
-        s.sync();
+        s.standAt(this.runs[i] ?? (s.mode === 'endpoint' ? s.veq + 0.03 : s.target));
         s.writeRecords();
         this.lastTitre = s.v;
       }
       if (a.type === 'timing') {
         for (const e of a.during || []) sc.apply(e);
-        this.record({ label: a.recordAs, value: a.seconds, unit: 's' }, true);
+        this.record({ label: a.recordAs, value: timed(this.runs[i] ?? a.seconds), unit: 's' }, true);
         if (a.trace) this.graph = TimingSession.fullGraph(this, a);
       }
       if (a.type === 'set') {
-        this.controls[a.control] = a.value;
+        const v = this.runs[i] ?? a.value;
+        this.controls[a.control] = v;
         const def = (this.exp.controls || []).find((c) => c.id === a.control);
-        def && def.apply && def.apply(a.value, this.controlApi(0));
+        def && def.apply && def.apply(v, this.controlApi(0));
       }
       this.applyEffects(st.effects);
       for (const r of st.record || []) this.record(r, true);
@@ -1088,7 +1157,10 @@ export class Runner {
         adds = [];
       }
       if (st.microAdd) adds.push(st.microAdd);
-      this.log.push({ index: i, title: st.title, observe: st.observe || '', equations: st.equation ? [].concat(/** @type {any} */ (st.equation)) : [], explain: st.explain || '', note: '' });
+      this.log.push({
+        index: i, title: st.title, observe: st.observe || '', equations: st.equation ? [].concat(/** @type {any} */ (st.equation)) : [],
+        explain: (a.type === 'input' ? a.solution : st.explain) || '', note: (kept && kept.lang === LANG && kept.notes[i]) || '',
+      });
     }
     this.index = Math.min(n, this.exp.steps.length - 1);
     sc.instant = false;
@@ -1369,6 +1441,17 @@ export class TitrationSession {
     this.r.emit('titration', this);
   }
 
+  /** As it looks once v mL are in, without running them in. @param {number} v */
+  standAt(v) {
+    this.v = this.vm = v;
+    if (this.y && this.a.graph) {
+      this.points = [];
+      for (let x = 0; x < v; x += 0.1) this.points.push([x, this.y(x)]);
+      this.points.push([v, this.y(v)]);
+    }
+    this.sync();
+  }
+
   deliver(dv) {
     if (this.state !== 'running' || dv <= 0) return;
     const max = this.mode === 'volume' ? this.target : this.cap - this.startReading;
@@ -1545,9 +1628,16 @@ export class TitrationSession {
       this.vm = this.v;
       this.sync(0.4);
     }
+    // the curve ends where the burette was closed
+    const last = this.points[this.points.length - 1];
+    if (last && last[0] < this.v && this.y) {
+      this.points.push([this.v, this.y(this.v)]);
+      this.r.emit('graph', this.r.graph);
+    }
     this.state = 'done';
     this.r.emit('titration', this);
     this.r.lastTitre = this.v;
+    this.r.runs[this.r.index] = this.v;
     this.writeRecords();
     this.r.emit('data', this.r.data);
     const st = this.r.step;
@@ -1668,8 +1758,8 @@ export class TimingSession {
       this.trace(1);
       this.points.push([a.seconds, a.trace.fn(a.seconds)]);
     }
-    const value = seconds >= 20 ? Math.round(seconds) : Number(seconds.toFixed(1));
-    this.r.record({ label: a.recordAs, value, unit: 's' });
+    this.r.runs[this.r.index] = seconds;
+    this.r.record({ label: a.recordAs, value: timed(seconds), unit: 's' });
     sfx('beep');
     this.r.emit('timing', this);
     const st = this.r.step;

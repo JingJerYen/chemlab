@@ -1,58 +1,75 @@
-// Service worker: lets ChemLab be installed and opened with no connection.
-// Online, every file comes from the network and the copy kept here is refreshed, so nothing goes stale.
-// Offline, the copy kept here is served. The page tells the worker which files it loaded (see main.js),
-// so the list never has to be maintained by hand.
-const CACHE = 'chemlab-1';
+// Service worker: an installed ChemLab opens from the copy kept on the device, at once, whatever the connection.
+//
+// A deployed site lists all of its files here with their SHA-256 (scripts/pack.mjs fills in the two lines
+// below). Each version is kept whole and apart from the others: a new one is downloaded completely and
+// checked, and only then takes over, so a poor connection can never mix half of one with half of another.
+// On a development server VERSION is empty: nothing is kept, and every file comes from the server.
+const VERSION = '';
+const FILES = {};
 
-self.addEventListener('install', () => self.skipWaiting());
+const HERE = `chemlab-${VERSION || 'none'}`;
+const FONTS = 'chemlab-fonts';
+const FONT_HOSTS = /(^|\.)fonts\.(googleapis|gstatic)\.com$/;
+const SCOPE = self.registration.scope;
+
+const full = (path) => new URL(path, SCOPE).href;
+const versions = async () => (await caches.keys()).filter((k) => k.startsWith('chemlab-') && k !== FONTS);
+const digest = async (res) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', await res.arrayBuffer()))].map((b) => b.toString(16).padStart(2, '0')).join('');
+
+self.addEventListener('install', (e) => {
+  if (!VERSION) return void self.skipWaiting();
+  e.waitUntil((async () => {
+    const cache = await caches.open(HERE);
+    const kept = [cache, ...await Promise.all((await versions()).filter((k) => k !== HERE).map((k) => caches.open(k)))];
+    await Promise.all(Object.entries(FILES).map(async ([path, sum]) => {
+      const url = full(path);
+      // what has not changed since the last version, or had arrived before the connection broke, is here already
+      for (const c of kept) {
+        const hit = await c.match(url);
+        if (hit && (await digest(hit.clone())) === sum) return c === cache ? undefined : cache.put(url, hit);
+      }
+      const r = await fetch(url, { cache: 'no-cache' });
+      if (!r.ok || (await digest(r.clone())) !== sum) throw new Error(`${path} is not the file this version was made with`);
+      return cache.put(url, r);
+    }));
+  })());
+});
 
 self.addEventListener('activate', (e) => {
   e.waitUntil((async () => {
-    for (const k of await caches.keys()) if (k.startsWith('chemlab-') && k !== CACHE) await caches.delete(k);
+    for (const k of await versions()) if (k !== HERE) await caches.delete(k);
     await self.clients.claim();
   })());
 });
 
-/** Keep a copy of everything the page says it needs, unless it is already here. */
 self.addEventListener('message', (e) => {
-  if (!e.data || e.data.type !== 'keep') return;
-  e.waitUntil((async () => {
-    const cache = await caches.open(CACHE);
-    await Promise.all(e.data.urls.map(async (u) => {
-      try {
-        if (await cache.match(u)) return;
-        const r = await fetch(u, { mode: new URL(u).origin === location.origin ? 'same-origin' : 'cors' });
-        if (r.ok) await cache.put(u, r);
-      } catch { /* not reachable now: it is fetched again on the next visit */ }
-    }));
-    if (e.source) e.source.postMessage({ type: 'kept', count: (await cache.keys()).length });
-  })());
+  const m = e.data || {};
+  // the page has loaded everything it needs, so a version that is ready may take over from the one it runs
+  if (m.type === 'use') self.skipWaiting();
+  // the fonts come from elsewhere, and only the page knows which of their files it used
+  if (m.type === 'fonts') {
+    e.waitUntil((async () => {
+      const cache = await caches.open(FONTS);
+      await Promise.all(m.urls.filter((u) => FONT_HOSTS.test(new URL(u).hostname)).map(async (u) => {
+        try {
+          if (await cache.match(u)) return;
+          const r = await fetch(u, { mode: 'cors' });
+          if (r.ok) await cache.put(u, r);
+        } catch { /* not reachable now: asked for again on the next visit */ }
+      }));
+    })());
+  }
 });
 
-const FONTS = /(^|\.)fonts\.(googleapis|gstatic)\.com$/;
+const from = async (name, url, req) => (await (await caches.open(name)).match(url)) || fetch(req);
 
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  const own = url.origin === location.origin;
-  if (!own && !FONTS.test(url.hostname)) return;
-  e.respondWith((async () => {
-    const cache = await caches.open(CACHE);
-    if (!own) {
-      // fonts never change under the same address
-      const hit = await cache.match(req);
-      if (hit) return hit;
-    }
-    try {
-      const r = await fetch(req);
-      if (r.ok) cache.put(req, r.clone());
-      return r;
-    } catch (err) {
-      // no connection: the kept copy, and for the page itself whatever address it was opened at
-      const hit = await cache.match(req, { ignoreSearch: req.mode === 'navigate' }) || (req.mode === 'navigate' && (await cache.match('./', { ignoreSearch: true }) || await cache.match('index.html')));
-      if (hit) return hit;
-      throw err;
-    }
-  })());
+  if (FONT_HOSTS.test(url.hostname)) return void e.respondWith(from(FONTS, url.href, req));
+  if (!VERSION || !url.href.startsWith(SCOPE)) return;
+  // whatever follows the ? is for the page, not for the file
+  const path = url.pathname.slice(new URL(SCOPE).pathname.length) || 'index.html';
+  if (Object.hasOwn(FILES, path)) e.respondWith(from(HERE, full(path), req));
 });
