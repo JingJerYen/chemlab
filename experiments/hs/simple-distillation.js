@@ -1,0 +1,282 @@
+// @ts-check
+import { defineExperiment, C, tr } from '../../src/define.js';
+
+const INK = 'rgba(26,38,118,0.93)';
+const INK_STRONG = 'rgba(14,20,78,0.97)';
+const HYDRATE = '#2f7fe0';
+
+const parts = {
+  w: { label: 'H2O', color: '#dfefff', r: 8 },
+  d: { label: tr('dye', '染料'), color: '#27348f', r: 15 },
+  v: { label: 'H2O', color: '#f6fafc', r: 8 },
+};
+
+export default defineExperiment({
+  id: 'simple-distillation',
+  title: tr('Simple distillation', '簡單蒸餾'),
+  subtitle: tr('Boil ink, condense the vapour and collect pure, colourless water.', '把墨水煮沸，使蒸氣凝結，收集純淨無色的水。'),
+  level: 'hs',
+  field: 'general',
+  topics: ['separation'],
+  minutes: 40,
+  difficulty: 2,
+  symbol: 'Di',
+  objective: tr('Separate pure water from blue ink by simple distillation, and use the thermometer reading and a chemical test to show that the distillate is water.', '用簡單蒸餾從藍色墨水中分離出純水，並利用溫度計的讀數和化學檢驗，證明餾出液是水。'),
+  theory: [
+    tr('**Simple distillation** separates a solvent from a solution. The solution is boiled, the solvent turns to vapour and leaves the dissolved substance behind. The vapour is then cooled in a **condenser**, where it turns back into liquid and runs into a separate flask as the **distillate**.', '**簡單蒸餾**可以從溶液中分離出溶劑。把溶液煮沸，溶劑變成蒸氣離開，溶質則留在原處。蒸氣接著在**冷凝管**中冷卻，變回液體，流入另一個瓶子，成為**餾出液**。'),
+    tr('Ink is a solution of coloured dyes in water. Water boils at 100 °C, but the dyes do not evaporate at this temperature, so only water vapour reaches the condenser.', '墨水是有色染料溶在水中形成的溶液。水在 100 °C 沸騰，但染料在這個溫度不會蒸發，所以只有水蒸氣能到達冷凝管。'),
+    tr('A pure liquid boils at one fixed temperature. While water is distilling, the thermometer at the top of the flask stays steady at 100 °C. Its bulb sits level with the side arm, so it measures the temperature of the vapour that is just about to be condensed and collected.', '純的液體在固定的溫度沸騰。水蒸餾出來的期間，燒瓶上方的溫度計穩定維持在 100 °C。溫度計的球部與支管口等高，所以量到的是即將被冷凝、收集的蒸氣溫度。'),
+  ],
+  equations: ['H2O(l) -> H2O(g)', 'H2O(g) -> H2O(l)'],
+  safety: [
+    tr('Never heat a closed apparatus: the receiving flask must be open to the air or the pressure will blow the joints apart.', '絕對不可加熱密閉的裝置：接收瓶必須與大氣相通，否則壓力會把接頭衝開。'),
+    tr('Add anti-bumping granules to the cold liquid only. Dropping them into hot liquid makes it boil over at once.', '沸石只能加到冷的液體中。丟進熱的液體會使它立刻猛烈沸騰並溢出。'),
+    tr('Stop heating while there is still liquid in the flask. A flask that boils dry can crack.', '燒瓶中還有液體時就要停止加熱。燒瓶燒乾可能會破裂。'),
+    tr('Steam scalds and the glassware stays hot: leave the apparatus to cool before taking it apart.', '水蒸氣會燙傷人，玻璃器材也會持續高溫：等裝置冷卻後再拆卸。'),
+    tr('Anhydrous copper(II) sulfate is harmful and irritant. Do not touch it.', '無水硫酸銅有害且具刺激性，不可用手碰觸。'),
+  ],
+  ppe: ['goggles', 'coat'],
+  reagents: [
+    { id: 'granules', name: tr('Anti-bumping granules', '沸石'), color: C.white, form: 'powder' },
+    { id: 'water', name: tr('Tap water', '自來水'), formula: 'H2O', color: C.water, form: 'liquid' },
+  ],
+  tools: [{ id: 'sample', name: tr('Dropper of distillate', '裝有餾出液的滴管'), icon: 'dropper' }],
+  scene: [
+    { id: 'ink', kind: 'beaker', x: 110, scale: 0.85, label: tr('Ink', '墨水'), state: { level: 0.6, color: INK } },
+    { id: 'still', kind: 'distillation', x: 440, label: tr('Distillation apparatus', '蒸餾裝置'), props: { water: false }, state: { level: 0, color: INK, temp: 21, receiverLevel: 0, receiverColor: C.water } },
+    { id: 'test', kind: 'watchGlass', x: 720, scale: 1.3, label: tr('White copper sulfate', '白色硫酸銅'), state: { solid: 1, solidKind: 'powder', solidColor: C.white } },
+  ],
+  micro: {
+    caption: tr('Ink is a mixture: large dye particles spread out among small water molecules.', '墨水是混合物：大的染料粒子分散在小的水分子之間。'),
+    species: parts,
+    init: { w: 18, d: 5 },
+    medium: 'none',
+  },
+  steps: [
+    {
+      title: tr('Pour the ink into the distillation flask', '把墨水倒入蒸餾瓶'),
+      detail: tr('The flask should be no more than half full, to leave room for the liquid to boil.', '液體不可超過燒瓶的一半，要留空間讓液體沸騰。'),
+      action: { type: 'pour', from: 'ink', to: 'still' },
+      effects: [
+        { on: 'ink', set: { level: 0 }, over: 1 },
+        { on: 'still', set: { level: 0.5, color: INK }, over: 1.2 },
+      ],
+      observe: tr('The round-bottomed flask is half full of dark blue ink.', '圓底燒瓶中裝了半滿的深藍色墨水。'),
+    },
+    {
+      title: tr('Add a few anti-bumping granules', '加入幾粒沸石'),
+      detail: tr('These small, rough chips of porous pot give bubbles of vapour somewhere to form.', '這些粗糙多孔的小陶瓷碎片，能讓蒸氣的氣泡有地方生成。'),
+      hints: [tr('A liquid heated in smooth glass can get hotter than its boiling point and then boil all at once.', '在光滑的玻璃容器中加熱的液體，溫度可能超過沸點，然後突然一下子沸騰。')],
+      action: { type: 'add', reagent: 'granules', to: 'still', amount: tr('3 or 4 granules', '3 或 4 粒') },
+      effects: [{ on: 'still', set: { solid: 0.4, solidKind: 'granules', solidColor: C.white }, over: 0.8 }],
+      observe: tr('The white granules sink to the bottom of the flask.', '白色的沸石沉到燒瓶底部。'),
+      explain: tr('Without them the liquid can superheat and then boil in sudden, violent bursts called **bumping**, which can throw ink over into the condenser.', '不加沸石的話，液體可能過熱，然後突然猛烈地沸騰，稱為**突沸**，會把墨水噴進冷凝管。'),
+      wrong: [{ if: 'tap:still', say: tr('Not yet. Anti-bumping granules must go in before any heating: adding them to hot liquid makes it boil over.', '還不行。沸石一定要在加熱前就加入：加到熱的液體中會使它猛烈沸騰而溢出。') }],
+    },
+    {
+      title: tr('Turn on the cooling water', '打開冷卻水'),
+      detail: tr('Click the apparatus. Water enters the condenser jacket at the **lower** end and leaves at the top, so the jacket stays completely full of cold water.', '點一下裝置。冷卻水從冷凝管外管的**下端**進入、上端流出，這樣外管才會一直充滿冷水。'),
+      hints: [tr('The vapour must be cooled before it can turn back into liquid. What has to be running before you start to heat?', '蒸氣必須冷卻才能變回液體。開始加熱之前，什麼東西要先打開？')],
+      action: { type: 'tap', item: 'still' },
+      effects: [{ on: 'still', set: { on: 0.03 }, over: 0.6 }, { sfx: 'pour' }],
+      observe: tr('Cold water flows through the outer jacket of the condenser.', '冷水流過冷凝管的外管。'),
+      explain: tr('If the water went in at the top it would run straight out again and leave the jacket half empty.', '如果水從上端進入，會直接流出去，使外管只裝了一半的水。'),
+    },
+    {
+      title: tr('Check the position of the thermometer', '檢查溫度計的位置'),
+      action: {
+        type: 'choose',
+        prompt: tr('Where should the bulb of the thermometer be?', '溫度計的球部應該放在哪裡？'),
+        options: [
+          tr('Dipping into the ink, to measure the temperature of the liquid', '浸在墨水中，測量液體的溫度'),
+          tr('Level with the side arm, to measure the temperature of the vapour entering the condenser', '與支管口等高，測量進入冷凝管的蒸氣溫度'),
+          tr('At the very top of the still head, well above the side arm', '在蒸餾頭的最頂端，遠高於支管口'),
+          tr('Inside the receiving flask, to measure the temperature of the distillate', '放在接收瓶中，測量餾出液的溫度'),
+        ],
+        answer: 1,
+        feedback: [
+          tr('A boiling solution is hotter than the pure solvent, and may superheat. The liquid temperature does not tell you what is distilling over.', '沸騰的溶液溫度比純溶劑高，還可能過熱。液體的溫度無法告訴你蒸餾出來的是什麼。'),
+          null,
+          tr('Above the side arm the bulb sits in a pocket of cooler air and reads too low.', '高於支管口時，球部會處在一團較冷的空氣中，讀數會偏低。'),
+          tr('The distillate has already been cooled by the condenser, so its temperature tells you nothing.', '餾出液已經被冷凝管冷卻過，它的溫度說明不了什麼。'),
+        ],
+      },
+      explain: tr('The vapour passing the side arm is what you collect. Its temperature is the boiling point of the distillate, which identifies it.', '通過支管的蒸氣就是你要收集的東西。它的溫度就是餾出液的沸點，可用來鑑定餾出液是什麼。'),
+    },
+    {
+      title: tr('Switch on the heater', '打開加熱器'),
+      detail: tr('Click the apparatus again. Heat gently at first.', '再點一下裝置。一開始要緩緩加熱。'),
+      action: { type: 'tap', item: 'still' },
+      effects: [
+        { on: 'still', set: { on: 1 }, over: 0.6 },
+        { on: 'still', set: { temp: 64 }, over: 2.8, delay: 0.3, ease: 'in' },
+        { on: 'still', set: { boil: 0.12 }, over: 1.2, delay: 1.8 },
+      ],
+      observe: tr('The mantle glows and streams of small bubbles rise from the granules. The thermometer begins to climb.', '加熱包發出紅光，沸石上冒出一串串小氣泡。溫度計的讀數開始上升。'),
+      micro: {
+        caption: tr('Heating: all the particles move faster. A few water molecules already have enough energy to escape from the liquid.', '加熱：所有粒子都運動得更快。少數水分子已經有足夠的能量脫離液體。'),
+        species: parts,
+        init: { w: 18, d: 5 },
+        rules: [{ a: 'w', out: ['v'], rate: 0.02 }],
+        rise: ['v'],
+        medium: 'none',
+        speed: 1.6,
+      },
+    },
+    {
+      title: tr('Heat until the ink boils steadily', '加熱到墨水穩定沸騰'),
+      action: { type: 'wait', label: tr('Heat for 5 minutes', '加熱 5 分鐘') },
+      effects: [
+        { on: 'still', set: { boil: 0.75 }, over: 1.5 },
+        { on: 'still', set: { temp: 100 }, over: 1.8, ease: 'out' },
+        { on: 'still', set: { flow: 0.7 }, over: 0.5, delay: 1.6 },
+        { on: 'still', set: { receiverLevel: 0.14, receiverColor: C.water }, over: 1.8, delay: 1.7 },
+      ],
+      observe: tr('The ink boils smoothly. Vapour passes into the condenser, and clear drops fall from its lower end into the receiving flask.', '墨水平穩地沸騰。蒸氣進入冷凝管，澄清的液滴從冷凝管下端滴入接收瓶。'),
+      equation: ['H2O(l) -> H2O(g)', 'H2O(g) -> H2O(l)'],
+      explain: tr('Evaporation in the flask, condensation in the condenser: two changes of state, one after the other.', '在燒瓶中蒸發，在冷凝管中凝結：兩種狀態變化接連發生。'),
+      micro: {
+        caption: tr('Boiling: water molecules escape as vapour. The heavy dye particles are held too strongly to leave the liquid.', '沸騰：水分子變成蒸氣逸出。較重的染料粒子被吸引得太牢，無法離開液體。'),
+        species: parts,
+        init: { w: 18, d: 5 },
+        rules: [{ a: 'w', out: ['v'], rate: 0.14 }],
+        rise: ['v'],
+        medium: 'none',
+        speed: 2.2,
+      },
+    },
+    {
+      title: tr('Read the thermometer', '讀取溫度計'),
+      detail: tr('Click the apparatus to read the temperature of the vapour.', '點一下裝置，讀取蒸氣的溫度。'),
+      action: { type: 'measure', item: 'still' },
+      record: [{ label: tr('Vapour temperature, first drops', '蒸氣溫度（剛開始餾出時）'), value: 100, unit: '°C' }],
+      observe: tr('The thermometer reads 100 °C.', '溫度計的讀數是 100 °C。'),
+    },
+    {
+      title: tr('Describe the distillate', '描述餾出液'),
+      action: {
+        type: 'choose',
+        prompt: tr('The ink in the flask is dark blue. What does the liquid collecting in the receiver look like, and why?', '燒瓶中的墨水是深藍色的。接收瓶中收集到的液體是什麼樣子？為什麼？'),
+        options: [
+          tr('Pale blue, because a little dye evaporates with the water', '淡藍色，因為有少量染料跟著水一起蒸發'),
+          tr('Dark blue, because the ink has simply been moved from one flask to the other', '深藍色，因為墨水只是從一個瓶子移到另一個瓶子'),
+          tr('Black, because the dye has been concentrated', '黑色，因為染料被濃縮了'),
+          tr('Colourless, because only the water evaporates and the dye stays behind', '無色，因為只有水會蒸發，染料留在原處'),
+        ],
+        answer: 3,
+        feedback: [
+          tr('The dye particles do not evaporate at 100 °C. A tinted distillate would mean ink had splashed over.', '染料粒子在 100 °C 不會蒸發。餾出液如果帶有顏色，表示有墨水濺過去了。'),
+          tr('The liquid travelled as vapour, and the dye cannot turn to vapour here.', '液體是以蒸氣的形式移動過去的，而染料在這裡無法變成蒸氣。'),
+          tr('The concentrated dye is what remains in the heated flask.', '濃縮的染料是留在被加熱的燒瓶裡。'),
+          null,
+        ],
+      },
+      explain: tr('Distillation works because the solvent and the dissolved substance have very different boiling points.', '蒸餾之所以可行，是因為溶劑和溶質的沸點相差很大。'),
+    },
+    {
+      title: tr('Carry on collecting the distillate', '繼續收集餾出液'),
+      detail: tr('Watch the level in the heated flask as well as the receiver.', '除了接收瓶，也要注意被加熱的燒瓶中的液面。'),
+      action: { type: 'wait', label: tr('Collect for 10 minutes', '收集 10 分鐘') },
+      effects: [
+        { on: 'still', set: { level: 0.27, color: INK_STRONG }, over: 3 },
+        { on: 'still', set: { receiverLevel: 0.5 }, over: 3 },
+      ],
+      observe: tr('The receiver fills with colourless liquid. The ink left in the flask gets less and darker.', '接收瓶中的無色液體越來越多。燒瓶中剩下的墨水越來越少，顏色也越來越深。'),
+      explain: tr('The same amount of dye is now dissolved in much less water.', '同樣多的染料，現在溶在少得多的水中。'),
+      micro: {
+        caption: tr('The distillate: vapour that has condensed back to liquid. Only water molecules made the journey.', '餾出液：蒸氣重新凝結成的液體。只有水分子走完了這趟旅程。'),
+        species: parts,
+        init: { w: 24 },
+      },
+    },
+    {
+      title: tr('Read the thermometer again', '再讀一次溫度計'),
+      action: { type: 'measure', item: 'still' },
+      record: [{ label: tr('Vapour temperature, after 10 minutes', '蒸氣溫度（10 分鐘後）'), value: 100, unit: '°C' }],
+      observe: tr('The thermometer still reads 100 °C.', '溫度計的讀數仍然是 100 °C。'),
+    },
+    {
+      title: tr('Interpret the steady temperature', '解釋溫度為何保持穩定'),
+      action: {
+        type: 'choose',
+        prompt: tr('The vapour temperature stayed at 100 °C for the whole time liquid was distilling over. What does this tell you?', '液體蒸餾出來的整段期間，蒸氣溫度一直維持在 100 °C。這說明了什麼？'),
+        options: [
+          tr('The distillate is a single pure substance with a boiling point of 100 °C: water', '餾出液是沸點為 100 °C 的單一純物質：水'),
+          tr('The heater was not powerful enough to raise the temperature further', '加熱器的功率不夠，無法讓溫度再升高'),
+          tr('The ink has a boiling point of exactly 100 °C', '墨水的沸點正好是 100 °C'),
+          tr('The thermometer bulb was not touching the liquid', '溫度計的球部沒有碰到液體'),
+        ],
+        answer: 0,
+        feedback: [
+          null,
+          tr('More heat makes the water boil faster, but a boiling liquid cannot get hotter than its boiling point.', '加更多的熱只會讓水沸騰得更快，但沸騰中的液體溫度不會超過沸點。'),
+          tr('The thermometer is in the vapour, not the ink. A solution actually boils slightly above the boiling point of its solvent.', '溫度計是在蒸氣中，不是在墨水中。其實溶液的沸點會比溶劑的沸點稍高。'),
+          tr('It is not meant to touch the liquid. That does not explain why the reading is constant.', '它本來就不該碰到液體。這也無法解釋讀數為什麼保持不變。'),
+        ],
+      },
+      explain: tr('A fixed boiling point is a test of purity. A mixture of liquids would boil over a range of temperatures.', '固定的沸點可用來檢驗純度。液體的混合物會在一段溫度範圍內沸騰。'),
+    },
+    {
+      title: tr('Switch off the heater', '關掉加熱器'),
+      detail: tr('Click the apparatus. Stop while there is still liquid in the flask, and leave the cooling water running until the apparatus has cooled.', '點一下裝置。趁燒瓶中還有液體時停止加熱，冷卻水要繼續開著，直到裝置冷卻。'),
+      action: { type: 'tap', item: 'still' },
+      effects: [
+        { on: 'still', set: { on: 0.03 }, over: 0.5 },
+        { on: 'still', set: { boil: 0 }, over: 1.4 },
+        { on: 'still', set: { flow: 0 }, over: 0.6, delay: 1.4 },
+        { on: 'still', set: { temp: 58 }, over: 3, delay: 0.5 },
+      ],
+      observe: tr('The boiling dies down, the dripping stops and the thermometer reading falls.', '沸騰漸漸平息，液滴不再滴下，溫度計的讀數下降。'),
+      safety: tr('Never distil to dryness: the hot, dry flask can crack and the residue bakes on.', '絕對不可蒸乾：又熱又乾的燒瓶可能破裂，殘留物也會烤焦黏在瓶壁上。'),
+    },
+    {
+      title: tr('Test a few drops of the distillate on white anhydrous copper(II) sulfate', '把幾滴餾出液滴在白色的無水硫酸銅上檢驗'),
+      detail: tr('Use the dropper to move a little distillate from the receiver onto the white powder.', '用滴管從接收瓶吸取少量餾出液，滴在白色粉末上。'),
+      hints: [tr('There is a chemical test for water that uses a colour change from white to blue.', '有一種檢驗水的化學方法，是利用由白色變成藍色的顏色變化。')],
+      action: { type: 'use', tool: 'sample', on: 'test' },
+      effects: [
+        { on: 'test', set: { solidColor: HYDRATE }, over: 1.6 },
+        { on: 'test', set: { label: tr('Blue: water present', '變藍：含有水') }, over: 0.2, delay: 1.4 },
+      ],
+      observe: tr('The white powder turns **blue** where the drops land.', '液滴落下的地方，白色粉末變成**藍色**。'),
+      equation: 'CuSO4(s) + 5H2O(l) -> CuSO4.5H2O(s)',
+      explain: tr('White anhydrous copper(II) sulfate turning blue shows that the liquid contains water. The steady boiling point of 100 °C shows that it is **pure** water.', '白色的無水硫酸銅變藍，表示液體中含有水。沸點穩定維持在 100 °C，則表示它是**純**水。'),
+    },
+    {
+      title: tr('Account for what is left in the flask', '說明燒瓶中剩下什麼'),
+      action: {
+        type: 'choose',
+        prompt: tr('What is left in the distillation flask at the end?', '最後蒸餾瓶中剩下的是什麼？'),
+        options: [
+          tr('Nothing: all of the ink has distilled over', '什麼都沒有：墨水全部蒸餾出去了'),
+          tr('Pure dye, because all the water has gone', '純的染料，因為水全部跑掉了'),
+          tr('A more concentrated ink: all the dye, dissolved in the water that has not yet boiled away', '更濃的墨水：所有的染料都還在，溶在尚未蒸發掉的水中'),
+          tr('Pure water, because the dye has been collected in the receiver', '純水，因為染料已收集到接收瓶中'),
+        ],
+        answer: 2,
+        feedback: [
+          tr('The dye cannot evaporate, and you can see dark liquid still in the flask.', '染料無法蒸發，而且你可以看到燒瓶中還有深色的液體。'),
+          tr('You stopped heating before the flask was dry, so some water is still there.', '你在燒瓶蒸乾之前就停止加熱，所以裡面還有一些水。'),
+          null,
+          tr('It is the other way round: the water was collected and the dye stayed behind.', '正好相反：收集到的是水，染料留在原處。'),
+        ],
+      },
+      explain: tr('Distillation recovers the **solvent**. To recover the dissolved solid instead you would evaporate or crystallise.', '蒸餾回收的是**溶劑**。如果要回收的是溶解的固體，就要用蒸發或結晶。'),
+    },
+  ],
+  wrong: [
+    { if: 'add:water>*', say: tr('You are trying to get pure water out of the ink, not to add more.', '你的目的是從墨水中取出純水，而不是再加水進去。') },
+    { if: 'add:granules>ink', say: tr('The granules go into the distillation flask, where the boiling will happen.', '沸石要加進蒸餾瓶，沸騰是在那裡發生的。') },
+    { if: 'add:granules>test', say: tr('The granules go into the distillation flask, where the boiling will happen.', '沸石要加進蒸餾瓶，沸騰是在那裡發生的。') },
+    { if: 'drag:ink>test', say: tr('The white powder is for testing the distillate at the end. The ink goes into the distillation flask.', '白色粉末是最後用來檢驗餾出液的。墨水要倒進蒸餾瓶。') },
+    { if: 'use:sample>still', say: tr('Put the drops of distillate on the white copper(II) sulfate in the watch glass.', '把餾出液滴在錶玻璃上的白色硫酸銅上。') },
+  ],
+  summary: [
+    tr('Simple distillation separates a solvent from a solution: evaporate, then condense.', '簡單蒸餾可從溶液中分離出溶劑：先蒸發，再凝結。'),
+    tr('The dissolved substance stays in the flask. The distillate is the pure solvent.', '溶質留在燒瓶中。餾出液是純的溶劑。'),
+    tr('The thermometer bulb sits level with the side arm. A steady reading of 100 °C shows that pure water is distilling.', '溫度計的球部要與支管口等高。讀數穩定在 100 °C，表示蒸餾出來的是純水。'),
+    tr('Anti-bumping granules give smooth boiling. Cooling water runs in at the bottom of the condenser and out at the top.', '沸石能讓液體平穩沸騰。冷卻水從冷凝管下端進、上端出。'),
+    tr('Never heat a sealed apparatus, and never distil to dryness.', '絕對不可加熱密閉的裝置，也絕對不可蒸乾。'),
+  ],
+  cover: 9,
+});
